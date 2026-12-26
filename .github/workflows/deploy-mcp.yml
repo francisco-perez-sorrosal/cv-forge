@@ -35,6 +35,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+    env:
+      APP: francisco-perez-sorrosal/fps-cv-mcp
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -73,7 +75,15 @@ jobs:
       # directly) so it doesn't try to rewrite a shell rc file that doesn't
       # exist on a runner; add its install dir to GITHUB_PATH ourselves
       # instead.
+      #
+      # The version is pinned so the build toolchain changes only when this
+      # line does: an unpinned install once deployed onto a Python runtime that
+      # probes a different extension suffix than the one before it. After
+      # raising it, run the import check in README_DEV.md (Edge Runtime:
+      # Native Extensions) before tagging a release.
       - name: Install anybuild
+        env:
+          ANYBUILD_VERSION: '0.35.0'
         run: |
           set -euo pipefail
           curl -fsSL https://anybuild.run/install -o /tmp/anybuild-install.sh
@@ -94,7 +104,9 @@ jobs:
             echo "instead of failing -- expect \`origin: baked\` on \`/healthz\` in that case."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Deploy fps-cv-mcp
+      # The version to return to if the new one fails its live check below.
+      - name: Record the live app version
+        id: live
         env:
           WASMER_TOKEN: ${{ secrets.WASMER_TOKEN }}
         run: |
@@ -103,6 +115,19 @@ jobs:
             echo "::error::WASMER_TOKEN secret is not set"
             exit 1
           fi
+          previous="$("${WASMER_DIR:-$HOME/.wasmer}/bin/wasmer" app get "$APP" -f json | jq -r '.active_version.id')"
+          if [ -z "$previous" ] || [ "$previous" = "null" ]; then
+            echo "::error::could not read the active version of $APP"
+            exit 1
+          fi
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          echo "Live version before this deploy: $previous"
+
+      - name: Deploy fps-cv-mcp
+        env:
+          WASMER_TOKEN: ${{ secrets.WASMER_TOKEN }}
+        run: |
+          set -euo pipefail
           pixi run -e dev ./scripts/deploy.sh fps-cv-mcp
 
       - name: Live poke -- GET /healthz
@@ -132,3 +157,17 @@ jobs:
             cat /tmp/healthz.json
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # A version that fails its live check must not stay live. Activating the
+      # recorded version is a no-op when the deploy never switched versions.
+      - name: Roll back to the previous version
+        if: failure() && steps.live.outputs.previous != ''
+        env:
+          WASMER_TOKEN: ${{ secrets.WASMER_TOKEN }}
+          PREVIOUS_VERSION: ${{ steps.live.outputs.previous }}
+        run: |
+          set -euo pipefail
+          "${WASMER_DIR:-$HOME/.wasmer}/bin/wasmer" app version activate "$PREVIOUS_VERSION"
+          curl -fsS --retry 5 --retry-delay 5 https://fps-cv-mcp.wasmer.app/healthz
+          echo
+          echo "::error::The new version failed after deploy; $APP is back on $PREVIOUS_VERSION"
