@@ -8,9 +8,7 @@ rendering for markdown, and full-document rendering for LaTeX, HTML, and Typst.
 from __future__ import annotations
 
 import re
-import string
 from collections import OrderedDict
-from collections.abc import Iterator
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
@@ -18,6 +16,12 @@ from jinja2 import Environment, FileSystemLoader
 from cv_forge.data.store import ResumeStore
 from cv_forge.models.resume import InstitutionType, Location, Project, Resume, WorkEntry
 from cv_forge.models.tailoring import TailoringSpec
+from cv_forge.render.escaping import (
+    latex_escape,
+    latex_url,
+    typst_escape,
+    typst_string,
+)
 from cv_forge.render.html_context import html_page_context
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
@@ -320,47 +324,6 @@ def _conf_period_filter(c, *, dash: str = "–") -> str:
 
 # --- LaTeX rendering ---
 
-# What prints each character LaTeX reads as syntax. Brackets count: `\item [x]`
-# takes them for an optional argument. The table is applied in one pass over
-# the text, so a replacement is never escaped a second time.
-_LATEX_TEXT_ESCAPES = str.maketrans(
-    {
-        "\\": r"\textbackslash{}",
-        "{": r"\{",
-        "}": r"\}",
-        "$": r"\$",
-        "&": r"\&",
-        "#": r"\#",
-        "%": r"\%",
-        "_": r"\_",
-        "~": r"\textasciitilde{}",
-        "^": r"\textasciicircum{}",
-        "[": "{[}",
-        "]": "{]}",
-        # Symbols and accents, written the way the font encoding carries them.
-        "≈": r"$\simeq$",
-        "é": r"\'e",
-        "ó": r"\'o",
-        "í": r"\'i",
-        "ñ": r"\~n",
-    }
-)
-
-# The target of `\href` is read as a URL, never typeset. hyperref takes the
-# backslash off `%`, `#` and `&` again; the other characters TeX would act on
-# have no place in a URL and are percent-encoded.
-_LATEX_URL_ESCAPES = str.maketrans(
-    {
-        "%": r"\%",
-        "#": r"\#",
-        "&": r"\&",
-        "\\": r"\%5C",
-        "{": r"\%7B",
-        "}": r"\%7D",
-        "^": r"\%5E",
-    }
-)
-
 
 def render_latex(store: ResumeStore) -> str:
     """Render a complete Resume as LaTeX."""
@@ -438,8 +401,8 @@ def _create_latex_env(store: ResumeStore) -> Environment:
     env.filters["inst_name"] = _make_inst_name_filter(store.resume)
     env.filters["latex_period"] = _latex_period_filter
     env.filters["patent_status"] = _patent_status_filter
-    env.filters["latex_escape"] = _latex_escape_filter
-    env.filters["latex_url"] = _latex_url_filter
+    env.filters["latex_escape"] = latex_escape
+    env.filters["latex_url"] = latex_url
     env.filters["address_lines"] = _address_lines
     env.filters["strip_period"] = _strip_trailing_period
     env.filters["employer_name"] = _make_employer_name_filter(store.resume)
@@ -450,20 +413,6 @@ def _create_latex_env(store: ResumeStore) -> Environment:
 def _strip_trailing_period(text: str) -> str:
     """Strip trailing period from text (for items joined with semicolons)."""
     return text.rstrip(".")
-
-
-def _latex_escape_filter(text: str) -> str:
-    """Escape *text* so that LaTeX prints it as written.
-
-    Quotes, backticks and `--` are left alone: LaTeX typesets them as curly
-    quotes and a dash, which is what the CV data means by them.
-    """
-    return text.translate(_LATEX_TEXT_ESCAPES)
-
-
-def _latex_url_filter(url: str) -> str:
-    """Escape *url* for the target of an `\\href`."""
-    return url.translate(_LATEX_URL_ESCAPES)
 
 
 def _address_lines(location: Location) -> list[str]:
@@ -660,89 +609,6 @@ def _sentences_filter(fragments: list[str]) -> str:
 
 # --- Typst rendering ---
 
-# Markup syntax wherever it stands. A slash is syntax only next to another
-# character: `//` and `/*` open a comment and `*/` is an error. The first and
-# the last character of a value count too, because the template supplies their
-# neighbour (`*{{ name }}*`). `-?` is a soft hyphen.
-_TYPST_SYNTAX = re.compile(r"[\\#$@<>*_`~\[\]]|\A/|/(?=[/*]|\Z)|-(?=\?)")
-
-# The characters that end a line for Typst.
-_TYPST_NEWLINES = "\n\x0b\x0c\r\x85\u2028\u2029"
-
-# A heading, bullet, numbered-item or term marker, or the dot after an item's
-# number: syntax only as the first thing on a line, and a template may put any
-# value there. The match ends where the backslash goes, before the marker or
-# before that dot.
-_TYPST_LINE_MARKER = re.compile(
-    rf"((?:\A|(?<=[{_TYPST_NEWLINES}]))[ \t]*(?:\d+(?=\.)|(?=[-+/=])))"
-    r"(?=(?:=+|.)(?:\s|\Z))"
-)
-
-# A URL as Typst delimits an automatic link (`link_prefix` in its lexer): the
-# scheme, then these characters and balanced brackets, minus the punctuation
-# that closes a sentence.
-_TYPST_URL_SCHEME = re.compile(r"https?://")
-_TYPST_URL_CHARACTERS = frozenset(
-    string.ascii_letters + string.digits + "!#$%&*+,-./:;=?@_~'"
-)
-_TYPST_URL_BRACKETS = {")": "(", "]": "["}
-_TYPST_URL_SENTENCE_END = "!,.:;?'"
-
-
-def _typst_escape_filter(text: str) -> str:
-    """Escape *text* so that Typst markup prints it as written.
-
-    Quotes, `--`, `---` and `...` are left alone: Typst typesets them as curly
-    quotes, dashes and an ellipsis, which is what the CV data means by them.
-    A URL is written as an explicit link, because Typst would read the markup
-    a template puts after an automatic one as part of the address.
-    """
-    pieces: list[str] = []
-    position = 0
-    for start, end in _typst_urls(text):
-        pieces.append(_TYPST_SYNTAX.sub(r"\\\g<0>", text[position:start]))
-        pieces.append(f'#link("{_typst_string_filter(text[start:end])}");')
-        position = end
-    pieces.append(_TYPST_SYNTAX.sub(r"\\\g<0>", text[position:]))
-    return _TYPST_LINE_MARKER.sub(r"\1\\", "".join(pieces))
-
-
-def _typst_string_filter(text: str) -> str:
-    """Escape *text* for the inside of a Typst string literal."""
-    return text.replace("\\", "\\\\").replace('"', '\\"')
-
-
-def _typst_urls(text: str) -> Iterator[tuple[int, int]]:
-    """Spans of the URLs in *text* that Typst would turn into links.
-
-    A URL with an unclosed bracket is not among them: Typst rejects it as an
-    automatic link, so it is printed as plain text.
-    """
-    position = 0
-    while scheme := _TYPST_URL_SCHEME.search(text, position):
-        position, is_balanced = _typst_url_end(text, scheme.end())
-        if is_balanced:
-            yield scheme.start(), position
-
-
-def _typst_url_end(text: str, start: int) -> tuple[int, bool]:
-    """Where the URL whose address starts at *start* ends, and if it balances."""
-    open_brackets: list[str] = []
-    end = start
-    for character in text[start:]:
-        if character in _TYPST_URL_BRACKETS:
-            opener = open_brackets.pop() if open_brackets else None
-            if opener != _TYPST_URL_BRACKETS[character]:
-                break
-        elif character in _TYPST_URL_BRACKETS.values():
-            open_brackets.append(character)
-        elif character not in _TYPST_URL_CHARACTERS:
-            break
-        end += 1
-    while end > start and text[end - 1] in _TYPST_URL_SENTENCE_END:
-        end -= 1
-    return end, not open_brackets
-
 
 def _typst_period_filter(obj) -> str:
     """Format a date range with en-dash for Typst output.
@@ -786,8 +652,8 @@ def _create_typst_env(store: ResumeStore) -> Environment:
     env.filters["inst_name"] = _make_inst_name_filter(store.resume)
     env.filters["typst_period"] = _typst_period_filter
     env.filters["patent_status"] = _patent_status_filter
-    env.filters["typst_escape"] = _typst_escape_filter
-    env.filters["typst_string"] = _typst_string_filter
+    env.filters["typst_escape"] = typst_escape
+    env.filters["typst_string"] = typst_string
     env.filters["strip_period"] = _strip_trailing_period
     env.filters["employer_name"] = _make_employer_name_filter(store.resume)
     env.filters["conf_period"] = _conf_period_filter

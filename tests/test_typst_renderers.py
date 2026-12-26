@@ -18,10 +18,9 @@ from cv_forge.models.tailoring import (
     SectionDirective,
     TailoringSpec,
 )
+from cv_forge.render.escaping import typst_escape, typst_string
 from cv_forge.render.renderers import (
-    _typst_escape_filter,
     _typst_period_filter,
-    _typst_string_filter,
     render_tailored_typst,
     render_typst,
 )
@@ -42,28 +41,28 @@ from tests.support.typeset import (
 
 class TestTypstEscapeFilter:
     def test_escapes_hash(self):
-        assert _typst_escape_filter("#set") == "\\#set"
+        assert typst_escape("#set") == "\\#set"
 
     def test_escapes_dollar(self):
-        assert _typst_escape_filter("$x$") == "\\$x\\$"
+        assert typst_escape("$x$") == "\\$x\\$"
 
     def test_escapes_at(self):
-        assert _typst_escape_filter("@ref") == "\\@ref"
+        assert typst_escape("@ref") == "\\@ref"
 
     def test_escapes_angle_brackets(self):
-        assert _typst_escape_filter("<label>") == "\\<label\\>"
+        assert typst_escape("<label>") == "\\<label\\>"
 
     def test_plain_text_unchanged(self):
-        assert _typst_escape_filter("Hello world") == "Hello world"
+        assert typst_escape("Hello world") == "Hello world"
 
     def test_mixed_special_chars(self):
-        result = _typst_escape_filter("Use #func with $math and @cite")
+        result = typst_escape("Use #func with $math and @cite")
         assert "\\#func" in result
         assert "\\$math" in result
         assert "\\@cite" in result
 
     def test_empty_string(self):
-        assert _typst_escape_filter("") == ""
+        assert typst_escape("") == ""
 
     @pytest.mark.parametrize(
         ("text", "escaped"),
@@ -81,7 +80,7 @@ class TestTypstEscapeFilter:
         ],
     )
     def test_escapes_markup_syntax(self, text, escaped):
-        assert _typst_escape_filter(text) == escaped
+        assert typst_escape(text) == escaped
 
     @pytest.mark.parametrize(
         ("text", "escaped"),
@@ -94,7 +93,7 @@ class TestTypstEscapeFilter:
         self, text, escaped
     ):
         # `*I/O/*:` would open a block comment and `*/usr/bin*:` close one.
-        assert _typst_escape_filter(text) == escaped
+        assert typst_escape(text) == escaped
 
     @pytest.mark.parametrize(
         ("text", "escaped"),
@@ -111,7 +110,7 @@ class TestTypstEscapeFilter:
         ],
     )
     def test_escapes_a_marker_that_starts_a_line(self, text, escaped):
-        assert _typst_escape_filter(text) == escaped
+        assert typst_escape(text) == escaped
 
     @pytest.mark.parametrize(
         "text",
@@ -123,7 +122,7 @@ class TestTypstEscapeFilter:
         ],
     )
     def test_leaves_text_typst_prints_as_written_or_typesets_on_purpose(self, text):
-        assert _typst_escape_filter(text) == text
+        assert typst_escape(text) == text
 
     @pytest.mark.parametrize(
         ("text", "escaped"),
@@ -146,11 +145,11 @@ class TestTypstEscapeFilter:
         ],
     )
     def test_writes_a_url_as_an_explicit_link(self, text, escaped):
-        assert _typst_escape_filter(text) == escaped
+        assert typst_escape(text) == escaped
 
     def test_url_with_an_unclosed_bracket_is_plain_text(self):
         # Typst refuses such a URL as an automatic link.
-        assert _typst_escape_filter("https://a.b/[c") == r"https:\//a.b/\[c"
+        assert typst_escape("https://a.b/[c") == r"https:\//a.b/\[c"
 
 
 class TestTypstStringFilter:
@@ -166,7 +165,7 @@ class TestTypstStringFilter:
         ],
     )
     def test_keeps_a_value_inside_its_string_literal(self, text, escaped):
-        assert _typst_string_filter(text) == escaped
+        assert typst_string(text) == escaped
 
 
 # --- Typst period filter ---
@@ -552,7 +551,7 @@ class TestEscapedTextInTypstMarkup:
     def test_text_is_printed_as_written_wherever_a_template_puts_it(
         self, text, tmp_path, typst_package_cache
     ):
-        document = _in_every_placement(_typst_escape_filter(text))
+        document = _in_every_placement(typst_escape(text))
 
         printed = _printed_text(document, tmp_path, typst_package_cache)
 
@@ -576,7 +575,7 @@ class TestEscapedTextInTypstMarkup:
     def test_url_in_text_stays_a_link(
         self, text, targets, tmp_path, typst_package_cache
     ):
-        document = f"_{_typst_escape_filter(text)}_"
+        document = f"_{typst_escape(text)}_"
 
         linked = _typst_eval(document, LINK_TARGETS, tmp_path, typst_package_cache)
 

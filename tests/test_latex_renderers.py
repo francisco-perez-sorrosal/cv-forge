@@ -13,12 +13,8 @@ from cv_forge.data.store import ResumeStore
 from cv_forge.models.resume import Location, Resume
 from cv_forge.models.semantics import SemanticOverlay
 from cv_forge.models.tailoring import SectionDirective, TailoringSpec
-from cv_forge.render.renderers import (
-    _latex_escape_filter,
-    _latex_url_filter,
-    render_latex,
-    render_tailored_latex,
-)
+from cv_forge.render.escaping import latex_escape, latex_url
+from cv_forge.render.renderers import render_latex, render_tailored_latex
 from tests.support.typeset import (
     HOSTILE_TEXT,
     every_section_spec,
@@ -80,7 +76,7 @@ class TestLatexEscapeFilter:
         ],
     )
     def test_prints_a_character_latex_reads_as_syntax(self, text, escaped):
-        assert _latex_escape_filter(text) == escaped
+        assert latex_escape(text) == escaped
 
     @pytest.mark.parametrize(
         ("text", "escaped"),
@@ -92,7 +88,7 @@ class TestLatexEscapeFilter:
         ],
     )
     def test_never_escapes_its_own_replacements(self, text, escaped):
-        assert _latex_escape_filter(text) == escaped
+        assert latex_escape(text) == escaped
 
     @pytest.mark.parametrize(
         "text",
@@ -103,7 +99,7 @@ class TestLatexEscapeFilter:
         ],
     )
     def test_leaves_text_latex_prints_as_written_or_typesets_on_purpose(self, text):
-        assert _latex_escape_filter(text) == text
+        assert latex_escape(text) == text
 
 
 class TestLatexUrlFilter:
@@ -119,11 +115,11 @@ class TestLatexUrlFilter:
         ],
     )
     def test_keeps_a_link_target_intact(self, url, escaped):
-        assert _latex_url_filter(url) == escaped
+        assert latex_url(url) == escaped
 
     def test_leaves_the_characters_a_link_target_may_hold(self):
         url = "https://example.com/a_b~c?d=e$f"
-        assert _latex_url_filter(url) == url
+        assert latex_url(url) == url
 
 
 # --- Free text in the rendered source ---
