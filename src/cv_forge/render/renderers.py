@@ -8,7 +8,9 @@ rendering for markdown, and full-document rendering for LaTeX, HTML, and Typst.
 from __future__ import annotations
 
 import re
+import string
 from collections import OrderedDict
+from collections.abc import Iterator
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
@@ -667,16 +669,88 @@ def _sentences_filter(fragments: list[str]) -> str:
 
 # --- Typst rendering ---
 
-_TYPST_SPECIAL = re.compile(r"([#$@<>])")
+# Markup syntax wherever it stands. A slash is syntax only next to another
+# character: `//` and `/*` open a comment and `*/` is an error. The first and
+# the last character of a value count too, because the template supplies their
+# neighbour (`*{{ name }}*`). `-?` is a soft hyphen.
+_TYPST_SYNTAX = re.compile(r"[\\#$@<>*_`~\[\]]|\A/|/(?=[/*]|\Z)|-(?=\?)")
+
+# The characters that end a line for Typst.
+_TYPST_NEWLINES = "\n\x0b\x0c\r\x85\u2028\u2029"
+
+# A heading, bullet, numbered-item or term marker, or the dot after an item's
+# number: syntax only as the first thing on a line, and a template may put any
+# value there. The match ends where the backslash goes, before the marker or
+# before that dot.
+_TYPST_LINE_MARKER = re.compile(
+    rf"((?:\A|(?<=[{_TYPST_NEWLINES}]))[ \t]*(?:\d+(?=\.)|(?=[-+/=])))"
+    r"(?=(?:=+|.)(?:\s|\Z))"
+)
+
+# A URL as Typst delimits an automatic link (`link_prefix` in its lexer): the
+# scheme, then these characters and balanced brackets, minus the punctuation
+# that closes a sentence.
+_TYPST_URL_SCHEME = re.compile(r"https?://")
+_TYPST_URL_CHARACTERS = frozenset(
+    string.ascii_letters + string.digits + "!#$%&*+,-./:;=?@_~'"
+)
+_TYPST_URL_BRACKETS = {")": "(", "]": "["}
+_TYPST_URL_SENTENCE_END = "!,.:;?'"
 
 
 def _typst_escape_filter(text: str) -> str:
-    """Escape Typst special characters in content mode.
+    """Escape *text* so that Typst markup prints it as written.
 
-    Escapes: # (code mode), $ (math mode), @ (citation/reference),
-    < > (label delimiters). Uses backslash escaping per Typst syntax.
+    Quotes, `--`, `---` and `...` are left alone: Typst typesets them as curly
+    quotes, dashes and an ellipsis, which is what the CV data means by them.
+    A URL is written as an explicit link, because Typst would read the markup
+    a template puts after an automatic one as part of the address.
     """
-    return _TYPST_SPECIAL.sub(r"\\\1", text)
+    pieces: list[str] = []
+    position = 0
+    for start, end in _typst_urls(text):
+        pieces.append(_TYPST_SYNTAX.sub(r"\\\g<0>", text[position:start]))
+        pieces.append(f'#link("{_typst_string_filter(text[start:end])}");')
+        position = end
+    pieces.append(_TYPST_SYNTAX.sub(r"\\\g<0>", text[position:]))
+    return _TYPST_LINE_MARKER.sub(r"\1\\", "".join(pieces))
+
+
+def _typst_string_filter(text: str) -> str:
+    """Escape *text* for the inside of a Typst string literal."""
+    return text.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _typst_urls(text: str) -> Iterator[tuple[int, int]]:
+    """Spans of the URLs in *text* that Typst would turn into links.
+
+    A URL with an unclosed bracket is not among them: Typst rejects it as an
+    automatic link, so it is printed as plain text.
+    """
+    position = 0
+    while scheme := _TYPST_URL_SCHEME.search(text, position):
+        position, is_balanced = _typst_url_end(text, scheme.end())
+        if is_balanced:
+            yield scheme.start(), position
+
+
+def _typst_url_end(text: str, start: int) -> tuple[int, bool]:
+    """Where the URL whose address starts at *start* ends, and if it balances."""
+    open_brackets: list[str] = []
+    end = start
+    for character in text[start:]:
+        if character in _TYPST_URL_BRACKETS:
+            opener = open_brackets.pop() if open_brackets else None
+            if opener != _TYPST_URL_BRACKETS[character]:
+                break
+        elif character in _TYPST_URL_BRACKETS.values():
+            open_brackets.append(character)
+        elif character not in _TYPST_URL_CHARACTERS:
+            break
+        end += 1
+    while end > start and text[end - 1] in _TYPST_URL_SENTENCE_END:
+        end -= 1
+    return end, not open_brackets
 
 
 def _typst_period_filter(obj) -> str:
@@ -722,6 +796,7 @@ def _create_typst_env(store: ResumeStore) -> Environment:
     env.filters["typst_period"] = _typst_period_filter
     env.filters["patent_status"] = _patent_status_filter
     env.filters["typst_escape"] = _typst_escape_filter
+    env.filters["typst_string"] = _typst_string_filter
     env.filters["strip_period"] = _strip_trailing_period
     env.filters["employer_name"] = _make_employer_name_filter(store.resume)
     env.filters["conf_period"] = _conf_period_filter

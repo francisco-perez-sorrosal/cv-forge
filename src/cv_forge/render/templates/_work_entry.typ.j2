@@ -5,7 +5,7 @@
 {% set roles_str = w.roles | join(", ") | typst_escape %}
 {% endif %}
 {% raw %}#cv-entry({% endraw %}
-  date: [{{ period }}],
+  date: [{{ period | typst_escape }}],
   title: [{{ w.position | typst_escape }}],
   employer: [{{ employer }}],
 {% if loc %}
@@ -21,28 +21,28 @@
 {% set p_period = p | typst_period %}
 {% set show_p_period = p_period and p_period != period %}
 {% if show_p_period %}
-{% set p_header = (p.name | typst_escape) ~ " (" ~ p_period ~ ")" %}
+{% set p_header = (p.name | typst_escape) ~ " (" ~ (p_period | typst_escape) ~ ")" %}
 {% else %}
 {% set p_header = p.name | typst_escape %}
 {% endif %}
 - *{{ p_header }}*:
 {%- if p.description and not p.description_label and p.goal %} {{ p.description | typst_escape }}{% endif %}
 {%- if p.goal %} *Goal* -- {{ p.goal | typst_escape }}{% endif %}
-{%- if p.description and p.description_label %} *{{ p.description_label }}* -- {{ p.description | typst_escape }}{% endif %}
+{%- if p.description and p.description_label %} *{{ p.description_label | typst_escape }}* -- {{ p.description | typst_escape }}{% endif %}
 {%- if p.description and not p.description_label and not p.goal %} {{ p.description | typst_escape }}{% endif %}
-{%- if p.achievements %} *{{ "Achievement" if p.achievements | length == 1 else "Achievements" }}* --{% if p.achievements | length == 1 %} {{ p.achievements[0] | typst_escape }}{% else %}{% for a in p.achievements %} ({{ loop.index }}) {{ a | typst_escape | strip_period }}{% if not loop.last %};{% else %}.{% endif %}{% endfor %}{% endif %}{% endif %}
+{%- if p.achievements %} *{{ "Achievement" if p.achievements | length == 1 else "Achievements" }}* --{% if p.achievements | length == 1 %} {{ p.achievements[0] | typst_escape }}{% else %}{% for a in p.achievements %} ({{ loop.index }}) {{ a | strip_period | typst_escape }}{% if not loop.last %};{% else %}.{% endif %}{% endfor %}{% endif %}{% endif %}
 {%- if p.highlights %}{% for h in p.highlights %} {{ h | typst_escape }}{% endfor %}{% endif %}
 {% if project_links and project_links.get(p.id) %}
 
 {% for link in project_links[p.id] %}
 {% if link.type == "published-as" %}
 {% set cite = " -- " ~ (link.target.citations | string) ~ " citations" if link.target.citations else "" %}
-  - Published: _{{ link.label }}_  ({{ link.target.publisher }}, {{ link.target.release_date }}{{ cite }})
+  - Published: _{{ link.label | typst_escape }}_  ({{ link.target.publisher | typst_escape }}, {{ link.target.release_date | typst_escape }}{{ cite }})
 {% elif link.type == "patented-as" %}
 {% set status = " -- " ~ link.target.status.value if link.target.status else "" %}
-  - Patent: _{{ link.label }}_ (No. {{ link.target.number }}, {{ link.target.date }}{{ status }})
+  - Patent: _{{ link.label | typst_escape }}_ (No. {{ link.target.number | typst_escape }}, {{ link.target.date | typst_escape }}{{ status }})
 {% elif link.type == "presented-at" %}
-  - Presented at _{{ link.label }}_ ({{ link.target | conf_period }})
+  - Presented at _{{ link.label | typst_escape }}_ ({{ link.target | conf_period | typst_escape }})
 {% endif %}
 {% endfor %}
 {% endif %}

@@ -13,14 +13,14 @@
 {# The email address stays out of the document: "Ask me" stands in for it and links to the LinkedIn profile. #}
 {% for p in resume.personal_info.profiles %}
 {% if p.network == "LinkedIn" and p.username %}
-    contact: ("envelope", "https://linkedin.com/in/{{ p.username }}", "Ask me"),
-    linkedin: "{{ p.username }}",
+    contact: ("envelope", "https://linkedin.com/in/{{ p.username | typst_string }}", "Ask me"),
+    linkedin: "{{ p.username | typst_string }}",
 {% elif p.network == "GitHub" and p.username %}
-    github: "{{ p.username }}",
+    github: "{{ p.username | typst_string }}",
 {% endif %}
 {% endfor %}
 {% if resume.personal_info.url %}
-    homepage: ("globe", "{{ resume.personal_info.url }}", "{{ resume.personal_info.url.split("://")[-1].rstrip("/") }}"),
+    homepage: ("globe", "{{ resume.personal_info.url | typst_string }}", "{{ resume.personal_info.url.split("://")[-1].rstrip("/") | typst_string }}"),
 {% endif %}
   ),
 )

@@ -25,8 +25,8 @@
 
 {% for p in resume.patents %}
 {% raw %}#cv-entry({% endraw %}
-  date: [{{ p.date }}],
-  title: [{{ p.number }}],
+  date: [{{ p.date | typst_escape }}],
+  title: [{{ p.number | typst_escape }}],
   employer: [{{ p.title | typst_escape }}],
   [{{ "App" if p.status.value == "application" else "Pat" }}],
 )
@@ -80,14 +80,14 @@
 {% set loc_or_format = c.format if c.format else "" %}
 {% set loc = c.location if c.location else "" %}
 {% raw %}#cv-entry({% endraw %}
-  date: [{{ c.date }}],
+  date: [{{ c.date | typst_escape }}],
   title: [{{ c.name | typst_escape }}],
   employer: [{{ inst | typst_escape }}],
 {% if loc_or_format %}
   [{{ loc_or_format | typst_escape }}],
 {% endif %}
 {% if c.url %}
-  [#link("{{ c.url }}")[Certificate]],
+  [#link("{{ c.url | typst_string }}")[Certificate]],
 {% endif %}
 )
 {% endfor %}
@@ -101,14 +101,14 @@
 {% for e in resume.education %}
 {% set inst = e.institution_id | inst_name %}
 {% set period = e | typst_period %}
-{% set dept_inst = (e.department ~ " at " if e.department else "") ~ (inst | typst_escape) %}
+{% set dept_inst = ((e.department | typst_escape) ~ " at " if e.department else "") ~ (inst | typst_escape) %}
 {% set loc = e.location if e.location else "" %}
 {% set degree = e.study_type | typst_escape %}
 {% if e.area and e.area not in e.study_type %}
-{% set degree = degree ~ " in " ~ e.area %}
+{% set degree = degree ~ " in " ~ (e.area | typst_escape) %}
 {% endif %}
 {% raw %}#cv-entry({% endraw %}
-  date: [{{ period }}],
+  date: [{{ period | typst_escape }}],
   title: [{{ degree }}],
   employer: [{{ dept_inst }}],
 {% if loc %}
@@ -139,7 +139,7 @@
 
 {% for lang in resume.languages %}
 {% set fluency = lang.fluency | replace("native", "Mother tongue") | replace("professional", "Professional proficiency") | replace("intermediate", "Intermediate proficiency") | replace("fluent", "Fluent proficiency") %}
-#cv-language(name: [{{ lang.language | typst_escape }}], level: [_{{ fluency }}_])
+#cv-language(name: [{{ lang.language | typst_escape }}], level: [_{{ fluency | typst_escape }}_])
 {% endfor %}
 {% endif %}
 //------------- LANGUAGES --------------------------------------------
@@ -153,7 +153,7 @@
 
 #cv-line[][
 {% for br in resume.book_reviews %}
-- _{{ br.title | typst_escape }}_ by {{ br.author | typst_escape }} ({{ br.publisher | typst_escape }} {{ br.date }})
+- _{{ br.title | typst_escape }}_ by {{ br.author | typst_escape }} ({{ br.publisher | typst_escape }} {{ br.date | typst_escape }})
 {% endfor %}
 ]
 {% endif %}
@@ -163,7 +163,7 @@
 #cv-line[][
 {% for p in resume.projects %}
 {% if p.url %}
-- _{{ p.name | typst_escape }}_: {{ p.description | typst_escape }} #link("{{ p.url }}")[Info]
+- _{{ p.name | typst_escape }}_: {{ p.description | typst_escape }} #link("{{ p.url | typst_string }}")[Info]
 {% else %}
 - _{{ p.name | typst_escape }}_: {{ p.description | typst_escape }}
 {% endif %}
@@ -184,7 +184,7 @@
 
 #cv-line[][
 {% for r in reviewer_groups %}
-- _{{ r.name | typst_escape }}_, {{ r.years }}
+- _{{ r.name | typst_escape }}_, {{ r.years | typst_escape }}
 {% endfor %}
 ]
 {% endif %}
@@ -195,7 +195,7 @@
 {% for c in conference_list %}
 {% set speaker_mark = " (Speaker)" if c.role == "speaker" else "" %}
 {% set location_mark = ", " ~ (c.location | typst_escape) if c.location else "" %}
-- _{{ c.name | typst_escape }}{{ speaker_mark }}_, {{ c | conf_period }}{{ location_mark }}
+- _{{ c.name | typst_escape }}{{ speaker_mark }}_, {{ c | conf_period | typst_escape }}{{ location_mark }}
 {% endfor %}
 ]
 {% endif %}
@@ -205,7 +205,7 @@
 #cv-line[][
 {% for m in members %}
 {% if m.url %}
-- _{{ m.organization | typst_escape }}_, #link("{{ m.url }}")[{{ m.url }}]
+- _{{ m.organization | typst_escape }}_, #link("{{ m.url | typst_string }}")
 {% else %}
 - _{{ m.organization | typst_escape }}_
 {% endif %}
