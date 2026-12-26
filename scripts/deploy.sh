@@ -2,11 +2,11 @@
 # Deploy cv-forge's MCP server to Wasmer Edge from a staged, git-tracked-only
 # copy of the repo.
 #
-# anybuild's Python provider ships the *entire* project directory into the
-# app image and only excludes `.venv`, `.git`, `__pycache__` -- it does not
-# honour `.gitignore` (RESEARCH_FINDINGS_deploy-mcp-wasmer.md § Q3; sibling
-# FEEDBACK.md: anybuild ignores .gitignore). Never invoke `anybuild` from the repo root: stage
-# `git ls-files` output into a temp directory first, every time.
+# anybuild's Python provider ships the project directory into the app image.
+# Older versions excluded only `.venv`, `.git` and `__pycache__`; 0.35.0 also
+# applies `.gitignore`. Neither rule gives the right image from the repo
+# root, so never invoke `anybuild` there: stage `git ls-files` output into a
+# temp directory first, every time, and let the stage be exactly what ships.
 #
 # The `wasmer` CLI must be >= 7.0.0 -- 6.1.0 fails two different, unhelpful
 # ways: anybuild shells out to a `--volume` flag the older CLI rejects, and
@@ -111,6 +111,10 @@ STAGE="$(mktemp -d "${TMPDIR:-/tmp}/cv-forge-deploy.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 
 git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$STAGE"
+# The stage holds exactly what ships, so the repo's ignore rules must not
+# apply to it: they list baked/, and anybuild would leave the baked snapshot
+# staged below out of the image.
+rm -f "$STAGE/.gitignore"
 
 # Materialize the baked fallback data directory the server falls back to
 # when CV_DATA_DIR is unset (data/bootstrap.py::baked_snapshot_dir). Prefer

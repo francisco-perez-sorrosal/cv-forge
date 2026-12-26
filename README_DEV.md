@@ -246,6 +246,19 @@ pixi run -e dev uvx pip install pydantic-core --target /tmp/wasix-probe \
 find /tmp/wasix-probe -name '*.so'
 ```
 
+**Try the build before tagging.** The deploy path only runs on a release, so run it locally first when the pin, the runtime or `scripts/deploy.sh` changed. This builds what the deploy ships with the pinned `anybuild` and serves it on the local Wasmer runtime:
+
+```bash
+stage="$(mktemp -d)"
+git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$stage"
+rm -f "$stage/.gitignore"                 # as deploy.sh does: baked/ is gitignored
+cp -R "$CV_DATA_DIR" "$stage/baked"
+(cd "$stage" && anybuild --runner=wasmer --serve-port 18080 --start .)   # anybuild 0.35.0
+
+# in another shell
+curl -fsS http://127.0.0.1:18080/healthz
+```
+
 ### Networking and TLS Verification
 
 The WASIX Python image has no CA certificate store by default. Any outbound HTTPS request with default TLS verification fails with `CERTIFICATE_VERIFY_FAILED`. The MCP server uses `certifi` to provide roots: `src/cv_forge/data/release.py` creates an SSL context explicitly and passes it to the HTTP client. Any new code that makes outbound HTTPS calls must do the same:
