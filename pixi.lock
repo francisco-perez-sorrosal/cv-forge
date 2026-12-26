@@ -472,8 +472,8 @@ packages:
   requires_python: '>=3.9,!=3.9.0,!=3.9.1'
 - pypi: .
   name: cv-forge
-  version: 1.0.11
-  sha256: 2204a4d1dd9affd481b1bcbce3c3b0911a3fad3ba3a0ba27ebb9bfa0cf05170b
+  version: 1.0.12
+  sha256: 4c12d42faf4d6b2a51e343783746b6a1c74b4a8e08a54dd5660139e7a4fd8c8b
   requires_dist:
   - mcp>=2.2,<3
   - loguru>=0.7.3,<0.8
