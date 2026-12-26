@@ -115,14 +115,6 @@ var secObs = new IntersectionObserver(function(entries) {
 }, { threshold: 0.12 });
 document.querySelectorAll('section').forEach(function(s) { secObs.observe(s); });
 
-/* === Expandable Components === */
-document.querySelectorAll('.expandable').forEach(function(el) {
-  el.addEventListener('click', function(e) {
-    if (e.target.closest('a')) return;
-    this.classList.toggle('expanded');
-  });
-});
-
 /* === Stat number animation === */
 document.querySelectorAll('.stat-number').forEach(function(el) {
   new IntersectionObserver(function(entries, obs) {

@@ -14,7 +14,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader
 
 from cv_forge.data.store import ResumeStore
-from cv_forge.models.resume import InstitutionType, Resume, WorkEntry
+from cv_forge.models.resume import InstitutionType, Project, Resume, WorkEntry
 from cv_forge.models.tailoring import TailoringSpec
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
@@ -549,6 +549,7 @@ def _create_html_env(store: ResumeStore) -> Environment:
     env.filters["inst_name"] = _make_inst_name_filter(store.resume)
     env.filters["html_period"] = _html_period_filter
     env.filters["sentences"] = _sentences_filter
+    env.filters["panel_label"] = _panel_label_filter
     env.filters["patent_status"] = _patent_status_filter
     env.filters["conf_period"] = _conf_period_filter
     return env
@@ -581,6 +582,12 @@ def _month_and_year(date_str: str) -> str:
     """Spell 'YYYY-MM' as 'Mon YYYY'; a bare 'YYYY' stays as it is."""
     year, month = _parse_date(date_str)
     return f"{_MONTH_NAMES[month]} {year}" if month else year
+
+
+def _panel_label_filter(projects: list[Project]) -> str:
+    """Label the panel that holds a role's projects by how much is inside."""
+    noun = "project" if len(projects) == 1 else "projects"
+    return f"{len(projects)} {noun}"
 
 
 def _sentences_filter(fragments: list[str]) -> str:

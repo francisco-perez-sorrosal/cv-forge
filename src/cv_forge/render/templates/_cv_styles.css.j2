@@ -36,6 +36,7 @@ body {
 }
 a { color: var(--accent); text-decoration: none; transition: color 0.3s; }
 a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 /* --- Noise Texture --- */
 body::before {
@@ -59,7 +60,7 @@ nav {
   transform: translateY(-100%);
   transition: transform 0.4s var(--ease), background-color 0.4s, border-color 0.4s;
 }
-nav.visible { transform: translateY(0); }
+nav.visible, nav:focus-within { transform: translateY(0); }
 .nav-inner {
   max-width: var(--max-width); margin: 0 auto; padding: 14px 40px;
   display: flex; align-items: center; gap: 28px;
@@ -191,13 +192,14 @@ section.in-view { opacity: 1; transform: none; }
 /* --- Stats --- */
 .stats-row {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 24px; margin-bottom: 60px;
+  gap: 24px; margin-bottom: 60px; align-items: start;
 }
 .stat {
-  text-align: center; padding: 32px 16px;
+  text-align: center; padding: 32px 16px; position: relative;
   background: var(--bg-card); border: 1px solid var(--divider); border-radius: 16px;
   transition: background-color 0.4s, border-color 0.4s;
 }
+.stat-number, .stat-label { display: block; }
 .stat-number {
   font-family: var(--font-heading); font-size: 40px;
   font-weight: 700; color: var(--accent); line-height: 1;
@@ -271,66 +273,57 @@ section.in-view { opacity: 1; transform: none; }
   font-size: 12px; font-weight: 600; color: var(--accent); letter-spacing: 0.05em;
 }
 
-/* --- Expandable Components --- */
-.expandable { cursor: pointer; position: relative; }
-.expandable .expand-indicator {
-  position: absolute; top: 14px; right: 16px;
+/* --- Panels: native <details>, opened by their <summary> --- */
+summary { cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::after {
+  content: '+'; position: absolute; top: 14px; right: 16px;
   width: 20px; height: 20px; display: flex;
   align-items: center; justify-content: center;
   font-size: 16px; font-weight: 300; color: var(--ink-muted);
   transition: transform 0.3s var(--ease);
 }
-.expandable .expand-indicator::before { content: '+'; }
-.expandable.expanded .expand-indicator { transform: rotate(45deg); }
-.expandable:hover { border-color: var(--accent); }
-.expand-content {
-  max-height: 0; overflow: hidden; opacity: 0;
-  transition: max-height 0.5s var(--ease), opacity 0.3s ease 0.1s, margin-top 0.3s;
-  margin-top: 0;
-}
-.expandable.expanded .expand-content {
-  max-height: 600px; opacity: 1; margin-top: 16px;
-}
-.expand-content ul { margin: 0 0 0 20px; list-style: none; }
-.expand-content li {
+details[open] > summary::after { transform: rotate(45deg); }
+details[open] > .panel-content { animation: panelOpen 0.2s ease-out; }
+.panel-content { margin-top: 16px; }
+.panel-content ul { margin: 0 0 0 20px; list-style: none; }
+.panel-content li {
   font-size: 14px; line-height: 1.7; color: var(--ink-muted);
   margin-bottom: 8px; padding-left: 14px; position: relative;
 }
-.expand-content li::before {
+.panel-content li::before {
   content: ''; position: absolute; left: 0; top: 10px;
   width: 5px; height: 5px; border-radius: 50%; background: var(--accent-light);
 }
-.expand-content li strong {
-  font-weight: 600; color: var(--ink); font-style: normal;
-}
-.expand-content li em {
-  font-style: italic; color: var(--accent); font-size: 0.92em;
-}
-.expand-content li small {
+.panel-content li strong { font-weight: 600; color: var(--ink); }
+.panel-content li small {
   display: block; font-size: 12px; color: var(--ink-muted);
   margin-top: 2px; letter-spacing: 0.01em;
 }
-.expand-content p { font-size: 14px; line-height: 1.7; color: var(--ink-muted); }
-.expand-content p strong { font-weight: 600; color: var(--ink); }
-.expand-content p em { font-style: italic; color: var(--accent); font-size: 0.95em; }
-.expand-content .tags { margin-top: 12px; }
-.expand-content a { color: var(--accent); text-decoration: none; }
-.expand-content a:hover { text-decoration: underline; }
-.expand-content li a strong { color: var(--accent); }
-.expand-content small { display: block; font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
+.panel-content p { font-size: 14px; line-height: 1.7; color: var(--ink-muted); }
+.panel-content p strong { font-weight: 600; color: var(--ink); }
+.panel-content .tags { margin-top: 12px; }
 
-/* Stat-specific: centered card, detail panel below number */
-.stat.expandable .expand-content {
+/* Stat: the card is the panel; its number and label open the list below */
+details.stat:hover { border-color: var(--accent); }
+.stat .panel-content {
   text-align: left; border-top: 1px solid var(--divider); padding-top: 12px;
 }
 
-/* Skill card: indicator over the gradient bar */
-.skill-card.expandable .expand-indicator { top: 16px; }
-.skill-card.expandable .expand-content { border-top: 1px solid var(--divider); padding-top: 14px; }
+/* Skill card: the line of skill names opens the keywords */
+.skill-card summary { font-size: 14px; line-height: 1.75; color: var(--ink-muted); }
+.skill-card summary::after { top: 16px; }
+.skill-card .panel-content { border-top: 1px solid var(--divider); padding-top: 14px; }
 
-/* Achievement: expand below the summary paragraph */
-.achievement.expandable .expand-indicator { top: 4px; right: 0; }
-.achievement.expandable .expand-content { margin-left: 0; }
+/* Work entry: a labelled control under the role, its mark beside the label */
+.achievement summary {
+  display: inline-block; margin-top: 12px;
+  font-size: 13px; font-weight: 600; color: var(--accent);
+}
+.achievement summary::after {
+  position: static; display: inline-flex; margin-left: 4px;
+  vertical-align: middle; color: inherit;
+}
 
 /* --- Footer --- */
 footer {
@@ -352,6 +345,9 @@ footer p { margin-top: 20px; font-size: 12px; color: var(--ink-muted); }
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(20px); }
   to { opacity: 1; transform: translateY(0); }
+}
+@keyframes panelOpen {
+  from { opacity: 0; }
 }
 @keyframes scrollPulse {
   0% { top: -100%; }

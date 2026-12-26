@@ -97,11 +97,12 @@
   <div class="container">
     <div class="stats-row">
       {% if sorted_publications %}
-      <div class="stat expandable">
-        <span class="expand-indicator"></span>
-        <div class="stat-number">{{ sorted_publications | length }}</div>
-        <div class="stat-label">Publications</div>
-        <div class="expand-content">
+      <details class="stat">
+        <summary>
+          <span class="stat-number">{{ sorted_publications | length }}</span>
+          <span class="stat-label">Publications</span>
+        </summary>
+        <div class="panel-content">
           <ul>
             {% for p in sorted_publications %}
             <li>
@@ -111,7 +112,7 @@
             {% endfor %}
           </ul>
         </div>
-      </div>
+      </details>
       {% endif %}
       {% if total_citations %}
       <div class="stat">
@@ -120,11 +121,12 @@
       </div>
       {% endif %}
       {% if resume.patents %}
-      <div class="stat expandable">
-        <span class="expand-indicator"></span>
-        <div class="stat-number">{{ resume.patents | length }}</div>
-        <div class="stat-label">Patents</div>
-        <div class="expand-content">
+      <details class="stat">
+        <summary>
+          <span class="stat-number">{{ resume.patents | length }}</span>
+          <span class="stat-label">Patents</span>
+        </summary>
+        <div class="panel-content">
           <ul>
             {% for p in resume.patents %}
             <li>
@@ -134,7 +136,7 @@
             {% endfor %}
           </ul>
         </div>
-      </div>
+      </details>
       {% endif %}
     </div>
   </div>
@@ -149,23 +151,24 @@
     <h2 class="section-title">Technical Skills</h2>
     <div class="skills-grid">
       {% for sg in resume.skills %}
-      <div class="skill-card expandable">
-        <span class="expand-indicator"></span>
+      <div class="skill-card">
         <h3>{{ sg.name }}</h3>
-        <p>{{ sg.skills | map(attribute='name') | join(', ') }}</p>
-        <div class="expand-content">
-          {% for skill in sg.skills %}
-          <div class="tags">
-            {% set level = skill_levels.get(skill.name | lower, "") %}
-            {% if level %}
-            <span class="tag">{{ skill.name }} [{{ level }}]</span>
-            {% endif %}
-            {% for kw in skill.keywords %}
-            <span class="tag">{{ kw }}</span>
+        <details>
+          <summary>{{ sg.skills | map(attribute='name') | join(', ') }}</summary>
+          <div class="panel-content">
+            {% for skill in sg.skills %}
+            <div class="tags">
+              {% set level = skill_levels.get(skill.name | lower, "") %}
+              {% if level %}
+              <span class="tag">{{ skill.name }} [{{ level }}]</span>
+              {% endif %}
+              {% for kw in skill.keywords %}
+              <span class="tag">{{ kw }}</span>
+              {% endfor %}
+            </div>
             {% endfor %}
           </div>
-          {% endfor %}
-        </div>
+        </details>
       </div>
       {% endfor %}
     </div>
@@ -181,12 +184,9 @@
     <h2 class="section-title">Professional Experience</h2>
     <div class="achievements-list">
       {% for w in industry_work %}
-      <div class="achievement{% if w.projects %} expandable{% endif %}">
-        {% if w.projects %}
-        <span class="expand-indicator"></span>
-        {% endif %}
+      <div class="achievement">
         <div class="achievement-meta">{{ w.institution_id | inst_name }} &middot; {{ w | html_period }}</div>
-        <div class="achievement-title">{{ w.position }}</div>
+        <h3 class="achievement-title">{{ w.position }}</h3>
         {% if w.roles %}
         <p>{{ w.roles | join(' · ') }}</p>
         {% endif %}
@@ -194,21 +194,24 @@
         <p>{{ w.highlights | sentences }}</p>
         {% endif %}
         {% if w.projects %}
-        <div class="expand-content">
-          {% for proj in w.projects %}
-          <p><strong>{{ proj.name }}</strong>{% if proj.description %}: {{ proj.description }}{% endif %}</p>
-          {% if proj.highlights %}
-          <p>{{ proj.highlights | sentences }}</p>
-          {% endif %}
-          {% if proj.keywords %}
-          <div class="tags">
-            {% for kw in proj.keywords %}
-            <span class="tag">{{ kw }}</span>
+        <details>
+          <summary>{{ w.projects | panel_label }}</summary>
+          <div class="panel-content">
+            {% for proj in w.projects %}
+            <p><strong>{{ proj.name }}</strong>{% if proj.description %}: {{ proj.description }}{% endif %}</p>
+            {% if proj.highlights %}
+            <p>{{ proj.highlights | sentences }}</p>
+            {% endif %}
+            {% if proj.keywords %}
+            <div class="tags">
+              {% for kw in proj.keywords %}
+              <span class="tag">{{ kw }}</span>
+              {% endfor %}
+            </div>
+            {% endif %}
             {% endfor %}
           </div>
-          {% endif %}
-          {% endfor %}
-        </div>
+        </details>
         {% endif %}
       </div>
       {% endfor %}

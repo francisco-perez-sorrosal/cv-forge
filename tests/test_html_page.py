@@ -94,6 +94,15 @@ class PageContract:
     def test_no_sentence_ends_in_doubled_full_stops(self, page):
         assert _doubled_full_stops(_visible_text(page)) == []
 
+    def test_every_panel_is_a_native_disclosure_led_by_its_summary(self, page):
+        leading = _first_children(page, "details")
+        assert leading, "expected the page to hold at least one panel"
+        assert set(leading) == {"summary"}
+
+    def test_headings_stay_outside_panel_summaries(self, page):
+        # Some screen readers drop the heading role of a summary's children.
+        assert _headings_inside(page, "summary") == []
+
 
 class TestPageContractOnFixtureData(PageContract):
     @pytest.fixture
@@ -131,6 +140,32 @@ class TestRoleEntries:
 
     def test_role_tags_are_joined_by_a_real_middle_dot(self, page):
         assert "Tech Lead \u00b7 ML Engineer" in _visible_text(page)
+
+
+# --- Styles and script: the same for any data ---
+
+
+class TestStylesAndScript:
+    @pytest.fixture
+    def page(self, minimal_store) -> Page:
+        return _parse(render_html(minimal_store))
+
+    @pytest.mark.parametrize(
+        "construct",
+        [
+            pytest.param("max-height", id="height limit on open panels"),
+        ],
+    )
+    def test_styles_leave_out(self, page, construct):
+        assert construct not in _styles(page)
+
+    def test_keyboard_focus_is_outlined(self, page):
+        (focus_style,) = [
+            body
+            for selector, body in _screen_rules(_styles(page))
+            if selector == ":focus-visible"
+        ]
+        assert "outline" in {name for name, _ in _declarations(focus_style)}
 
 
 # --- Fixtures and helpers ---
@@ -255,6 +290,8 @@ VOID_ELEMENTS = frozenset(
     | {"source", "track", "wbr"}
 )
 
+HEADINGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
+
 
 @dataclass(frozen=True)
 class Element:
@@ -348,3 +385,70 @@ def _entity_lookalikes(text: str) -> list[str]:
 
 def _doubled_full_stops(text: str) -> list[str]:
     return re.findall(r"\S*\.\.\S*", text)
+
+
+def _first_children(page: Page, tag: str) -> list[str]:
+    """The tag of the first child element of every *tag* element."""
+    return [
+        child.tag
+        for parent, child in zip(page.elements, page.elements[1:])
+        if parent.tag == tag and child.ancestors[-1:] == (parent,)
+    ]
+
+
+def _headings_inside(page: Page, selector: str) -> list[str]:
+    return [
+        e.tag
+        for e in page.elements
+        if e.tag in HEADINGS and any(_matches(a, selector) for a in e.ancestors)
+    ]
+
+
+def _styles(page: Page) -> str:
+    return "\n".join(t.content for t in page.texts if _is_inside(t, "style"))
+
+
+_CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
+
+
+def _blocks(css: str) -> list[tuple[str, str]]:
+    """(prelude, body) of every top-level ``prelude { body }`` block in *css*."""
+    blocks, depth, prelude_start, body_start = [], 0, 0, 0
+    for position, character in enumerate(css):
+        if character == "{":
+            if depth == 0:
+                prelude = _squash(css[prelude_start:position])
+                body_start = position + 1
+            depth += 1
+        elif character == "}":
+            depth -= 1
+            if depth == 0:
+                blocks.append((prelude, css[body_start:position]))
+                prelude_start = position + 1
+    return blocks
+
+
+def _rules(css: str, *, for_print: bool) -> list[tuple[str, str]]:
+    """(selector, declarations) of the style rules that apply on one medium.
+
+    Keyframes are left out: they describe a passing state, not a resting one.
+    """
+    rules = []
+    for prelude, body in _blocks(_CSS_COMMENT.sub("", css)):
+        if prelude.startswith("@media"):
+            if ("print" in prelude) == for_print:
+                rules += _blocks(body)
+        elif not prelude.startswith("@") and not for_print:
+            rules.append((prelude, body))
+    return rules
+
+
+def _screen_rules(css: str) -> list[tuple[str, str]]:
+    return _rules(css, for_print=False)
+
+
+def _declarations(body: str) -> set[tuple[str, str]]:
+    pairs = (d.split(":", 1) for d in body.split(";") if ":" in d)
+    return {
+        (name.strip(), value.replace("!important", "").strip()) for name, value in pairs
+    }

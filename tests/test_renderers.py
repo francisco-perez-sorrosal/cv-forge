@@ -355,7 +355,7 @@ class TestRenderHtml:
 
     def test_has_interactive_features(self, minimal_store):
         html = render_html(minimal_store)
-        assert "expandable" in html
+        assert "<details" in html
         assert "data-label" in html
 
     def test_enrichment_toggle(self, minimal_store):
