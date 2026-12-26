@@ -1,5 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+{# One document, three looks. The markup below is the same for every theme:
+   a theme restyles it through `:root[data-theme="<id>"]` and never adds to
+   it. The attribute names the default look, which is what a reader without
+   script gets; the script in the head may name another before first paint. #}
+<html lang="en" data-theme="{{ default_theme }}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,453 +17,41 @@
      SVG text. They are escaped for each reader, the innermost first. #}
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%239e3d23'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Georgia,serif' font-size='16' font-weight='700' fill='%23f8f6f1'%3E{{ (name_parts[0][0] ~ name_parts[-1][0]) | e | urlencode }}%3C/text%3E%3C/svg%3E">
   <script type="application/ld+json">{{ structured_data | tojson }}</script>
+  {# Before the stylesheet, so the look is chosen before anything is painted. #}
+  <script>
+{% include '_cv_theme_choice.js.j2' %}
+  </script>
   <style>
 {% include '_cv_styles.css.j2' %}
+{% include '_cv_print.css.j2' %}
+/* Themes dress the screen only: paper gets the neutral print rules above,
+   whatever look the reader had on screen. */
+@media screen {
+{% for theme in themes %}
+{% include '_theme_' ~ theme.id ~ '.css.j2' %}
+{% endfor %}
+}
   </style>
 </head>
 <body>
+<a class="skip-link" href="#overview">Skip to the overview</a>
 
-<nav id="nav" hidden>
-  <div class="nav-inner">
-    <div class="nav-name">{{ name_parts[0][0] }}. {{ name_parts[-1] }}</div>
-    <div class="nav-links" id="nav-links"></div>
-    <div class="nav-controls">
-      <div class="color-picker" aria-label="Color theme">
-        <button class="color-swatch active" data-theme="warm-paper" style="background:#f8f6f1" title="Warm Paper"></button>
-        <button class="color-swatch" data-theme="cool-white" style="background:#f5f7fa" title="Cool White"></button>
-        <button class="color-swatch" data-theme="cream" style="background:#faf3eb" title="Cream"></button>
-        <button class="color-swatch" data-theme="slate" style="background:#1e293b" title="Slate"></button>
-        <button class="color-swatch" data-theme="midnight" style="background:#0f172a" title="Midnight"></button>
-      </div>
-    </div>
-  </div>
-</nav>
+{% include '_cv_trail.html.j2' %}
 
-<header class="hero">
-  <div class="hero-bg"></div>
-  <div class="hero-content">
-    <div class="hero-label">Curriculum Vitae</div>
-    <h1 class="hero-name">{{ name_parts[:-1] | join(' ') }}<br>{{ name_parts[-1] }}</h1>
-    {% if resume.personal_info.label %}
-    <p class="hero-title">{{ resume.personal_info.label }}</p>
-    {% endif %}
-    <div class="hero-links">
-      {% for p in shown_profiles %}
-      <a href="{{ p.url }}" target="_blank" rel="noopener">{{ p.network }}</a>
-      {% endfor %}
-      {% if pdf_link %}
-      <a href="{{ pdf_link }}" target="_blank" rel="noopener">Full CV &#8599;</a>
-      {% endif %}
-    </div>
-    <p class="print-only">Printed from the web page: a panel that was closed on screen shows only its label.{% if pdf_link %} The complete, typeset CV is the PDF at {{ pdf_link }}{% endif %}</p>
-  </div>
-  <div class="scroll-hint">
-    <span>Scroll</span>
-    <div class="scroll-line"></div>
-  </div>
-</header>
+{% include '_cv_intro.html.j2' %}
 
 <main>
-{% set ns = namespace(section_num=1) %}
-{# One role on a timeline: its team beside the title, its leading outcomes in
-   view, and the projects behind them one action away. Both experience
-   sections render their entries through it. #}
-{% macro work_entry(w) %}
-{% set outcomes = role_outcomes[w.id] %}
-      <div class="achievement">
-        <div class="achievement-meta">{{ w.institution_id | inst_name }} &middot; {{ w | html_period }}</div>
-        <h3 class="achievement-title">{{ w.position }}{% if w.department %}, {{ w.department }}{% endif %}</h3>
-        {% if w.roles %}
-        <p>{{ w.roles | join(' · ') }}</p>
-        {% endif %}
-        {% if w.highlights %}
-        <p>{{ w.highlights | sentences }}</p>
-        {% endif %}
-        {% if outcomes.visible %}
-        <ul class="outcomes">
-          {% for outcome in outcomes.visible %}
-          <li>{{ outcome }}</li>
-          {% endfor %}
-        </ul>
-        {% elif w.summary and not w.highlights %}
-        <p>{{ w.summary }}</p>
-        {% endif %}
-        {% if w.projects %}
-        <details>
-          <summary>{{ w.projects | panel_label(outcomes.panel_count) }}</summary>
-          <div class="panel-content">
-            {% for proj in w.projects %}
-            <div class="project">
-              <h4>{{ proj.name }}</h4>
-              {% if proj.description and not proj.description_label %}
-              <p>{{ proj.description }}</p>
-              {% endif %}
-              {% if proj.goal %}
-              <p><strong>Goal:</strong> {{ proj.goal }}</p>
-              {% endif %}
-              {% if proj.description and proj.description_label %}
-              <p><strong>{{ proj.description_label }}:</strong> {{ proj.description }}</p>
-              {% endif %}
-              {% if outcomes.in_panel[proj.id] %}
-              <ul>
-                {% for achievement in outcomes.in_panel[proj.id] %}
-                <li>{{ achievement }}</li>
-                {% endfor %}
-              </ul>
-              {% endif %}
-              {% if proj.highlights %}
-              <p>{{ proj.highlights | sentences }}</p>
-              {% endif %}
-              {% if proj.keywords %}
-              <div class="tags">
-                {% for kw in proj.keywords %}
-                <span class="tag">{{ kw }}</span>
-                {% endfor %}
-              </div>
-              {% endif %}
-            </div>
-            {% endfor %}
-          </div>
-        </details>
-        {% endif %}
-      </div>
-{% endmacro %}
-
-{% if resume.personal_info.summary %}
-<section data-label="Profile">
-  <div class="container">
-    <div class="section-label">{{ "%02d" | format(ns.section_num) }} — Overview</div>
-    <h2 class="section-title">Professional Profile</h2>
-    <p class="profile-text">{{ resume.personal_info.summary }}</p>
-    {% if contact_parts %}
-    <div class="tags">
-      {% for part in contact_parts %}
-      <span class="tag">{{ part }}</span>
-      {% endfor %}
-    </div>
-    {% endif %}
-  </div>
-</section>
-{% set ns.section_num = ns.section_num + 1 %}
-{% endif %}
-
-{% if sorted_publications or resume.patents %}
-<section data-label="Impact">
-  <div class="container">
-    <div class="stats-row">
-      {% if sorted_publications %}
-      <details class="stat">
-        <summary>
-          <span class="stat-number">{{ sorted_publications | length }}</span>
-          <span class="stat-label">Publications</span>
-        </summary>
-        <div class="panel-content">
-          <ul>
-            {% for p in sorted_publications %}
-            <li>
-              <strong>{{ p.name }}</strong>
-              <small>{{ p.publisher }} &middot; {{ p.release_date }}{% if p.citations %} &middot; {{ p.citations }} citations{% endif %}</small>
-            </li>
-            {% endfor %}
-          </ul>
-        </div>
-      </details>
-      {% endif %}
-      {% if total_citations %}
-      <div class="stat">
-        <div class="stat-number">~{{ total_citations }}</div>
-        <div class="stat-label">Citations</div>
-      </div>
-      {% endif %}
-      {% if resume.patents %}
-      <details class="stat">
-        <summary>
-          <span class="stat-number">{{ resume.patents | length }}</span>
-          <span class="stat-label">Patents</span>
-        </summary>
-        <div class="panel-content">
-          <ul>
-            {% for p in resume.patents %}
-            <li>
-              <strong>{{ p.title }}</strong>
-              <small>No. {{ p.number }} &middot; {{ p.date }}{{ p.status | patent_status }}</small>
-            </li>
-            {% endfor %}
-          </ul>
-        </div>
-      </details>
-      {% endif %}
-    </div>
-  </div>
-</section>
-{% set ns.section_num = ns.section_num + 1 %}
-{% endif %}
-
-{% if resume.skills %}
-<section data-label="Skills">
-  <div class="container">
-    <div class="section-label">{{ "%02d" | format(ns.section_num) }} — Expertise</div>
-    <h2 class="section-title">Technical Skills</h2>
-    <div class="skills-grid">
-      {% for sg in resume.skills %}
-      <div class="skill-card">
-        <h3>{{ sg.name }}</h3>
-        <details>
-          <summary>{{ sg.skills | map(attribute='name') | join(', ') }}</summary>
-          <div class="panel-content">
-            {% for skill in sg.skills %}
-            <div class="tags">
-              {% set level = skill_levels.get(skill.name | lower, "") %}
-              {% if level %}
-              <span class="tag">{{ skill.name }} [{{ level }}]</span>
-              {% endif %}
-              {% for kw in skill.keywords %}
-              <span class="tag">{{ kw }}</span>
-              {% endfor %}
-            </div>
-            {% endfor %}
-          </div>
-        </details>
-      </div>
-      {% endfor %}
-    </div>
-  </div>
-</section>
-{% set ns.section_num = ns.section_num + 1 %}
-{% endif %}
-
-{% if industry_work %}
-<section data-label="Experience">
-  <div class="container">
-    <div class="section-label">{{ "%02d" | format(ns.section_num) }} — Career</div>
-    <h2 class="section-title">Professional Experience</h2>
-    <div class="achievements-list">
-      {% for w in industry_work %}
-{{ work_entry(w) }}
-      {% endfor %}
-    </div>
-  </div>
-</section>
-{% set ns.section_num = ns.section_num + 1 %}
-{% endif %}
-
-{% if academic_work or sorted_publications %}
-<section data-label="Academic">
-  <div class="container">
-    <div class="section-label">{{ "%02d" | format(ns.section_num) }} — Research</div>
-    <h2 class="section-title">Academic Research Experience</h2>
-    {% if academic_work %}
-    <div class="achievements-list">
-      {% for w in academic_work %}
-{{ work_entry(w) }}
-      {% endfor %}
-    </div>
-    {% endif %}
-    {% if sorted_publications %}
-    <h3 style="margin-top: 40px; font-family: var(--font-heading); font-size: 22px;">Publications</h3>
-    <div class="achievements-list" style="margin-top: 20px;">
-      {% for p in sorted_publications %}
-      <div class="achievement">
-        <div class="achievement-meta">{{ p.publisher }}{% if p.release_date %} &middot; {{ p.release_date }}{% endif %}</div>
-        <div class="achievement-title">{{ p.name }}</div>
-        {% if p.citations %}
-        <p><strong>{{ p.citations }}</strong> citations</p>
-        {% endif %}
-      </div>
-      {% endfor %}
-    </div>
-    {% endif %}
-  </div>
-</section>
-{% set ns.section_num = ns.section_num + 1 %}
-{% endif %}
-
-{% if resume.patents %}
-<section data-label="Patents">
-  <div class="container">
-    <div class="section-label">{{ "%02d" | format(ns.section_num) }} — Intellectual Property</div>
-    <h2 class="section-title">Patents</h2>
-    <div class="achievements-list">
-      {% for p in resume.patents %}
-      <div class="achievement">
-        <div class="achievement-meta">No. {{ p.number }} &middot; {{ p.date }}{{ p.status | patent_status }}</div>
-        <div class="achievement-title">{{ p.title }}</div>
-      </div>
-      {% endfor %}
-    </div>
-  </div>
-</section>
-{% set ns.section_num = ns.section_num + 1 %}
-{% endif %}
-
-{% if resume.education %}
-<section data-label="Education">
-  <div class="container">
-    <div class="section-label">{{ "%02d" | format(ns.section_num) }} — Credentials</div>
-    <h2 class="section-title">Education</h2>
-    <div class="edu-grid">
-      {% for e in resume.education %}
-      <div class="edu-card">
-        <div class="degree">{{ e.study_type }}{% if e.area %}, {{ e.area }}{% endif %}</div>
-        <div class="school">{{ e.institution_id | inst_name }}</div>
-        <div class="year">{{ e | html_period }}</div>
-        {% for thesis in theses.get(e.id, []) %}
-        <div class="thesis">{{ thesis.name }}</div>
-        {% endfor %}
-      </div>
-      {% endfor %}
-    </div>
-  </div>
-</section>
-{% set ns.section_num = ns.section_num + 1 %}
-{% endif %}
-
-{% if resume.leadership %}
-<section data-label="Leadership">
-  <div class="container">
-    <div class="section-label">{{ "%02d" | format(ns.section_num) }} — Leadership</div>
-    <h2 class="section-title">Leadership &amp; Communication</h2>
-    {% for cat in resume.leadership %}
-    <h3 style="font-family: var(--font-heading); font-size: 18px; margin-top: 24px; margin-bottom: 12px;">{{ cat.name }}</h3>
-    <div class="achievements-list">
-      {% for item in cat.items %}
-      <div class="achievement">
-        <div class="achievement-title">{{ item.label }}</div>
-        <p>{{ item.description }}</p>
-      </div>
-      {% endfor %}
-    </div>
-    {% endfor %}
-  </div>
-</section>
-{% set ns.section_num = ns.section_num + 1 %}
-{% endif %}
-
-{% if resume.languages %}
-<section data-label="Languages">
-  <div class="container">
-    <div class="section-label">{{ "%02d" | format(ns.section_num) }} — Languages</div>
-    <h2 class="section-title">Languages</h2>
-    <div class="tags">
-      {% for lang in resume.languages %}
-      <span class="tag">{{ lang.language }}{% if lang.fluency %} ({{ lang.fluency }}){% endif %}</span>
-      {% endfor %}
-    </div>
-  </div>
-</section>
-{% set ns.section_num = ns.section_num + 1 %}
-{% endif %}
-
-{% if resume.projects or resume.memberships or resume.conferences or resume.book_reviews %}
-<section data-label="Activities">
-  <div class="container">
-    <div class="section-label">{{ "%02d" | format(ns.section_num) }} — Community</div>
-    <h2 class="section-title">Other Activities</h2>
-    {% if resume.book_reviews %}
-    <h3 style="font-family: var(--font-heading); font-size: 18px; margin-bottom: 16px;">Technical Book Reviewer</h3>
-    <div class="achievements-list" style="margin-bottom: 32px;">
-      {% for br in resume.book_reviews %}
-      <div class="achievement">
-        <div class="achievement-title">{{ br.title }}</div>
-        <p>by {{ br.author }} &middot; {{ br.publisher }}, {{ br.date }}</p>
-      </div>
-      {% endfor %}
-    </div>
-    {% endif %}
-    {% if resume.projects %}
-    <h3 style="font-family: var(--font-heading); font-size: 18px; margin-bottom: 16px;">Open Source Projects</h3>
-    <div class="skills-grid" style="margin-bottom: 32px;">
-      {% for p in resume.projects %}
-      <div class="skill-card">
-        <h3>{{ p.name }}</h3>
-        {% if p.description %}
-        <p>{{ p.description }}</p>
-        {% endif %}
-        {% if p.url %}
-        <p><a href="{{ p.url }}" target="_blank" rel="noopener">{{ p.url }}</a></p>
-        {% endif %}
-      </div>
-      {% endfor %}
-    </div>
-    {% endif %}
-    {% if committers %}
-    <h3 style="font-family: var(--font-heading); font-size: 18px; margin-bottom: 16px;">Open Source Committer</h3>
-    <div class="tags" style="margin-bottom: 32px;">
-      {% for m in committers %}
-      <span class="tag">{{ m.organization }}</span>
-      {% endfor %}
-    </div>
-    {% endif %}
-    {% if reviewer_groups %}
-    <h3 style="font-family: var(--font-heading); font-size: 18px; margin-bottom: 16px;">Reviewer</h3>
-    <div class="achievements-list" style="margin-bottom: 32px;">
-      {% for r in reviewer_groups %}
-      <div class="achievement">
-        <div class="achievement-title">{{ r.name }}</div>
-        <p>{{ r.years }}</p>
-      </div>
-      {% endfor %}
-    </div>
-    {% endif %}
-    {% if conference_list %}
-    <h3 style="font-family: var(--font-heading); font-size: 18px; margin-bottom: 16px;">Conferences</h3>
-    <div class="tags" style="margin-bottom: 32px;">
-      {% for c in conference_list %}
-      <span class="tag">{{ c.name }} ({{ c | conf_period }}){% if c.role == "speaker" %} — Speaker{% endif %}</span>
-      {% endfor %}
-    </div>
-    {% endif %}
-    {% if members %}
-    <h3 style="font-family: var(--font-heading); font-size: 18px; margin-bottom: 16px;">Memberships</h3>
-    <div class="tags">
-      {% for m in members %}
-      <span class="tag">{{ m.organization }}</span>
-      {% endfor %}
-    </div>
-    {% endif %}
-  </div>
-</section>
-{% set ns.section_num = ns.section_num + 1 %}
-{% endif %}
-
-{% if resume.interests %}
-<section data-label="Interests">
-  <div class="container">
-    <div class="section-label">{{ "%02d" | format(ns.section_num) }} — Personal</div>
-    <h2 class="section-title">Hobbies &amp; Interests</h2>
-    <div class="skills-grid">
-      {% for i in resume.interests %}
-      <div class="skill-card">
-        <h3>{{ i.name }}</h3>
-        {% if i.description %}
-        <p>{{ i.description }}</p>
-        {% endif %}
-        {% if i.keywords %}
-        <div class="tags">
-          {% for kw in i.keywords %}
-          <span class="tag">{{ kw }}</span>
-          {% endfor %}
-        </div>
-        {% endif %}
-      </div>
-      {% endfor %}
-    </div>
-  </div>
-</section>
-{% endif %}
-
+{% include '_cv_sections.html.j2' %}
 </main>
 
-<footer>
-  <div class="container">
-    {% if pdf_link %}
-    <a class="download-btn" href="{{ pdf_link }}" target="_blank" rel="noopener">Download Full CV</a>
-    {% endif %}
-    <p>Generated from structured CV data</p>
-    {% if release_tag %}
-    <p>Release {{ release_tag }}</p>
-    {% endif %}
-  </div>
+<footer class="colophon">
+  {% if pdf_link %}
+  <p>This page is the short way in. The complete, typeset CV is <a class="pdf-link" href="{{ pdf_link }}" target="_blank" rel="noopener">the PDF</a>.</p>
+  {% endif %}
+  <p>Generated from structured CV data</p>
+  {% if release_tag %}
+  <p class="colophon-release">Release {{ release_tag }}</p>
+  {% endif %}
 </footer>
 
 <script>

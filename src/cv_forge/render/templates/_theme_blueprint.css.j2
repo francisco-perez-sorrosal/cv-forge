@@ -1,0 +1,72 @@
+/* ===================================================================
+   Theme "blueprint": Plan set.
+   An architect's drawing sheet: blueprint blue, a drafting grid, monospace
+   capitals for labels and one chalk-yellow accent. Every selector starts
+   with :root[data-theme="blueprint"].
+   Text tokens (--ink*, --accent) keep 4.5:1 on --ground and every
+   --surface*, and --on-mark on --mark: tests compute it from these values.
+   =================================================================== */
+@font-face {
+  font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("assets/fonts/inter-5.3.2/inter-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("assets/fonts/ibm-plex-mono-2.5.0/IBMPlexMono-Regular-Latin1.woff2") format("woff2");
+}
+
+:root[data-theme="blueprint"] {
+  --ground: #103a80;
+  --surface: #0d3272;
+  --ink: #f4f7fc;
+  --ink-soft: #c6d3ea;
+  --accent: #ffd23f;
+  --line: #6f8cc0;
+  --mark: #ffd23f;
+  --on-mark: #0b2550;
+  --font-body: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* The drafting grid, drawn by the sheet itself. */
+:root[data-theme="blueprint"] body {
+  background-image:
+    linear-gradient(to right, rgba(244, 247, 252, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(244, 247, 252, 0.07) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+:root[data-theme="blueprint"] .intro-name { font-weight: 800; letter-spacing: -0.04em; }
+:root[data-theme="blueprint"] .intro-name span { display: block; }
+:root[data-theme="blueprint"] .intro-specialties li,
+:root[data-theme="blueprint"] .entry-tags li { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
+:root[data-theme="blueprint"] .intro-links .pdf-link {
+  padding: 6px 14px; background: var(--mark); color: var(--on-mark);
+  text-decoration: none; text-transform: uppercase; letter-spacing: 0.12em;
+}
+:root[data-theme="blueprint"] .career-line { border-top-color: var(--ink); }
+
+/* A figure is underlined in chalk. */
+:root[data-theme="blueprint"] .outcomes .figure,
+:root[data-theme="blueprint"] .publication .figure {
+  text-decoration: underline; text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px; text-underline-offset: 0.2em;
+}
+:root[data-theme="blueprint"] .key-figure-value { font-weight: 800; }
+
+/* The overview: an index of sheets, each led by its detail marker. */
+:root[data-theme="blueprint"] .overview { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 0; }
+:root[data-theme="blueprint"] .entry[data-level="1"] {
+  padding: 20px 20px 20px 76px; margin: 0 -1px -1px 0; border-color: var(--line);
+}
+:root[data-theme="blueprint"] .entry[data-level="1"]::before {
+  content: attr(data-ref); position: absolute; left: 18px; top: 18px;
+  width: 42px; height: 42px; border: 1px solid var(--ink); border-radius: 50%;
+  display: grid; place-items: center;
+  font-family: var(--font-mono); font-size: 13px; font-weight: 400;
+}
+:root[data-theme="blueprint"] .entry[data-level="1"]:has(> details[open])::before {
+  background: var(--mark); color: var(--on-mark); border-color: var(--mark);
+}
+:root[data-theme="blueprint"] .entry[data-level="2"],
+:root[data-theme="blueprint"] .entry[data-level="3"] { border-left: 1px solid var(--ink-soft); }
+:root[data-theme="blueprint"] .entry-period { font-family: var(--font-mono); }

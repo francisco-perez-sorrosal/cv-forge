@@ -495,7 +495,9 @@ def render_html(
     env = _create_html_env(store)
     template = env.get_template("cv.html.j2")
     context = _template_context(store, enrich)
-    context.update(html_page_context(store, enrich=enrich, release_tag=release_tag))
+    context.update(
+        html_page_context(store, context, enrich=enrich, release_tag=release_tag)
+    )
     return template.render(**context)
 
 
@@ -512,6 +514,8 @@ def _create_html_env(store: ResumeStore) -> Environment:
     env.filters["html_period"] = html_text.html_period
     env.filters["sentences"] = html_text.sentences
     env.filters["panel_label"] = html_text.panel_label
+    env.filters["project_label"] = html_text.project_label
+    env.filters["mark_figures"] = html_text.mark_figures
     env.filters["patent_status"] = _patent_status_filter
     env.filters["conf_period"] = _conf_period_filter
     return env

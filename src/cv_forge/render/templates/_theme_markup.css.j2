@@ -1,0 +1,68 @@
+/* ===================================================================
+   Theme "markup": Marked-up print.
+   A typeset sheet on warm paper that someone went over with a highlighter
+   and a red pen. Every selector starts with :root[data-theme="markup"].
+   Text tokens (--ink*, --accent) keep 4.5:1 on --ground and every
+   --surface*, and --on-mark on --mark: tests compute it from these values.
+   =================================================================== */
+@font-face {
+  font-family: "Caveat"; font-style: normal; font-weight: 700; font-display: swap;
+  src: url("assets/fonts/caveat-5.3.1/caveat-latin-700-normal.woff2") format("woff2");
+}
+
+:root[data-theme="markup"] {
+  --ground: #ebe4d3;
+  --surface: #f5f0e2;
+  --surface-raised: #fbf8ee;
+  --ink: #191815;
+  --ink-soft: #55514a;
+  --accent: #ad1f18;
+  --line: #b9b2a1;
+  --mark: #e6f93a;
+  --on-mark: #191815;
+  --font-body: "Helvetica Neue", Helvetica, "Arial Nova", Arial, "Liberation Sans", sans-serif;
+  --font-hand: "Caveat", "Bradley Hand", "Segoe Print", cursive;
+}
+
+/* The sheet: a tight grotesque name, the title under the highlighter. */
+:root[data-theme="markup"] .intro-name { font-weight: 700; letter-spacing: -0.045em; }
+:root[data-theme="markup"] .intro-name span { display: block; }
+:root[data-theme="markup"] .intro-title {
+  width: fit-content; padding: 0 6px; margin-left: -6px;
+  background: var(--mark); color: var(--on-mark);
+}
+:root[data-theme="markup"] .intro-quote {
+  width: fit-content; padding: 12px 16px; background: var(--surface-raised);
+  border: 1px solid var(--line); font-family: var(--font-hand);
+  font-style: normal; font-size: 1.5rem; line-height: 1.15; transform: rotate(-1deg);
+}
+:root[data-theme="markup"] .intro-quote figcaption { font-family: var(--font-mono); margin-top: 6px; }
+:root[data-theme="markup"] .intro-links .pdf-link {
+  padding: 4px 10px; border: 1px solid var(--ink); color: var(--ink);
+  background: var(--surface-raised); text-decoration: none; font-weight: 700;
+}
+
+/* A figure is what the highlighter went over. */
+:root[data-theme="markup"] .outcomes .figure,
+:root[data-theme="markup"] .publication .figure {
+  background: var(--mark); color: var(--on-mark); padding: 0 3px;
+}
+:root[data-theme="markup"] .key-figure-value { font-family: var(--font-mono); letter-spacing: -0.04em; }
+
+/* The overview: two columns of paper stacks, each showing its top sheet. */
+:root[data-theme="markup"] .overview { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px; }
+:root[data-theme="markup"] .entry[data-level="1"] {
+  border: 1px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ground), 5px 5px 0 var(--ink);
+}
+:root[data-theme="markup"] .entry[data-level="1"] > .entry-title { font-size: 2rem; letter-spacing: -0.03em; }
+:root[data-theme="markup"] .entry[data-level="1"]::before {
+  content: attr(data-ref); font-family: var(--font-mono); font-size: 12px; color: var(--ink-soft);
+}
+:root[data-theme="markup"] .entry[data-level="2"] {
+  padding: 14px 16px; border: 1px solid var(--ink); background: var(--surface-raised);
+}
+:root[data-theme="markup"] .entry[data-level="3"] {
+  padding: 12px 14px; border: 1px solid var(--line); background: var(--surface);
+}
+:root[data-theme="markup"] .entry-period { font-family: var(--font-mono); }

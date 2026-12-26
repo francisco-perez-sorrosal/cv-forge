@@ -1,0 +1,66 @@
+{# The opening: who this is, in the data's own facts. Every line is picked by
+   a rule in render/html_intro.py or render/html_timeline.py. #}
+<header class="intro" id="top">
+  <p class="intro-kicker">Curriculum Vitae</p>
+  <h1 class="intro-name"><span class="name-given">{{ name_parts[:-1] | join(' ') }}</span> <span class="name-family">{{ name_parts[-1] }}</span></h1>
+  {% if resume.personal_info.label %}
+  <p class="intro-title">{{ resume.personal_info.label }}</p>
+  {% endif %}
+  {% if specialties %}
+  <ul class="intro-specialties" aria-label="Specialties">
+    {% for specialty in specialties %}
+    <li>{{ specialty }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if lede %}
+  <p class="intro-lede">{{ lede }}</p>
+  {% endif %}
+  {% if facts %}
+  <dl class="intro-facts">
+    {% for fact in facts %}
+    <div class="fact">
+      <dt>{{ fact.label }}</dt>
+      <dd>
+        {% if fact.entry_id %}
+        <a class="fact-text" href="#{{ fact.entry_id }}">{{ fact.text }}</a>
+        {% elif fact.url %}
+        <a class="fact-text" href="{{ fact.url }}" target="_blank" rel="noopener">{{ fact.text }}</a>
+        {% else %}
+        <span class="fact-text">{{ fact.text }}</span>
+        {% endif %}
+        {% if fact.detail %}
+        <span class="fact-detail">{{ fact.detail }}</span>
+        {% endif %}
+      </dd>
+    </div>
+    {% endfor %}
+  </dl>
+  {% endif %}
+  <ul class="intro-links" aria-label="Profiles">
+    {% if pdf_link %}
+    <li><a class="pdf-link" href="{{ pdf_link }}" target="_blank" rel="noopener">CV as PDF</a></li>
+    {% endif %}
+    {% for p in shown_profiles %}
+    <li><a href="{{ p.url }}" target="_blank" rel="noopener">{{ p.network }}</a></li>
+    {% endfor %}
+  </ul>
+  {% if quote %}
+  <figure class="intro-quote">
+    <blockquote>{{ quote.text }}</blockquote>
+    {% if quote.author %}
+    <figcaption>{{ quote.author }}</figcaption>
+    {% endif %}
+  </figure>
+  {% endif %}
+  {% if milestones %}
+  {# Each point carries `--at`, its place between the first role (0) and the
+     end of the latest year the page knows (1). #}
+  <ol class="career-line" aria-label="Career, employer by employer">
+    {% for milestone in milestones %}
+    <li style="{{ milestone.style }}"><time datetime="{{ milestone.year }}">{{ milestone.year }}</time> <a href="#{{ milestone.entry_id }}">{{ milestone.label }}</a></li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+  <p class="print-only">Printed from the web page: a panel that was closed on screen shows only its label.{% if pdf_link %} The complete, typeset CV is the PDF at {{ pdf_link }}{% endif %}</p>
+</header>

@@ -1,0 +1,57 @@
+/* ===================================================================
+   Theme "squares": Nested squares.
+   Flat color fields, each level a lighter square inside the one before it.
+   No borders, no shadows. Every selector starts with
+   :root[data-theme="squares"].
+   Text tokens (--ink*, --accent) keep 4.5:1 on --ground and every
+   --surface*, and --on-field-ink on --field-ink: tests compute it from
+   these values.
+   =================================================================== */
+@font-face {
+  font-family: "Jost"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("assets/fonts/jost-5.3.1/jost-latin-wght-normal.woff2") format("woff2");
+}
+
+:root[data-theme="squares"] {
+  --ground: #f9f5ec;
+  --surface: #f6894f;
+  --surface-raised: #fbd9bf;
+  --surface-inner: #fdf0e4;
+  --ink: #171a2e;
+  --ink-soft: #2a2e47;
+  --accent: #171a2e;
+  --line: #171a2e;
+  --field-ink: #171a2e;
+  --on-field-ink: #f9f5ec;
+  --font-display: "Jost", "Century Gothic", "URW Gothic", "Avenir Next", system-ui, sans-serif;
+}
+
+/* The first screen is one field; the name fills it in capitals. */
+:root[data-theme="squares"] .intro {
+  max-width: none; background: var(--surface);
+  padding-left: max(var(--gutter), calc((100% - var(--page-width)) / 2 + var(--gutter)));
+  padding-right: max(var(--gutter), calc((100% - var(--page-width)) / 2 + var(--gutter)));
+}
+:root[data-theme="squares"] .intro-name { font-weight: 800; text-transform: uppercase; letter-spacing: -0.02em; }
+:root[data-theme="squares"] .intro-title { font-weight: 500; }
+:root[data-theme="squares"] .intro-links .pdf-link {
+  padding: 8px 18px; border-radius: 99px; background: var(--field-ink);
+  color: var(--on-field-ink); text-decoration: none; font-family: var(--font-display); font-weight: 700;
+}
+:root[data-theme="squares"] .fact { border-top: 0; padding: 12px; background: var(--surface-raised); }
+:root[data-theme="squares"] .key-figures a { border-top: 0; padding: 16px; background: var(--field-ink); color: var(--on-field-ink); }
+:root[data-theme="squares"] .key-figures .key-figure-label { color: var(--on-field-ink); }
+:root[data-theme="squares"] .key-figure-value { font-weight: 800; }
+:root[data-theme="squares"] .trail { border-bottom: 2px solid var(--ink); }
+
+/* The overview: a wall of fields. Each level sits inside the one before it,
+   one step lighter. */
+:root[data-theme="squares"] .overview { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+:root[data-theme="squares"] .entry[data-level="1"] { border: 0; padding: 24px; min-height: 240px; }
+:root[data-theme="squares"] .entry[data-level="1"]:has(> details[open]) { min-height: 0; }
+:root[data-theme="squares"] .entry[data-level="1"] > .entry-title { font-size: 2.2rem; font-weight: 800; letter-spacing: -0.02em; }
+:root[data-theme="squares"] .entry[data-level="2"] { border: 0; padding: 20px; background: var(--surface-raised); }
+:root[data-theme="squares"] .entry[data-level="3"] { border: 0; padding: 16px; background: var(--surface-inner); }
+:root[data-theme="squares"] .entry > details > summary { text-transform: uppercase; letter-spacing: 0.08em; }
+:root[data-theme="squares"] .entry-tags li,
+:root[data-theme="squares"] .intro-specialties li { border-color: var(--ink); }

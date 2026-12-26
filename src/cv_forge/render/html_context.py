@@ -8,41 +8,62 @@ from __future__ import annotations
 import re
 from collections import Counter
 from dataclasses import dataclass
-from datetime import date
 from itertools import zip_longest
 
 from cv_forge.data.store import ResumeStore
 from cv_forge.models.resume import PersonalInfo, Profile, Project, Resume, WorkEntry
 from cv_forge.models.semantics import RelationshipType
+from cv_forge.render import html_intro, html_overview, html_timeline
+from cv_forge.render.html_themes import theme_context
 
 # Outcomes a role shows without its panel being opened.
 VISIBLE_OUTCOMES_PER_ROLE = 3
 # The profile entry that carries the address of the typeset PDF.
 CV_PDF_NETWORK = "CV PDF"
 
-# A calendar-versioned release tag: 2026.09.14, or 2026.09.14.2 for a later
-# release on the same day.
-_CALENDAR_TAG = re.compile(r"(\d{4})\.(\d{2})\.(\d{2})(?:\.\d+)?")
 _FIRST_SENTENCE = re.compile(r".*?[.!?](?=\s|$)", re.DOTALL)
 
 
 def html_page_context(
-    store: ResumeStore, *, enrich: bool, release_tag: str | None
+    store: ResumeStore, shared: dict, *, enrich: bool, release_tag: str | None
 ) -> dict:
     """Template variables that only the HTML page uses.
 
+    *shared* is the context every format renders from: the page reads its
+    split of the roles and its ordered lists instead of deriving them again.
     `release_tag` is an input, never a clock: the same tag gives the same page.
     """
     resume = store.resume
-    profiles = shown_profiles(resume.personal_info)
+    info = resume.personal_info
+    profiles = shown_profiles(info)
+    role_outcomes = {w.id: split_outcomes(w) for w in resume.work}
+    depths = html_overview.disclosure_depths(resume, role_outcomes)
+    scale = html_timeline.career_scale(resume, release_tag)
     return {
         "release_tag": release_tag,
-        "pdf_link": pdf_link(resume.personal_info),
+        "pdf_link": pdf_link(info),
         "shown_profiles": profiles,
-        "page_description": page_description(resume.personal_info),
+        "page_description": page_description(info),
         "structured_data": structured_data(resume, profiles, release_tag),
-        "role_outcomes": {w.id: split_outcomes(w) for w in resume.work},
+        "role_outcomes": role_outcomes,
         "theses": theses_by_degree(store) if enrich else {},
+        # The opening: who this is, in the data's own facts and figures.
+        "lede": html_intro.lede(info.summary),
+        "specialties": html_intro.specialties(info.summary),
+        "facts": html_intro.facts(store, shared["contact_stand_in"]),
+        "quote": html_intro.quote(resume.quote),
+        "milestones": html_timeline.milestones(store, scale),
+        "key_figures": html_intro.key_figures(resume, release_tag),
+        # The overview and what sits under its tiles.
+        "sections": html_overview.sections(store, shared, depths),
+        "depths": depths,
+        "span_styles": html_timeline.span_styles(resume, scale),
+        "courses_by_date": html_overview.courses_by_date(resume),
+        "publication_sources": (
+            html_overview.publication_sources(store) if enrich else {}
+        ),
+        "citation_shares": html_overview.citation_shares(resume),
+        **theme_context(),
     }
 
 
@@ -102,13 +123,8 @@ def structured_data(
 
 def release_date(release_tag: str | None) -> str | None:
     """ISO date of a calendar-versioned release tag; None for any other tag."""
-    match = _CALENDAR_TAG.fullmatch(release_tag or "")
-    if not match:
-        return None
-    try:
-        return date(*(int(part) for part in match.groups())).isoformat()
-    except ValueError:
-        return None
+    released = html_timeline.release_day(release_tag)
+    return released.isoformat() if released else None
 
 
 # --- Roles: outcomes in view, the rest one action away ---

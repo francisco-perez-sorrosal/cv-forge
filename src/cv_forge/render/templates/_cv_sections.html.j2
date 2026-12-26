@@ -1,0 +1,305 @@
+{# The key figures and the overview: one tile per section.
+
+   Every tile, role and project is an "entry": an element with `data-level`
+   that shows its face (heading and what leads) and holds a native
+   <details> for the rest. The heading stays outside the <summary>, which
+   says what the panel holds and is named by the heading through
+   aria-labelledby. Other hooks on an entry:
+     data-kind   section, role or project
+     data-ref    its number in reading order: 01, 2, 2.3
+     data-depth  how many levels a reader can open from here, itself included
+     --from/--to its place on the career scale, 0 to 1, when it is dated #}
+{% from '_cv_entries.html.j2' import role_entry with context %}
+
+{% macro block_title(text) %}
+<h3 class="block-title">{{ text }}</h3>
+{% endmacro %}
+
+{% macro tags(words) %}
+<ul class="entry-tags">
+  {% for word in words %}
+  <li>{{ word }}</li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro roles(entries) %}
+<ol class="roles">
+  {% for w in entries %}
+  <li>
+{{ role_entry(w, loop.index) }}
+  </li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+
+{% macro research_body() %}
+{% if academic_work %}
+{{ roles(academic_work) }}
+{% endif %}
+{% if sorted_publications %}
+<section class="block" id="publications">
+  {{ block_title("Publications") }}
+  {# `--share` is a paper's citations against the most cited one, 0 to 1. #}
+  <ol class="publications">
+    {% for p in sorted_publications %}
+    <li class="publication" id="{{ p.id }}"{% if citation_shares.get(p.id) %} style="{{ citation_shares[p.id] }}"{% endif %}>
+      <span class="publication-title">{{ p.name }}</span>
+      <span class="publication-venue">{{ p.publisher }}</span>
+      {% if p.release_date %}
+      <span class="publication-date">{{ p.release_date }}</span>
+      {% endif %}
+      {% if p.citations %}
+      <span class="publication-citations"><span class="figure">{{ p.citations }}</span> citations</span>
+      {% endif %}
+      {% for source in publication_sources.get(p.id, []) %}
+      <a class="publication-source" href="#{{ source.id }}">{{ source.name }}</a>
+      {% endfor %}
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+{% endmacro %}
+
+{% macro skills_body() %}
+{% for sg in resume.skills %}
+<section class="block" id="{{ sg.id }}">
+  {{ block_title(sg.name) }}
+  <dl class="spec">
+    {% for skill in sg.skills %}
+    {% set level = skill_levels.get(skill.name | lower, "") %}
+    <div>
+      <dt>{{ skill.name }}{% if level %} <span class="skill-level">{{ level }}</span>{% endif %}</dt>
+      <dd>{{ tags(skill.keywords) }}</dd>
+    </div>
+    {% endfor %}
+  </dl>
+</section>
+{% endfor %}
+{% endmacro %}
+
+{% macro patents_body() %}
+<ol class="patents">
+  {% for p in resume.patents %}
+  <li class="patent" id="{{ p.id }}">
+    <span class="patent-title">{{ p.title }}</span>
+    <span class="patent-number">No. {{ p.number }}</span>
+    <span class="patent-date">{{ p.date }}</span>
+    <span class="patent-status">{{ p.status.value }}</span>
+  </li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+
+{% macro education_body() %}
+<ul class="degrees">
+  {% for e in resume.education %}
+  <li class="degree" id="{{ e.id }}"{% if span_styles.get(e.id) %} style="{{ span_styles[e.id] }}"{% endif %}>
+    <span class="degree-name">{{ e.study_type }}{% if e.area %}, {{ e.area }}{% endif %}</span>
+    <span class="degree-school">{{ e.institution_id | inst_name }}</span>
+    <span class="degree-period">{{ e | html_period }}</span>
+    {% for thesis in theses.get(e.id, []) %}
+    <a class="degree-thesis" href="#{{ thesis.id }}">{{ thesis.name }}</a>
+    {% endfor %}
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro courses_body() %}
+<dl class="spec courses">
+  {% for day, courses in courses_by_date %}
+  <div>
+    <dt>{{ day }}</dt>
+    <dd>
+      <ul>
+        {% for c in courses %}
+        <li class="course" id="{{ c.id }}">
+          {% if c.url %}
+          <a class="course-name" href="{{ c.url }}" target="_blank" rel="noopener">{{ c.name }}</a>
+          {% else %}
+          <span class="course-name">{{ c.name }}</span>
+          {% endif %}
+          <span class="course-issuer">{{ c.institution_id | inst_name }}</span>
+          {% if c.location %}
+          <span class="course-place">{{ c.location }}</span>
+          {% endif %}
+          {% if c.format %}
+          <span class="course-format">{{ c.format }}</span>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </dd>
+  </div>
+  {% endfor %}
+</dl>
+{% endmacro %}
+
+{% macro leadership_body() %}
+{% for cat in resume.leadership %}
+<section class="block">
+  {{ block_title(cat.name) }}
+  <dl class="spec">
+    {% for item in cat.items %}
+    <div>
+      <dt>{{ item.label }}</dt>
+      <dd>{{ item.description }}</dd>
+    </div>
+    {% endfor %}
+  </dl>
+</section>
+{% endfor %}
+{% endmacro %}
+
+{% macro activities_body() %}
+{% if resume.book_reviews %}
+<section class="block">
+  {{ block_title("Technical book reviewer") }}
+  <ul class="rows">
+    {% for br in resume.book_reviews %}
+    <li id="{{ br.id }}"><span class="row-title">{{ br.title }}</span> <span class="row-detail">by {{ br.author }} &middot; {{ br.publisher }}, {{ br.date }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if resume.projects %}
+<section class="block">
+  {{ block_title("Open source projects") }}
+  <ul class="rows">
+    {% for p in resume.projects %}
+    <li id="{{ p.id }}">
+      <span class="row-title">{{ p.name }}</span>
+      {% if p.description %}
+      <span class="row-detail">{{ p.description }}</span>
+      {% endif %}
+      {% if p.url %}
+      <a class="row-link" href="{{ p.url }}" target="_blank" rel="noopener">{{ p.url }}</a>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if committers %}
+<section class="block">
+  {{ block_title("Open source committer") }}
+  {{ tags(committers | map(attribute='organization')) }}
+</section>
+{% endif %}
+{% if reviewer_groups %}
+<section class="block" id="reviewer">
+  {{ block_title("Reviewer") }}
+  <ul class="rows">
+    {% for r in reviewer_groups %}
+    <li><span class="row-title">{{ r.name }}</span> <span class="row-detail">{{ r.years }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if conference_list %}
+<section class="block" id="conferences">
+  {{ block_title("Conferences") }}
+  <ul class="rows conferences">
+    {% for c in conference_list %}
+    <li id="{{ c.id }}"{% if c.role == "speaker" %} data-role="speaker"{% endif %}><span class="row-title">{{ c.name }}</span> <span class="row-detail">{{ c | conf_period }}</span>{% if c.role == "speaker" %} <span class="row-mark">Speaker</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if members %}
+<section class="block">
+  {{ block_title("Memberships") }}
+  {{ tags(members | map(attribute='organization')) }}
+</section>
+{% endif %}
+{% endmacro %}
+
+{% macro interests_body() %}
+{% for i in resume.interests %}
+<section class="block">
+  {{ block_title(i.name) }}
+  {% if i.description %}
+  <p class="entry-prose">{{ i.description }}</p>
+  {% endif %}
+  {% if i.keywords %}
+  {{ tags(i.keywords) }}
+  {% endif %}
+</section>
+{% endfor %}
+{% endmacro %}
+
+{% macro languages_body() %}
+<ul class="rows languages">
+  {% for lang in resume.languages %}
+  <li id="{{ lang.id }}"><span class="row-title">{{ lang.language }}</span>{% if lang.fluency %} <span class="row-detail">{{ lang.fluency }}</span>{% endif %}</li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro section_body(section_id) %}
+{% if section_id == "experience" %}
+{{ roles(industry_work) }}
+{% elif section_id == "research" %}
+{{ research_body() }}
+{% elif section_id == "skills" %}
+{{ skills_body() }}
+{% elif section_id == "patents" %}
+{{ patents_body() }}
+{% elif section_id == "education" %}
+{{ education_body() }}
+{% elif section_id == "courses" %}
+{{ courses_body() }}
+{% elif section_id == "leadership" %}
+{{ leadership_body() }}
+{% elif section_id == "activities" %}
+{{ activities_body() }}
+{% elif section_id == "interests" %}
+{{ interests_body() }}
+{% elif section_id == "languages" %}
+{{ languages_body() }}
+{% elif section_id == "profile" %}
+<p class="entry-prose">{{ resume.personal_info.summary }}</p>
+{% endif %}
+{% endmacro %}
+
+{% if key_figures %}
+<section class="key-figures" id="key-figures" aria-labelledby="key-figures-title">
+  <h2 id="key-figures-title">Key figures</h2>
+  <ul>
+    {% for figure in key_figures %}
+    <li><a href="#{{ figure.entry_id }}"><span class="key-figure-value figure">{{ figure.value }}</span> <span class="key-figure-label">{{ figure.label }}</span></a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<div class="overview" id="overview">
+  {% for section in sections %}
+  <section class="entry" id="{{ section.id }}" data-level="1" data-kind="section" data-ref="{{ section.ref }}" data-depth="{{ section.depth }}">
+    <h2 class="entry-title" id="{{ section.id }}-title">{{ section.title }}</h2>
+    {% if section.highlights %}
+    <ul class="entry-highlights">
+      {% for highlight in section.highlights %}
+      <li>
+        {% if highlight.label %}
+        <span class="highlight-label">{{ highlight.label }}</span>
+        {% endif %}
+        <span class="highlight-text">{{ highlight.text }}</span>
+        {% if highlight.detail %}
+        <span class="highlight-detail">{{ highlight.detail }}</span>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <details>
+      <summary id="{{ section.id }}-toggle" aria-labelledby="{{ section.id }}-title {{ section.id }}-toggle">{{ section.counts }}</summary>
+      <div class="entry-body">
+{{ section_body(section.id) }}
+      </div>
+    </details>
+  </section>
+  {% endfor %}
+</div>

@@ -1,0 +1,55 @@
+/* Which look this visit gets, decided before the first paint.
+   `?theme=<id>` pins one. Otherwise the look is drawn from a bag kept in the
+   browser, so a returning reader meets every look before one comes back.
+   When the browser keeps nothing, as in private modes and sandboxed frames,
+   every access to storage throws and the look is a plain random draw.
+   `?motion=on` asks for motion even where the system asks for less. */
+(function (root, themes, search) {
+  var BAG_KEY = 'cv-theme-bag';
+
+  function parameter(name) {
+    var found = new RegExp('[?&]' + name + '=([^&#]*)').exec(search);
+    try {
+      return found ? decodeURIComponent(found[1]) : null;
+    } catch (malformed) {
+      return null;
+    }
+  }
+
+  function known(id) {
+    return themes.indexOf(id) !== -1;
+  }
+
+  function pick(candidates) {
+    return candidates[Math.floor(Math.random() * candidates.length)];
+  }
+
+  /* The bag is stored as "<last shown>|<ids not shown yet>". An emptied bag
+     is refilled with every look, and its first draw skips the one shown
+     last, so no look comes twice in a row. */
+  function drawFromBag(stored) {
+    var parts = (stored || '').split('|');
+    var last = parts[0];
+    var left = (parts[1] || '').split(',').filter(known);
+    var refilled = !left.length;
+    if (refilled) left = themes.slice();
+    var fresh = left.filter(function (id) { return id !== last; });
+    var theme = pick(refilled && fresh.length ? fresh : left);
+    left.splice(left.indexOf(theme), 1);
+    return { theme: theme, stored: theme + '|' + left.join(',') };
+  }
+
+  function drawnTheme() {
+    try {
+      var draw = drawFromBag(localStorage.getItem(BAG_KEY));
+      localStorage.setItem(BAG_KEY, draw.stored);
+      return draw.theme;
+    } catch (blocked) {
+      return pick(themes);
+    }
+  }
+
+  var pinned = parameter('theme');
+  root.setAttribute('data-theme', known(pinned) ? pinned : drawnTheme());
+  if (parameter('motion') === 'on') root.setAttribute('data-motion', 'on');
+})(document.documentElement, {{ themes | map(attribute='id') | list | tojson }}, location.search);

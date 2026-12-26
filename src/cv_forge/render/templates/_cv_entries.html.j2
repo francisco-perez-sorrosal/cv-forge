@@ -1,0 +1,119 @@
+{# A role and the projects under it: the second and third level of the page.
+
+   A role shows its leading outcomes on its face and keeps its projects one
+   action away. A project keeps its goal, method, remaining outcomes and
+   stack one action further. An entry with nothing more to show has no
+   <details>: it does not pretend to open. #}
+
+{% macro span_style(entry_id) %}{% if span_styles.get(entry_id) %} style="{{ span_styles[entry_id] }}"{% endif %}{% endmacro %}
+
+{% macro outcome_list(outcomes) %}
+<ul class="outcomes">
+  {% for outcome in outcomes %}
+  <li>{{ outcome | mark_figures }}</li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro project_entry(proj, left, ref) %}
+{% set label = proj | project_label(left | length) %}
+<article class="entry" id="{{ proj.id }}" data-level="3" data-kind="project" data-ref="{{ ref }}" data-depth="{{ depths[proj.id] }}"{{ span_style(proj.id) }}>
+  <h4 class="entry-title" id="{{ proj.id }}-title">{{ proj.name }}</h4>
+  {% if proj.start_date %}
+  <p class="entry-meta"><span class="entry-period">{{ proj | html_period }}</span></p>
+  {% endif %}
+  {% if label %}
+  <details>
+    <summary id="{{ proj.id }}-toggle" aria-labelledby="{{ proj.id }}-title {{ proj.id }}-toggle">{{ label }}</summary>
+    <div class="entry-body">
+      {% if proj.description and not proj.description_label %}
+      <p class="entry-prose">{{ proj.description }}</p>
+      {% endif %}
+      {% if proj.goal or left or proj.highlights or proj.keywords or proj.description_label %}
+      <dl class="spec">
+        {% if proj.goal %}
+        <div>
+          <dt>Goal</dt>
+          <dd>{{ proj.goal }}</dd>
+        </div>
+        {% endif %}
+        {% if proj.description and proj.description_label %}
+        <div>
+          <dt>{{ proj.description_label }}</dt>
+          <dd>{{ proj.description }}</dd>
+        </div>
+        {% endif %}
+        {% if left %}
+        <div>
+          <dt>Outcomes</dt>
+          <dd>{{ outcome_list(left) }}</dd>
+        </div>
+        {% endif %}
+        {% if proj.highlights %}
+        <div>
+          <dt>Notes</dt>
+          <dd>{{ proj.highlights | sentences }}</dd>
+        </div>
+        {% endif %}
+        {% if proj.keywords %}
+        <div>
+          <dt>Stack</dt>
+          <dd>
+            <ul class="entry-tags">
+              {% for kw in proj.keywords %}
+              <li>{{ kw }}</li>
+              {% endfor %}
+            </ul>
+          </dd>
+        </div>
+        {% endif %}
+      </dl>
+      {% endif %}
+    </div>
+  </details>
+  {% endif %}
+</article>
+{% endmacro %}
+
+{% macro role_entry(w, ref) %}
+{% set outcomes = role_outcomes[w.id] %}
+<article class="entry" id="{{ w.id }}" data-level="2" data-kind="role" data-ref="{{ ref }}" data-depth="{{ depths[w.id] }}"{{ span_style(w.id) }}>
+  <h3 class="entry-title" id="{{ w.id }}-title">{{ w.position }}{% if w.department %}, {{ w.department }}{% endif %}</h3>
+  <p class="entry-meta">
+    <span class="entry-org">{{ w.institution_id | inst_name }}</span>
+    {% if w.location %}
+    <span class="entry-place">{{ w.location }}</span>
+    {% endif %}
+    <span class="entry-period">{{ w | html_period }}</span>
+  </p>
+  {% if w.roles %}
+  <ul class="entry-tags" aria-label="Roles">
+    {% for role in w.roles %}
+    <li>{{ role }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if w.highlights %}
+  <p class="entry-prose">{{ w.highlights | sentences }}</p>
+  {% endif %}
+  {% if outcomes.visible %}
+  {{ outcome_list(outcomes.visible) }}
+  {% elif w.summary and not w.highlights %}
+  <p class="entry-prose">{{ w.summary }}</p>
+  {% endif %}
+  {% if w.projects %}
+  <details>
+    <summary id="{{ w.id }}-toggle" aria-labelledby="{{ w.id }}-title {{ w.id }}-toggle">{{ w.projects | panel_label(outcomes.panel_count) }}</summary>
+    <div class="entry-body">
+      <ol class="projects">
+        {% for proj in w.projects %}
+        <li>
+{{ project_entry(proj, outcomes.in_panel[proj.id], ref ~ '.' ~ loop.index) }}
+        </li>
+        {% endfor %}
+      </ol>
+    </div>
+  </details>
+  {% endif %}
+</article>
+{% endmacro %}

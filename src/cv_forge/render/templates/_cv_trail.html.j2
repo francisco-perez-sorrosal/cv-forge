@@ -1,0 +1,19 @@
+{# The trail: where the reader is, and the way to every section. The links
+   work without script. The tools need it, so they stay out of the page
+   until the script that runs them takes the `hidden` attribute off. #}
+<nav class="trail" aria-label="Sections">
+  <a class="trail-home" href="#top">{{ resume.personal_info.name }}</a>
+  <ol class="trail-index">
+    {% for section in sections %}
+    <li><a href="#{{ section.id }}" data-ref="{{ section.ref }}">{{ section.title }}</a></li>
+    {% endfor %}
+  </ol>
+  <div class="trail-tools" hidden>
+    <ol class="trail-path" aria-label="Open now"></ol>
+    <span class="trail-count"></span>
+    <button type="button" data-action="open-all">Open all</button>
+    <button type="button" data-action="close-all">Close all</button>
+    <button type="button" data-action="shuffle">Change look</button>
+    <span class="trail-status" role="status"></span>
+  </div>
+</nav>
