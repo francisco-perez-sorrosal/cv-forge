@@ -1,0 +1,24 @@
+  /* --- Effects of "blueprint": Plan set ---
+     The sheet border: a frame around the viewport, as on a drawing sheet,
+     added when the theme enters and taken away when it leaves. */
+  (function () {
+    var frame = null;
+
+    registerTheme('blueprint', {
+      needs: ['gsap', 'flip', 'drawsvg'],
+      enter: function (context) {
+        frame = document.createElement('div');
+        frame.setAttribute('aria-hidden', 'true');
+        frame.style.cssText = 'position:fixed;inset:8px;z-index:25;pointer-events:none;' +
+          'border:1px solid ' + getComputedStyle(context.root).getPropertyValue('--ink-soft');
+        document.body.appendChild(frame);
+        if (context.motion && context.gsap) {
+          context.gsap.from(frame, { opacity: 0, duration: 0.4, clearProps: 'opacity' });
+        }
+      },
+      leave: function () {
+        if (frame) frame.remove();
+        frame = null;
+      }
+    });
+  })();

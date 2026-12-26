@@ -1,0 +1,26 @@
+  /* --- Effects of "squares": Nested squares ---
+     The entrance: the name rises letter by letter, once, when the theme
+     enters. The letters are put back as plain text when it ends, and at
+     once if the theme leaves first. */
+  (function () {
+    var split = null;
+
+    function restore() {
+      if (split) split.revert();
+      split = null;
+    }
+
+    registerTheme('squares', {
+      needs: ['gsap', 'flip', 'splittext'],
+      enter: function (context) {
+        var name = document.querySelector('.intro-name');
+        if (!name || !context.motion || !context.gsap || !window.SplitText) return;
+        split = new window.SplitText(name, { type: 'chars' });
+        context.gsap.from(split.chars, {
+          yPercent: 60, opacity: 0, duration: 0.5, stagger: 0.02, ease: 'power3.out',
+          onComplete: restore
+        });
+      },
+      leave: restore
+    });
+  })();

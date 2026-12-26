@@ -1,0 +1,63 @@
+  /* --- Effects of "markup": Marked-up print ---
+     The pen: an entry a reader opens gets a hand-drawn line under its
+     title, drawn when the panel has settled and erased when it closes.
+     Without Rough.js nothing is drawn and the page reads the same. */
+  (function () {
+    var marks = [];
+
+    /* Parsed, not built by namespace, so the page's script names no address. */
+    function blankDrawing() {
+      var holder = document.createElement('div');
+      holder.innerHTML = '<svg aria-hidden="true"></svg>';
+      return holder.firstChild;
+    }
+
+    function penColor(context) {
+      return getComputedStyle(context.root).getPropertyValue('--accent').trim();
+    }
+
+    function underline(entry, context) {
+      var title = entry.querySelector(':scope > .entry-title');
+      if (!title || !context.rough) return;
+      var words = document.createRange();
+      words.selectNodeContents(title);
+      var line = words.getBoundingClientRect();
+      var frame = entry.getBoundingClientRect();
+      var svg = blankDrawing();
+      svg.setAttribute('width', Math.ceil(line.width));
+      svg.setAttribute('height', 10);
+      svg.style.cssText = 'position:absolute;pointer-events:none;overflow:visible;' +
+        'left:' + (line.left - frame.left) + 'px;top:' + (line.bottom - frame.top) + 'px';
+      svg.appendChild(context.rough.svg(svg).line(0, 4, line.width, 5, {
+        stroke: penColor(context), strokeWidth: 2.5, roughness: 1.6
+      }));
+      entry.appendChild(svg);
+      marks.push({ entry: entry, svg: svg });
+      if (context.motion && context.gsap && window.DrawSVGPlugin) {
+        context.gsap.from(svg.querySelectorAll('path'), { drawSVG: 0, duration: 0.35 });
+      }
+    }
+
+    function erase(keep) {
+      marks = marks.filter(function (mark) {
+        if (keep(mark)) return true;
+        mark.svg.remove();
+        return false;
+      });
+    }
+
+    registerTheme('markup', {
+      needs: ['gsap', 'flip', 'drawsvg', 'rough'],
+      leave: function () {
+        erase(function () { return false; });
+      },
+      onOpen: function (entry, context) {
+        function draw() { underline(entry, context); }
+        if (context.timeline) context.timeline.then(draw);
+        else draw();
+      },
+      onClose: function (entry) {
+        erase(function (mark) { return mark.entry !== entry; });
+      }
+    });
+  })();

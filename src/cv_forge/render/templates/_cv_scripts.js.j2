@@ -1,1 +1,385 @@
-/* The page reads in full without script: every panel is a native disclosure. */
+/* ===================================================================
+   The engine: what the page does beyond being read.
+   The page reads in full without this script. With it, a panel opens with
+   a layout morph, the trail says what is open, an address opens the entry
+   it names, and the look can be switched in place.
+
+   A theme adds its effects through `registerTheme(id, module)`:
+     needs               names of the scripts it wants, from ASSETS
+     enter(context)      the theme is on screen: draw what it adds
+     leave(context)      the theme is going: remove everything it drew
+     onOpen(entry, context), onClose(entry, context)
+                         a reader opened or closed that entry
+   Every hook is optional. `context` holds `root`, `motion` (false when
+   nothing may move), `gsap` and `rough` (null when the file never came) and,
+   for onOpen and onClose, `timeline`: the running morph, or null when the
+   panel changed at once.
+   =================================================================== */
+(function () {
+  'use strict';
+
+  var root = document.documentElement;
+  var THEMES = {{ themes | tojson }};
+  /* Relative addresses: the page asks only the origin that served it. */
+  var ASSETS = {{ script_assets | tojson }};
+  /* Seconds. A morph says where a panel came from and must not make a
+     reader wait for it. */
+  var MORPH = { open: 0.42, close: 0.3, ease: 'power2.inOut' };
+
+  var themeModules = {};
+  function registerTheme(id, module) { themeModules[id] = module; }
+
+  function motionAllowed() {
+    return root.getAttribute('data-motion') === 'on' ||
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  /* === Files a theme asks for ===
+     Each is fetched once, on first need, in the order asked. A file that
+     never arrives resolves to false and nothing waits for it again. */
+  var requested = {};
+  function loadScript(name) {
+    if (!requested[name]) {
+      requested[name] = new Promise(function (resolve) {
+        var script = document.createElement('script');
+        script.src = ASSETS[name];
+        script.async = false;
+        script.onload = function () { resolve(true); };
+        script.onerror = function () { resolve(false); };
+        document.head.appendChild(script);
+      });
+    }
+    return requested[name];
+  }
+
+  function loadAll(names) {
+    return Promise.all((names || []).map(loadScript)).then(function (arrived) {
+      return arrived.every(Boolean);
+    });
+  }
+
+  function registerPlugins() {
+    if (!window.gsap) return;
+    [window.Flip, window.DrawSVGPlugin, window.SplitText].forEach(function (plugin) {
+      if (plugin) window.gsap.registerPlugin(plugin);
+    });
+  }
+
+  /* === Themes === */
+  var active = null;
+
+  function context(extra) {
+    var base = {
+      root: root,
+      motion: motionAllowed(),
+      gsap: window.gsap || null,
+      rough: window.rough || null
+    };
+    Object.keys(extra || {}).forEach(function (key) { base[key] = extra[key]; });
+    return base;
+  }
+
+  /* A theme only decorates: when one of its hooks fails, the page goes on. */
+  function callHook(hook, args) {
+    if (!active || !active.entered || typeof active.module[hook] !== 'function') return;
+    try {
+      active.module[hook].apply(active.module, args);
+    } catch (error) {
+      if (window.console) window.console.error('Theme hook ' + hook + ' failed', error);
+    }
+  }
+
+  function enterTheme(id) {
+    var mine = { id: id, module: themeModules[id] || {}, entered: false };
+    active = mine;
+    return loadAll(mine.module.needs).then(function () {
+      if (active !== mine) return; /* the reader switched again meanwhile */
+      registerPlugins();
+      mine.entered = true;
+      callHook('enter', [context()]);
+    });
+  }
+
+  function leaveTheme() {
+    callHook('leave', [context()]);
+    active = null;
+  }
+
+  function switchTheme(theme) {
+    function apply() {
+      leaveTheme();
+      root.setAttribute('data-theme', theme.id);
+      enterTheme(theme.id);
+    }
+    if (document.startViewTransition && motionAllowed()) document.startViewTransition(apply);
+    else apply();
+    announce('Look: ' + theme.name);
+  }
+
+  function nextTheme() {
+    var ids = THEMES.map(function (theme) { return theme.id; });
+    return THEMES[(ids.indexOf(root.getAttribute('data-theme')) + 1) % THEMES.length];
+  }
+
+  /* === Entries ===
+     An entry is an element with `data-level`; the <details> among its
+     children, when it has one, is the panel it opens. */
+  function entryOf(node) {
+    return node && node.closest ? node.closest('.entry') : null;
+  }
+
+  function parentEntry(entry) {
+    return entryOf(entry.parentElement);
+  }
+
+  function panelOf(entry) {
+    return entry.querySelector(':scope > details');
+  }
+
+  function isPanel(node) {
+    return !!node && node.tagName === 'DETAILS' && !!node.parentElement &&
+      node.parentElement.classList.contains('entry');
+  }
+
+  function titleOf(entry) {
+    var title = entry.querySelector(':scope > .entry-title');
+    return title ? title.textContent.trim() : entry.id;
+  }
+
+  function lineage(entry) {
+    var chain = [];
+    for (var level = entry; level; level = parentEntry(level)) chain.unshift(level);
+    return chain;
+  }
+
+  function isShown(entry) {
+    return lineage(entry).every(function (level) {
+      var panel = panelOf(level);
+      return !!panel && panel.open;
+    });
+  }
+
+  /* === Opening and closing === */
+  /* Panels changed by the page itself (an address, Open all), which must not
+     rewrite the address the way a reader's own click does. */
+  var changedByPage = new WeakSet();
+  var morphs = new WeakMap();
+
+  function canMorph() {
+    return !!(window.gsap && window.Flip && motionAllowed());
+  }
+
+  /* What moves when an entry changes size: the entry and its neighbours, at
+     its own level and at every level above it. */
+  function morphTargets(entry) {
+    var targets = [];
+    lineage(entry).forEach(function (level) {
+      var list = level.parentElement.closest('.overview, .roles, .projects');
+      var family = list ? list.querySelectorAll(':scope > .entry, :scope > li > .entry') : [level];
+      targets = targets.concat(Array.prototype.slice.call(family));
+    });
+    return targets;
+  }
+
+  function morph(panel, open) {
+    var entry = panel.parentElement;
+    var state = window.Flip.getState(morphTargets(entry));
+    panel.open = open;
+    entry.setAttribute('data-morphing', '');
+    var timeline = window.Flip.from(state, {
+      duration: open ? MORPH.open : MORPH.close,
+      ease: MORPH.ease,
+      nested: true,
+      prune: true,
+      simple: true,
+      onComplete: function () { entry.removeAttribute('data-morphing'); },
+      onInterrupt: function () { entry.removeAttribute('data-morphing'); }
+    });
+    morphs.set(panel, timeline);
+  }
+
+  function setOpen(panel, open, animate) {
+    if (!panel || panel.open === open) return;
+    if (!(animate && canMorph())) {
+      panel.open = open;
+      return;
+    }
+    try {
+      morph(panel, open);
+    } catch (error) {
+      panel.parentElement.removeAttribute('data-morphing');
+      panel.open = open;
+    }
+  }
+
+  function setQuietly(panel, open) {
+    if (!panel || panel.open === open) return;
+    changedByPage.add(panel);
+    panel.open = open;
+  }
+
+  function closeEntry(entry) {
+    var panel = panelOf(entry);
+    setOpen(panel, false, true);
+    panel.querySelector('summary').focus();
+  }
+
+  /* A click on a summary, or Enter or Space on it, arrives here as a click.
+     Without the animation library the browser's own toggle is left alone. */
+  document.addEventListener('click', function (event) {
+    var summary = event.target.closest ? event.target.closest('summary') : null;
+    if (!summary || !isPanel(summary.parentElement) || !canMorph()) return;
+    event.preventDefault();
+    setOpen(summary.parentElement, !summary.parentElement.open, true);
+  });
+
+  /* Whatever opened or closed a panel, this is where the page hears of it. */
+  var opened = [];
+
+  function remember(entry, open) {
+    opened = opened.filter(function (other) { return other !== entry; });
+    if (open) opened.push(entry);
+  }
+
+  function currentEntry() {
+    for (var index = opened.length - 1; index >= 0; index--) {
+      if (isShown(opened[index])) return opened[index];
+    }
+    return null;
+  }
+
+  function keepInView(entry) {
+    var top = entry.getBoundingClientRect().top;
+    if (top < 0 || top > window.innerHeight * 0.7) entry.scrollIntoView();
+  }
+
+  document.addEventListener('toggle', function (event) {
+    var panel = event.target;
+    if (!isPanel(panel)) return;
+    var entry = panel.parentElement;
+    var timeline = morphs.get(panel) || null;
+    var byReader = !changedByPage.has(panel);
+    changedByPage.delete(panel);
+    morphs.delete(panel);
+    remember(entry, panel.open);
+    renderTrail();
+    if (byReader) {
+      writeAddress(panel.open ? entry : parentEntry(entry));
+      if (panel.open && timeline) timeline.then(function () { keepInView(entry); });
+      else if (panel.open) keepInView(entry);
+    }
+    callHook(panel.open ? 'onOpen' : 'onClose', [entry, context({ timeline: timeline })]);
+  }, true);
+
+  /* === Addresses ===
+     `#<id>` opens the entry it names and everything around it. Opening an
+     entry writes its id to the address, so the address bar is always a link
+     to what the reader has open. */
+  function writeAddress(entry) {
+    var address = location.pathname + location.search + (entry ? '#' + entry.id : '');
+    try {
+      history.replaceState(null, '', address);
+    } catch (refused) { /* some embeds forbid it; the page works the same */ }
+  }
+
+  function reveal(id) {
+    var target = id ? document.getElementById(id) : null;
+    if (!target) return;
+    var own = target.classList.contains('entry') ? target : entryOf(target);
+    lineage(own).forEach(function (level) { setQuietly(panelOf(level), true); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-target]'), function (old) {
+      old.removeAttribute('data-target');
+    });
+    target.setAttribute('data-target', '');
+    target.scrollIntoView();
+  }
+
+  function revealAddress() {
+    try {
+      reveal(decodeURIComponent(location.hash.slice(1)));
+    } catch (malformed) { /* not an id of this page */ }
+  }
+
+  window.addEventListener('hashchange', revealAddress);
+
+  /* A link to the entry already in the address changes no hash, so the
+     click itself reveals its target. */
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest ? event.target.closest('a[href^="#"]') : null;
+    if (link) reveal(decodeURIComponent(link.getAttribute('href').slice(1)));
+  });
+
+  /* === Trail === */
+  var tools = document.querySelector('.trail-tools');
+  var path = tools.querySelector('.trail-path');
+  var countLabel = tools.querySelector('.trail-count');
+  var status = tools.querySelector('.trail-status');
+
+  function announce(message) {
+    status.textContent = message;
+  }
+
+  function pathItem(entry) {
+    var item = document.createElement('li');
+    var link = document.createElement('a');
+    var close = document.createElement('button');
+    link.href = '#' + entry.id;
+    link.textContent = titleOf(entry);
+    close.type = 'button';
+    close.textContent = '\u00d7';
+    close.setAttribute('aria-label', 'Close ' + titleOf(entry));
+    close.addEventListener('click', function () { closeEntry(entry); });
+    item.appendChild(link);
+    item.appendChild(close);
+    return item;
+  }
+
+  function renderTrail() {
+    var here = currentEntry();
+    var open = document.querySelectorAll('.entry > details[open]').length;
+    path.textContent = '';
+    lineage(here).forEach(function (entry) { path.appendChild(pathItem(entry)); });
+    countLabel.textContent = open ? open + ' open' : '';
+  }
+
+  function setAll(open) {
+    Array.prototype.forEach.call(document.querySelectorAll('.entry > details'), function (panel) {
+      setQuietly(panel, open);
+    });
+    if (!open) writeAddress(null);
+    announce(open ? 'Everything is open' : 'Everything is closed');
+  }
+
+  var actions = {
+    'open-all': function () { setAll(true); },
+    'close-all': function () { setAll(false); },
+    'shuffle': function () { switchTheme(nextTheme()); }
+  };
+
+  tools.addEventListener('click', function (event) {
+    var button = event.target.closest('button[data-action]');
+    if (button) actions[button.getAttribute('data-action')]();
+  });
+
+  /* Escape closes the innermost open level around the focus, or else the
+     one opened last, and hands the focus back to its control. */
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') return;
+    var around = lineage(entryOf(document.activeElement)).reverse().filter(function (entry) {
+      var panel = panelOf(entry);
+      return !!panel && panel.open;
+    });
+    var entry = around[0] || currentEntry();
+    if (entry) closeEntry(entry);
+  });
+
+  /* === Effects, one module per theme === */
+{% for theme in themes %}
+{% include '_theme_' ~ theme.id ~ '.js.j2' %}
+{% endfor %}
+
+  /* === Start === */
+  tools.hidden = false;
+  enterTheme(root.getAttribute('data-theme'));
+  revealAddress();
+})();
