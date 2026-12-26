@@ -114,7 +114,8 @@ class PageContract:
         assert _loads_beyond_the_page(page) == []
 
     def test_no_style_rule_hides_content_on_screen(self, page):
-        assert _rules_hiding_content(_screen_rules(_styles(page))) == []
+        hidden = _selectors_hidden(_screen_rules(_styles(page)))
+        assert set(hidden) <= UNSEEN_ON_SCREEN_BY_DESIGN
 
     def test_only_the_script_built_navigation_waits_for_script(self, page):
         assert [e.tag for e in page.elements if "hidden" in e.attributes] == ["nav"]
@@ -134,7 +135,7 @@ class PageContract:
         assert _present([p for p in private if p], _head_metadata(page)) == []
 
     def test_structured_data_links_only_to_profiles_the_page_shows(self, page):
-        shown = {e.attributes.get("href") for e in page.elements if e.tag == "a"}
+        shown = {link.attributes.get("href") for link in _elements(page, "a")}
         linked = _structured_data(page)["mainEntity"].get("sameAs", [])
         assert set(linked) <= shown
 
@@ -166,10 +167,6 @@ THESIS = "PhD Thesis: Parsing Widgets at Scale"
 
 
 class TestRoleEntries:
-    @pytest.fixture
-    def page(self, showcase_store) -> Page:
-        return _parse(render_html(showcase_store))
-
     def test_role_names_its_team_beside_the_title(self, page):
         assert "Senior Engineer, Search Quality" in _text_outside(page, "details")
 
@@ -218,9 +215,7 @@ class TestRoleEntries:
     def test_degree_names_the_thesis_written_for_it(self, page):
         assert THESIS in _text_inside(page, ".edu-card")
 
-    def test_thesis_stays_on_the_page_without_the_semantic_overlay(
-        self, showcase_store
-    ):
+    def test_thesis_stays_on_the_page_without_the_overlay(self, showcase_store):
         page = _parse(render_html(showcase_store, enrich=False))
         assert THESIS in _text_inside(page, "details")
         assert THESIS not in _text_inside(page, ".edu-card")
@@ -230,10 +225,6 @@ class TestRoleEntries:
 
 
 class TestHeadMetadata:
-    @pytest.fixture
-    def page(self, showcase_store) -> Page:
-        return _parse(render_html(showcase_store))
-
     def test_description_introduces_the_person_in_their_own_words(self, page):
         assert _meta(page, "description") == (
             "Test Candidate, Senior Engineer. I build widgets."
@@ -262,15 +253,11 @@ class TestHeadMetadata:
         assert "https://example.com/" not in _head_metadata(page)
 
     def test_icon_travels_inside_the_page(self, page):
-        (icon,) = [
-            e
-            for e in page.elements
-            if e.tag == "link" and e.attributes.get("rel") == "icon"
-        ]
+        (icon,) = _elements(page, "link", rel="icon")
         assert icon.attributes["href"].startswith("data:image/svg+xml,")
 
     @pytest.mark.parametrize(
-        ("release_tag", "expected"),
+        ("tag", "expected"),
         [
             ("2026.09.14", "2026-09-14"),
             ("2026.09.14.2", "2026-09-14"),
@@ -279,10 +266,8 @@ class TestHeadMetadata:
             (None, None),
         ],
     )
-    def test_calendar_release_tag_dates_the_structured_data(
-        self, minimal_store, release_tag, expected
-    ):
-        page = _parse(render_html(minimal_store, release_tag=release_tag))
+    def test_calendar_release_tag_dates_the_page(self, minimal_store, tag, expected):
+        page = _parse(render_html(minimal_store, release_tag=tag))
         assert _structured_data(page).get("dateModified") == expected
 
 
@@ -291,24 +276,14 @@ class TestHeadMetadata:
 
 AA_NORMAL_TEXT = 4.5
 
-# (text color, surface it sits on), as custom properties of the default theme.
-TEXT_ON_SURFACE = [
-    ("ink", "bg"),
-    ("ink", "bg-card"),
-    ("ink-muted", "bg"),
-    ("ink-muted", "bg-card"),
-    ("accent", "bg"),
-    ("accent", "bg-card"),
-    ("accent", "accent-bg"),
-]
+# Custom properties of the default theme: what text is drawn in, and on what.
+TEXT_COLORS = ("ink", "ink-muted", "accent")
+SURFACES = ("bg", "bg-card", "accent-bg")
 
 
 class TestStylesAndScript:
-    @pytest.fixture
-    def page(self, minimal_store) -> Page:
-        return _parse(render_html(minimal_store))
-
-    @pytest.mark.parametrize(("text", "surface"), TEXT_ON_SURFACE)
+    @pytest.mark.parametrize("surface", SURFACES)
+    @pytest.mark.parametrize("text", TEXT_COLORS)
     def test_default_theme_text_meets_aa_contrast(self, page, text, surface):
         palette = _default_palette(_styles(page))
         assert _contrast(palette[text], palette[surface]) >= AA_NORMAL_TEXT
@@ -336,17 +311,13 @@ class TestStylesAndScript:
         assert "prefers-reduced-motion" in _styles(page)
 
     def test_page_offers_no_font_picker(self, page):
-        assert [e for e in page.elements if e.tag == "select"] == []
+        assert _elements(page, "select") == []
 
     def test_script_does_not_count_numbers_up(self, page):
         assert "requestAnimationFrame" not in _script(page)
 
 
 class TestPrint:
-    @pytest.fixture
-    def page(self, showcase_store) -> Page:
-        return _parse(render_html(showcase_store))
-
     def test_print_names_the_typeset_pdf(self, page):
         assert "https://example.com/cv.pdf" in _text_inside(page, ".print-only")
 
@@ -369,9 +340,7 @@ class TestPrint:
 
 # --- Static site ---
 
-SITE_SETTINGS = (
-    Path(__file__).parent.parent / "deploy" / "site" / "settings" / "config.toml"
-)
+SITE_SETTINGS = Path(__file__).parents[1] / "deploy/site/settings/config.toml"
 
 
 class TestStaticSite:
@@ -386,6 +355,12 @@ class TestStaticSite:
 
 
 # --- Fixtures and helpers ---
+
+
+@pytest.fixture
+def page(showcase_store) -> Page:
+    """The showcase data rendered, for every class that does not supply its own."""
+    return _parse(render_html(showcase_store))
 
 
 @pytest.fixture
@@ -507,8 +482,7 @@ def _work_projects(store: ResumeStore) -> list[Project]:
 
 # Elements that never take an end tag.
 VOID_ELEMENTS = frozenset(
-    {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta"}
-    | {"source", "track", "wbr"}
+    "area base br col embed hr img input link meta source track wbr".split()
 )
 
 HEADINGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
@@ -582,6 +556,12 @@ def _matches(element: Element, selector: str) -> bool:
     return element.tag == selector
 
 
+def _elements(page: Page, tag: str, **attributes: str) -> list[Element]:
+    """The *tag* elements that carry every one of *attributes*."""
+    wanted = attributes.items()
+    return [e for e in page.elements if e.tag == tag and wanted <= e.attributes.items()]
+
+
 def _is_inside(text: Text, selector: str) -> bool:
     return any(_matches(ancestor, selector) for ancestor in text.ancestors)
 
@@ -597,8 +577,7 @@ def _visible_text(page: Page) -> str:
 
 
 def _text_inside(page: Page, selector: str) -> str:
-    inside = [t.content for t in page.texts if _is_inside(t, selector)]
-    return _squash(" ".join(inside))
+    return _squash(" ".join(t.content for t in page.texts if _is_inside(t, selector)))
 
 
 def _text_outside(page: Page, selector: str) -> str:
@@ -663,36 +642,30 @@ def _styles(page: Page) -> str:
     return "\n".join(t.content for t in page.texts if _is_inside(t, "style"))
 
 
-def _is_structured_data(text: Text) -> bool:
-    script = text.ancestors[-1]
-    return script.attributes.get("type") == "application/ld+json"
+def _script_blocks(page: Page, *, json_ld: bool) -> list[str]:
+    """The structured data blocks, or the blocks the browser runs."""
+    scripts = [
+        (t.ancestors[-1], t.content) for t in page.texts if _is_inside(t, "script")
+    ]
+    return [
+        content
+        for script, content in scripts
+        if (script.attributes.get("type") == "application/ld+json") == json_ld
+    ]
 
 
 def _script(page: Page) -> str:
-    """The script the browser runs, without the structured data block."""
-    return "\n".join(
-        t.content
-        for t in page.texts
-        if _is_inside(t, "script") and not _is_structured_data(t)
-    )
+    return "\n".join(_script_blocks(page, json_ld=False))
 
 
 def _structured_data(page: Page) -> dict:
-    (block,) = [
-        t.content
-        for t in page.texts
-        if _is_inside(t, "script") and _is_structured_data(t)
-    ]
+    (block,) = _script_blocks(page, json_ld=True)
     return json.loads(block)
 
 
 def _meta(page: Page, name: str) -> str:
-    (content,) = [
-        e.attributes["content"]
-        for e in page.elements
-        if e.tag == "meta" and e.attributes.get("name") == name
-    ]
-    return content
+    (meta,) = _elements(page, "meta", name=name)
+    return meta.attributes["content"]
 
 
 def _head_metadata(page: Page) -> str:
@@ -782,14 +755,8 @@ def _declarations(body: str) -> set[tuple[str, str]]:
 
 # Declarations that keep an element from being seen.
 HIDING_DECLARATIONS = frozenset(
-    {
-        ("opacity", "0"),
-        ("visibility", "hidden"),
-        ("display", "none"),
-        ("content-visibility", "hidden"),
-        ("max-height", "0"),
-        ("height", "0"),
-    }
+    {("opacity", "0"), ("visibility", "hidden"), ("display", "none")}
+    | {("content-visibility", "hidden"), ("max-height", "0"), ("height", "0")}
 )
 
 # Selectors that may stay unseen on screen, because they hold no content.
@@ -808,14 +775,6 @@ def _selectors_hidden(rules: list[tuple[str, str]]) -> list[str]:
         selector
         for selector, body in rules
         if _declarations(body) & HIDING_DECLARATIONS
-    ]
-
-
-def _rules_hiding_content(rules: list[tuple[str, str]]) -> list[str]:
-    return [
-        selector
-        for selector in _selectors_hidden(rules)
-        if selector not in UNSEEN_ON_SCREEN_BY_DESIGN
     ]
 
 
