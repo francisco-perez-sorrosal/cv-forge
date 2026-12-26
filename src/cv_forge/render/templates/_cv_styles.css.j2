@@ -4,13 +4,18 @@
    values use CSS custom properties set by the JS theme switcher.
    =================================================================== */
 
-/* --- Theme Variables (modified by JS color picker) --- */
+/* --- Theme Variables ---
+   The default theme, written only here: the color picker overrides these
+   properties for the other themes and clears its overrides to come back.
+   --ink-muted and --accent are text colors and keep at least 4.5:1 against
+   --bg, --bg-card and --accent-bg. */
 :root {
   --bg: #f8f6f1;
   --bg-card: #ffffff;
+  --bg-nav: rgba(248, 246, 241, 0.85);
   --ink: #1a1a2e;
-  --ink-muted: #6b6b7b;
-  --accent: #c45d3e;
+  --ink-muted: #565763;
+  --accent: #9e3d23;
   --accent-light: #e8a490;
   --accent-bg: #fdf0ec;
   --divider: #d4d0c8;
@@ -54,7 +59,7 @@ body::before {
 /* --- Navigation --- */
 nav {
   position: fixed; top: 0; left: 0; right: 0; z-index: 100;
-  background: rgba(248, 246, 241, 0.85);
+  background: var(--bg-nav);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--divider);
   transform: translateY(-100%);

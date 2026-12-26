@@ -213,10 +213,29 @@ class TestRoleEntries:
 # --- Styles and script: the same for any data ---
 
 
+AA_NORMAL_TEXT = 4.5
+
+# (text color, surface it sits on), as custom properties of the default theme.
+TEXT_ON_SURFACE = [
+    ("ink", "bg"),
+    ("ink", "bg-card"),
+    ("ink-muted", "bg"),
+    ("ink-muted", "bg-card"),
+    ("accent", "bg"),
+    ("accent", "bg-card"),
+    ("accent", "accent-bg"),
+]
+
+
 class TestStylesAndScript:
     @pytest.fixture
     def page(self, minimal_store) -> Page:
         return _parse(render_html(minimal_store))
+
+    @pytest.mark.parametrize(("text", "surface"), TEXT_ON_SURFACE)
+    def test_default_theme_text_meets_aa_contrast(self, page, text, surface):
+        palette = _default_palette(_styles(page))
+        assert _contrast(palette[text], palette[surface]) >= AA_NORMAL_TEXT
 
     @pytest.mark.parametrize(
         "construct",
@@ -603,3 +622,23 @@ def _rules_hiding_content(rules: list[tuple[str, str]]) -> list[str]:
         for selector in _selectors_hidden(rules)
         if selector not in UNSEEN_ON_SCREEN_BY_DESIGN
     ]
+
+
+def _default_palette(css: str) -> dict[str, str]:
+    """Custom property name -> hex color, as the stylesheet's ``:root`` sets them."""
+    (root,) = [body for selector, body in _screen_rules(css) if selector == ":root"]
+    return dict(re.findall(r"--([\w-]+)\s*:\s*(#[0-9a-fA-F]{6})\b", root))
+
+
+def _luminance(color: str) -> float:
+    """Relative luminance of a ``#rrggbb`` color, as WCAG 2 defines it."""
+    channels = [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    red, green, blue = (
+        c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels
+    )
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def _contrast(color: str, other: str) -> float:
+    lighter, darker = sorted((_luminance(color), _luminance(other)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)

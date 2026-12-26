@@ -9,57 +9,49 @@ function savePreference(key, value) {
   try { localStorage.setItem(key, value); } catch (e) { /* not kept */ }
 }
 
-/* === Color Themes === */
+/* === Color Themes ===
+   The default theme is the stylesheet's own palette, so it is written once,
+   there. Every other theme overrides the same custom properties. */
 var THEMES = {
-  'warm-paper': {
-    bg: '#f8f6f1', bgCard: '#ffffff', bgNav: 'rgba(248,246,241,0.85)',
-    ink: '#1a1a2e', inkMuted: '#6b6b7b',
-    accent: '#c45d3e', accentLight: '#e8a490', accentBg: '#fdf0ec',
-    divider: '#d4d0c8', shadow: 'rgba(26,26,46,0.06)'
-  },
+  'warm-paper': {},
   'cool-white': {
-    bg: '#f5f7fa', bgCard: '#ffffff', bgNav: 'rgba(245,247,250,0.85)',
-    ink: '#1e293b', inkMuted: '#64748b',
-    accent: '#3b82f6', accentLight: '#93c5fd', accentBg: '#eff6ff',
-    divider: '#e2e8f0', shadow: 'rgba(30,41,59,0.06)'
+    '--bg': '#f5f7fa', '--bg-card': '#ffffff', '--bg-nav': 'rgba(245,247,250,0.85)',
+    '--ink': '#1e293b', '--ink-muted': '#64748b',
+    '--accent': '#3b82f6', '--accent-light': '#93c5fd', '--accent-bg': '#eff6ff',
+    '--divider': '#e2e8f0', '--shadow': 'rgba(30,41,59,0.06)'
   },
   'cream': {
-    bg: '#faf3eb', bgCard: '#fffdf8', bgNav: 'rgba(250,243,235,0.85)',
-    ink: '#2c1810', inkMuted: '#78716c',
-    accent: '#b45309', accentLight: '#fbbf24', accentBg: '#fef3c7',
-    divider: '#d6d3d1', shadow: 'rgba(44,24,16,0.06)'
+    '--bg': '#faf3eb', '--bg-card': '#fffdf8', '--bg-nav': 'rgba(250,243,235,0.85)',
+    '--ink': '#2c1810', '--ink-muted': '#78716c',
+    '--accent': '#b45309', '--accent-light': '#fbbf24', '--accent-bg': '#fef3c7',
+    '--divider': '#d6d3d1', '--shadow': 'rgba(44,24,16,0.06)'
   },
   'slate': {
-    bg: '#1e293b', bgCard: '#334155', bgNav: 'rgba(30,41,59,0.85)',
-    ink: '#e2e8f0', inkMuted: '#94a3b8',
-    accent: '#60a5fa', accentLight: '#93c5fd', accentBg: 'rgba(96,165,250,0.1)',
-    divider: '#475569', shadow: 'rgba(0,0,0,0.2)'
+    '--bg': '#1e293b', '--bg-card': '#334155', '--bg-nav': 'rgba(30,41,59,0.85)',
+    '--ink': '#e2e8f0', '--ink-muted': '#94a3b8',
+    '--accent': '#60a5fa', '--accent-light': '#93c5fd', '--accent-bg': 'rgba(96,165,250,0.1)',
+    '--divider': '#475569', '--shadow': 'rgba(0,0,0,0.2)'
   },
   'midnight': {
-    bg: '#0f172a', bgCard: '#1e293b', bgNav: 'rgba(15,23,42,0.85)',
-    ink: '#e2e8f0', inkMuted: '#94a3b8',
-    accent: '#a78bfa', accentLight: '#c4b5fd', accentBg: 'rgba(167,139,250,0.1)',
-    divider: '#334155', shadow: 'rgba(0,0,0,0.3)'
+    '--bg': '#0f172a', '--bg-card': '#1e293b', '--bg-nav': 'rgba(15,23,42,0.85)',
+    '--ink': '#e2e8f0', '--ink-muted': '#94a3b8',
+    '--accent': '#a78bfa', '--accent-light': '#c4b5fd', '--accent-bg': 'rgba(167,139,250,0.1)',
+    '--divider': '#334155', '--shadow': 'rgba(0,0,0,0.3)'
   }
 };
+var THEME_PROPERTIES = Object.keys(THEMES['cool-white']);
 
 var SERIF_FONTS = new Set(['Merriweather', 'Libre Baskerville', 'Crimson Text']);
 
 /* === Apply Theme === */
 function applyTheme(name) {
-  var t = THEMES[name];
-  if (!t) return;
-  var s = document.documentElement.style;
-  s.setProperty('--bg', t.bg);
-  s.setProperty('--bg-card', t.bgCard);
-  s.setProperty('--ink', t.ink);
-  s.setProperty('--ink-muted', t.inkMuted);
-  s.setProperty('--accent', t.accent);
-  s.setProperty('--accent-light', t.accentLight);
-  s.setProperty('--accent-bg', t.accentBg);
-  s.setProperty('--divider', t.divider);
-  s.setProperty('--shadow', t.shadow);
-  document.getElementById('nav').style.backgroundColor = t.bgNav;
+  var theme = THEMES[name];
+  if (!theme) return;
+  var rootStyle = document.documentElement.style;
+  THEME_PROPERTIES.forEach(function(property) {
+    if (theme[property]) rootStyle.setProperty(property, theme[property]);
+    else rootStyle.removeProperty(property);
+  });
   document.querySelectorAll('.color-swatch').forEach(function(sw) {
     sw.classList.toggle('active', sw.dataset.theme === name);
   });
