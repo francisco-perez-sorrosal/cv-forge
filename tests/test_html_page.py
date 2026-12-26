@@ -15,12 +15,8 @@ import pytest
 
 from cv_forge.data.store import ResumeStore
 from cv_forge.models.resume import EntryId, Project
-from cv_forge.render.renderers import (
-    _html_period_filter,
-    _panel_label_filter,
-    _sentences_filter,
-    render_html,
-)
+from cv_forge.render.html_text import html_period, panel_label, sentences
+from cv_forge.render.renderers import render_html
 from tests.support.html_page import (
     Page,
     absent,
@@ -101,7 +97,7 @@ class TestPeriodFilter:
     )
     def test_formats_a_date_range_for_readers(self, start, end, expected):
         entry = SimpleNamespace(start_date=start, end_date=end)
-        assert _html_period_filter(entry) == expected
+        assert html_period(entry) == expected
 
 
 class TestSentencesFilter:
@@ -116,7 +112,7 @@ class TestSentencesFilter:
         ],
     )
     def test_ends_each_fragment_with_one_full_stop(self, fragments, expected):
-        assert _sentences_filter(fragments) == expected
+        assert sentences(fragments) == expected
 
 
 class TestPanelLabelFilter:
@@ -150,7 +146,7 @@ class TestPanelLabelFilter:
     def test_says_how_much_the_panel_holds_and_of_what(
         self, projects, outcomes_inside, expected
     ):
-        assert _panel_label_filter(projects, outcomes_inside) == expected
+        assert panel_label(projects, outcomes_inside) == expected
 
 
 # --- The page, whatever the data ---

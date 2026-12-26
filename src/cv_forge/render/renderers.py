@@ -14,8 +14,11 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader
 
 from cv_forge.data.store import ResumeStore
-from cv_forge.models.resume import InstitutionType, Location, Project, Resume, WorkEntry
+from cv_forge.models.resume import InstitutionType, Location, Resume, WorkEntry
 from cv_forge.models.tailoring import TailoringSpec
+from cv_forge.render import html_text
+from cv_forge.render.dates import MONTH_NAMES as _MONTH_NAMES
+from cv_forge.render.dates import parse_date as _parse_date
 from cv_forge.render.escaping import (
     latex_escape,
     latex_url,
@@ -429,22 +432,6 @@ def _address_lines(location: Location) -> list[str]:
     ]
 
 
-_MONTH_NAMES = {
-    "01": "Jan",
-    "02": "Feb",
-    "03": "Mar",
-    "04": "Apr",
-    "05": "May",
-    "06": "Jun",
-    "07": "Jul",
-    "08": "Aug",
-    "09": "Sep",
-    "10": "Oct",
-    "11": "Nov",
-    "12": "Dec",
-}
-
-
 def _latex_period_filter(obj) -> str:
     """Format a date range with LaTeX en-dash.
 
@@ -476,14 +463,6 @@ def _latex_period_filter(obj) -> str:
     return f"{start_fmt}--{end_fmt}"
 
 
-def _parse_date(date_str: str) -> tuple[str, str]:
-    """Parse 'YYYY' or 'YYYY-MM' into (year, month) tuple."""
-    parts = date_str.split("-")
-    year = parts[0]
-    month = parts[1] if len(parts) > 1 else ""
-    return year, month
-
-
 def _make_employer_name_filter(resume: Resume):
     """Create an employer_name filter that respects employer_display overrides."""
 
@@ -500,11 +479,6 @@ def _make_employer_name_filter(resume: Resume):
 
 
 # --- HTML rendering ---
-
-_EN_DASH = "\u2013"
-_SENTENCE_ENDINGS = (".", "!", "?")
-# What a role's panel can hold: the word a reader sees, the project field behind it.
-_PANEL_CONTENTS = (("goals", "goal"), ("methods", "description"), ("stack", "keywords"))
 
 
 def render_html(
@@ -535,79 +509,12 @@ def _create_html_env(store: ResumeStore) -> Environment:
         keep_trailing_newline=True,
     )
     env.filters["inst_name"] = _make_inst_name_filter(store.resume)
-    env.filters["html_period"] = _html_period_filter
-    env.filters["sentences"] = _sentences_filter
-    env.filters["panel_label"] = _panel_label_filter
+    env.filters["html_period"] = html_text.html_period
+    env.filters["sentences"] = html_text.sentences
+    env.filters["panel_label"] = html_text.panel_label
     env.filters["patent_status"] = _patent_status_filter
     env.filters["conf_period"] = _conf_period_filter
     return env
-
-
-def _html_period_filter(obj) -> str:
-    """Format a date range for readers of the page.
-
-    Returns plain text and leaves escaping to the template: 'Jun–Dec 2022',
-    'Nov 2021–Feb 2022', '2021–2023', '1999' for a range within one year or
-    month, '2025–Present' while the end is open.
-    """
-    start = getattr(obj, "start_date", "")
-    end = getattr(obj, "end_date", "")
-    if not start:
-        return ""
-    if not end:
-        return f"{_month_and_year(start)}{_EN_DASH}Present"
-    if start == end:
-        return _month_and_year(start)
-    start_year, start_month = _parse_date(start)
-    end_year, end_month = _parse_date(end)
-    if start_year == end_year and start_month and end_month:
-        months = f"{_MONTH_NAMES[start_month]}{_EN_DASH}{_MONTH_NAMES[end_month]}"
-        return f"{months} {start_year}"
-    return f"{_month_and_year(start)}{_EN_DASH}{_month_and_year(end)}"
-
-
-def _month_and_year(date_str: str) -> str:
-    """Spell 'YYYY-MM' as 'Mon YYYY'; a bare 'YYYY' stays as it is."""
-    year, month = _parse_date(date_str)
-    return f"{_MONTH_NAMES[month]} {year}" if month else year
-
-
-def _panel_label_filter(projects: list[Project], outcomes_inside: int) -> str:
-    """Label the panel that holds a role's projects: how many, and what they say.
-
-    '4 projects: 2 more outcomes, goals, methods, stack' counts the outcomes
-    the role does not show itself and names only what some project fills in.
-    A closed panel is read, and printed, as its label alone, so the label
-    neither keeps quiet about an outcome nor promises content the panel lacks.
-    """
-    count = _counted(len(projects), "project")
-    outcomes = [_counted(outcomes_inside, "more outcome")] if outcomes_inside else []
-    described = [
-        word
-        for word, field in _PANEL_CONTENTS
-        if any(getattr(project, field) for project in projects)
-    ]
-    contents = outcomes + described
-    return f"{count}: {', '.join(contents)}" if contents else count
-
-
-def _counted(count: int, noun: str) -> str:
-    """'1 project', '4 projects': *noun* in the number *count* calls for."""
-    return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
-
-
-def _sentences_filter(fragments: list[str]) -> str:
-    """Join text fragments into prose, each ending in exactly one full stop.
-
-    The data writes some fragments with their closing punctuation and some
-    without; adding a stop only where none closes the fragment avoids 'done..'.
-    """
-    stripped = (fragment.strip() for fragment in fragments)
-    return " ".join(
-        fragment if fragment.endswith(_SENTENCE_ENDINGS) else f"{fragment}."
-        for fragment in stripped
-        if fragment
-    )
 
 
 # --- Typst rendering ---
