@@ -123,6 +123,11 @@ class RoleOutcomes:
     # Project id -> the achievements left for that project's entry in the panel.
     in_panel: dict[str, tuple[str, ...]]
 
+    @property
+    def panel_count(self) -> int:
+        """How many achievements a reader meets only by opening the panel."""
+        return sum(len(left) for left in self.in_panel.values())
+
 
 def split_outcomes(work: WorkEntry) -> RoleOutcomes:
     """Lead a role with its projects' first achievements; the rest stay in the panel.

@@ -84,7 +84,7 @@
         {% endif %}
         {% if w.projects %}
         <details>
-          <summary>{{ w.projects | panel_label }}</summary>
+          <summary>{{ w.projects | panel_label(outcomes.panel_count) }}</summary>
           <div class="panel-content">
             {% for proj in w.projects %}
             <div class="project">

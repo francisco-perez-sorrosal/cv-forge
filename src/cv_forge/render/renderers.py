@@ -620,20 +620,28 @@ def _month_and_year(date_str: str) -> str:
     return f"{_MONTH_NAMES[month]} {year}" if month else year
 
 
-def _panel_label_filter(projects: list[Project]) -> str:
+def _panel_label_filter(projects: list[Project], outcomes_inside: int) -> str:
     """Label the panel that holds a role's projects: how many, and what they say.
 
-    '4 projects: goals, methods, stack' names only what some project fills in,
-    so the label never promises content the panel does not have.
+    '4 projects: 2 more outcomes, goals, methods, stack' counts the outcomes
+    the role does not show itself and names only what some project fills in.
+    A closed panel is read, and printed, as its label alone, so the label
+    neither keeps quiet about an outcome nor promises content the panel lacks.
     """
-    noun = "project" if len(projects) == 1 else "projects"
-    count = f"{len(projects)} {noun}"
-    contents = [
+    count = _counted(len(projects), "project")
+    outcomes = [_counted(outcomes_inside, "more outcome")] if outcomes_inside else []
+    described = [
         word
         for word, field in _PANEL_CONTENTS
         if any(getattr(project, field) for project in projects)
     ]
+    contents = outcomes + described
     return f"{count}: {', '.join(contents)}" if contents else count
+
+
+def _counted(count: int, noun: str) -> str:
+    """'1 project', '4 projects': *noun* in the number *count* calls for."""
+    return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
 
 
 def _sentences_filter(fragments: list[str]) -> str:

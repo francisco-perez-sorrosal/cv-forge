@@ -32,12 +32,22 @@ from cv_forge.models.semantics import (
 )
 from cv_forge.render.renderers import (
     _html_period_filter,
+    _panel_label_filter,
     _sentences_filter,
     render_html,
 )
 from tests.support.typeset import with_publications_of_any_year
 
 EN_DASH = "\u2013"
+
+DESCRIBED_PROJECT = Project(
+    id=EntryId("proj-described"),
+    name="Described",
+    goal="Rank widgets.",
+    description="Learns to rank.",
+    keywords=["ranking"],
+)
+BARE_PROJECT = Project(id=EntryId("proj-bare"), name="Bare")
 
 # --- Text filters ---
 
@@ -77,6 +87,40 @@ class TestSentencesFilter:
         assert _sentences_filter(fragments) == expected
 
 
+class TestPanelLabelFilter:
+    @pytest.mark.parametrize(
+        ("projects", "outcomes_inside", "expected"),
+        [
+            pytest.param(
+                [DESCRIBED_PROJECT, BARE_PROJECT],
+                0,
+                "2 projects: goals, methods, stack",
+                id="no outcome inside",
+            ),
+            pytest.param(
+                [DESCRIBED_PROJECT, BARE_PROJECT],
+                1,
+                "2 projects: 1 more outcome, goals, methods, stack",
+                id="one outcome inside",
+            ),
+            pytest.param(
+                [DESCRIBED_PROJECT, BARE_PROJECT],
+                4,
+                "2 projects: 4 more outcomes, goals, methods, stack",
+                id="several outcomes inside",
+            ),
+            pytest.param(
+                [BARE_PROJECT], 2, "1 project: 2 more outcomes", id="outcomes only"
+            ),
+            pytest.param([BARE_PROJECT], 0, "1 project", id="names only"),
+        ],
+    )
+    def test_says_how_much_the_panel_holds_and_of_what(
+        self, projects, outcomes_inside, expected
+    ):
+        assert _panel_label_filter(projects, outcomes_inside) == expected
+
+
 # --- The page, whatever the data ---
 
 PAGE_VARIANTS = ("enriched", "plain")
@@ -110,6 +154,10 @@ class PageContract:
         teams = [w.department for w in store.resume.work if w.department]
         projects = [p.name for p in _work_projects(store)]
         assert _absent(teams + projects, _visible_text(page)) == []
+
+    def test_every_panel_label_counts_the_outcomes_inside(self, page, store):
+        outcomes = [a for p in _work_projects(store) for a in p.achievements]
+        assert _labels_miscounting(outcomes, _panels(page)) == []
 
     def test_every_publication_is_listed_outside_the_panels(self, page, store):
         papers = [p.name for p in store.resume.publications]
@@ -209,7 +257,7 @@ class TestRoleEntries:
     @pytest.mark.parametrize(
         "label",
         [
-            "2 projects: goals, methods, stack",
+            "2 projects: 2 more outcomes, goals, methods, stack",
             "1 project: methods",
             "1 project: goals, methods",
         ],
@@ -674,6 +722,36 @@ def _present(unwanted: list[str], text: str) -> list[str]:
 def _not_appearing_once(expected: list[str], text: str) -> list[tuple[str, int]]:
     counts = [(item, text.count(_squash(item))) for item in expected]
     return [(item, count) for item, count in counts if count != 1]
+
+
+def _panels(page: Page) -> list[tuple[str, str]]:
+    """(label, text held) of every disclosure panel on the page."""
+    panels = []
+    for details in _elements(page, "details"):
+        inside = [t for t in page.texts if any(a is details for a in t.ancestors)]
+        label = [t.content for t in inside if _is_inside(t, "summary")]
+        held = [t.content for t in inside if not _is_inside(t, "summary")]
+        panels.append((_squash(" ".join(label)), _squash(" ".join(held))))
+    return panels
+
+
+_OUTCOMES_IN_LABEL = re.compile(r"(\d+) more outcomes?\b")
+
+
+def _labels_miscounting(
+    outcomes: list[str], panels: list[tuple[str, str]]
+) -> list[str]:
+    """Labels that state another number of *outcomes* than their panel holds."""
+    return [
+        label
+        for label, held in panels
+        if _outcomes_stated(label) != len(outcomes) - len(_absent(outcomes, held))
+    ]
+
+
+def _outcomes_stated(label: str) -> int:
+    stated = _OUTCOMES_IN_LABEL.search(label)
+    return int(stated.group(1)) if stated else 0
 
 
 def _first_children(page: Page, tag: str) -> list[str]:
