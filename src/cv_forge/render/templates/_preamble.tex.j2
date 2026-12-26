@@ -44,17 +44,23 @@
 % personal data
 \name{\Huge {{ resume.personal_info.name.split()[0] }}}{\Huge {{ resume.personal_info.name.split()[-1] }}}
 \title{{ "{" }}{{ resume.personal_info.label }}{{ "}" }}
-\address{N/A}{{ "{" }}{{ resume.personal_info.location.postal_code }} {{ resume.personal_info.location.city }}, {{ resume.personal_info.location.region }} (U.S.){{ "}" }}
+{# One argument per address line the data holds: the header prints each on a line of its own. #}
+{% set address_lines = resume.personal_info.location | address_lines %}
+{% if address_lines %}
+\address{{ "{" }}{{ address_lines | join("}{") }}{{ "}" }}
+{% endif %}
 \phone[mobile]{Ask through LinkedIn}
 \email{Ask through LinkedIn}
 {% for p in resume.personal_info.profiles %}
-{% if p.network == "LinkedIn" %}
+{% if p.network == "LinkedIn" and p.username %}
 \social[linkedin]{{ "{" }}{{ p.username }}{{ "}" }}
-{% elif p.network == "GitHub" %}
+{% elif p.network == "GitHub" and p.username %}
 \social[github]{{ "{" }}{{ p.username }}{{ "}" }}
 {% endif %}
 {% endfor %}
+{% if resume.personal_info.url %}
 \homepage{{ "{" }}{{ resume.personal_info.url }}{{ "}" }}
+{% endif %}
 {% for p in resume.personal_info.profiles %}
 {% if p.network == "CV PDF" %}
 \extrainfo{\homepagesymbol ~\href{{ "{" }}{{ p.url }}{{ "}" }}{Full CV}}      % optional, remove the line if not wanted

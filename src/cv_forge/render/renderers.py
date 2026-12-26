@@ -14,7 +14,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader
 
 from cv_forge.data.store import ResumeStore
-from cv_forge.models.resume import InstitutionType, Project, Resume, WorkEntry
+from cv_forge.models.resume import InstitutionType, Location, Project, Resume, WorkEntry
 from cv_forge.models.tailoring import TailoringSpec
 from cv_forge.render.html_context import html_page_context
 
@@ -417,6 +417,7 @@ def _create_latex_env(store: ResumeStore) -> Environment:
     env.filters["latex_period"] = _latex_period_filter
     env.filters["patent_status"] = _patent_status_filter
     env.filters["latex_escape"] = _latex_escape_filter
+    env.filters["address_lines"] = _address_lines
     env.filters["strip_period"] = _strip_trailing_period
     env.filters["employer_name"] = _make_employer_name_filter(store.resume)
     env.filters["conf_period"] = lambda c: _conf_period_filter(c, dash="--")
@@ -439,6 +440,17 @@ def _latex_escape_filter(text: str) -> str:
     text = text.replace("í", "\\'i")
     text = text.replace("ñ", "\\~n")
     return text
+
+
+def _address_lines(location: Location) -> list[str]:
+    """The postal address as the lines the header prints, without empty parts."""
+    locality = " ".join(filter(None, (location.postal_code, location.city)))
+    locality = ", ".join(filter(None, (locality, location.region)))
+    if locality and location.country_code:
+        locality = f"{locality} ({location.country_code})"
+    return [
+        line for line in (location.address, locality or location.country_code) if line
+    ]
 
 
 _MONTH_NAMES = {
