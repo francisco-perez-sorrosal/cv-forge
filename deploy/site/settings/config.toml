@@ -83,6 +83,16 @@ health = true
 
 [advanced]
 
+#### Revalidate the page on each visit
+# The page changes with every CV release. The server's default for HTML is a
+# one-day max-age, which lets a returning visitor read yesterday's CV.
+# `no-cache` keeps the browser's copy but makes it ask first: the server
+# answers 304 while Last-Modified is unchanged. The pattern is matched against
+# the file served, so it covers `/` as well as `/index.html`.
+[[advanced.headers]]
+source = "**/*.html"
+headers = { Cache-Control = "no-cache" }
+
 #### HTTP Headers customization (examples only)
 
 #### a. Oneline version

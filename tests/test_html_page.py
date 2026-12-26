@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import json
 import re
+import tomllib
 from dataclasses import dataclass
 from html.parser import HTMLParser
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -363,6 +365,24 @@ class TestPrint:
         assert {"--bg", "--bg-card", "--ink", "--ink-muted", "--accent"} <= set(
             overridden
         )
+
+
+# --- Static site ---
+
+SITE_SETTINGS = (
+    Path(__file__).parent.parent / "deploy" / "site" / "settings" / "config.toml"
+)
+
+
+class TestStaticSite:
+    def test_html_is_revalidated_on_each_visit(self):
+        settings = tomllib.loads(SITE_SETTINGS.read_text())
+        html_headers = [
+            rule["headers"]
+            for rule in settings["advanced"]["headers"]
+            if rule["source"] == "**/*.html"
+        ]
+        assert html_headers == [{"Cache-Control": "no-cache"}]
 
 
 # --- Fixtures and helpers ---
