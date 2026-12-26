@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import re
 from types import SimpleNamespace
 
+import pytest
+
+from cv_forge.data.store import ResumeStore
+from cv_forge.models.resume import Profile
 from cv_forge.models.tailoring import (
     EntryEmphasis,
     SectionDirective,
@@ -173,3 +178,196 @@ class TestRenderTailoredTypst:
         assert "Acme Corp" not in output
         # The work entry's project should also be absent
         assert "Widget Builder" not in output
+
+
+# --- moderner-cv 0.2.1 call contract ---
+
+# Every parameter moderner-cv 0.2.1 declares. The function has no argument
+# sink, so any other named argument fails the compile.
+MODERNER_CV_PARAMETERS = frozenset(
+    {
+        "name",
+        "subtitle",
+        "social",
+        "color",
+        "subtitle-color",
+        "socials-color",
+        "emphasize-header",
+        "lang",
+        "font",
+        "image",
+        "image-frame-stroke",
+        "paper",
+        "margin",
+        "show-footer",
+    }
+)
+
+# cv-entry and cv-entry-multiline declare these three and join title and
+# employer with the positional descriptions. Their sink swallows any other
+# named argument without rendering it, and leaving out a joined one prints a
+# dangling separator.
+CV_ENTRY_PARAMETERS = frozenset({"date", "title", "employer"})
+CV_ENTRY_JOINED_PARAMETERS = frozenset({"title", "employer"})
+CV_ENTRY_FUNCTIONS = ("#cv-entry", "#cv-entry-multiline")
+
+DOCUMENT_SETUP = "#show: moderner-cv.with"
+
+# The right-hand column of the moderncv layout: an empty label, then content.
+RIGHT_COLUMN_OPEN = "#cv-line[]["
+RIGHT_COLUMN_CLOSE = "]"
+
+RENDER_VARIANTS = ("full", "tailored")
+
+EVERY_SECTION = (
+    "Profile and Goals",
+    "Professional Experience",
+    "Patents",
+    "Academic Research Experience",
+    "Skills",
+    "Courses and Certifications",
+    "Education",
+    "Leadership & Communication",
+    "Languages",
+    "Other Activities Related to CS",
+    "Hobbies and Interests",
+)
+
+
+class CallContract:
+    """What every Typst render must satisfy; a subclass supplies ``source``."""
+
+    def test_document_setup_passes_only_declared_parameters(self, source):
+        setup_calls = _named_arguments(source, DOCUMENT_SETUP)
+        assert len(setup_calls) == 1
+        assert _undeclared(setup_calls, MODERNER_CV_PARAMETERS) == set()
+
+    def test_entries_name_only_date_title_and_employer(self, source):
+        entries = _entry_arguments(source)
+        assert entries, "expected at least one cv-entry call"
+        assert _undeclared(entries, CV_ENTRY_PARAMETERS) == set()
+
+    def test_entries_always_name_title_and_employer(self, source):
+        assert _entries_missing(source, CV_ENTRY_JOINED_PARAMETERS) == []
+
+    def test_bulleted_content_sits_in_the_right_column(self, source):
+        # A bare list starts at the page margin, left of the date column.
+        assert "\n- " in source, "expected the render to contain bullets"
+        assert _bullets_outside_the_right_column(source) == []
+
+
+class TestCallContractOnFixtureData(CallContract):
+    @pytest.fixture(params=RENDER_VARIANTS)
+    def source(self, request, minimal_store) -> str:
+        return _typst_sources(minimal_store)[request.param]
+
+    def test_document_setup_carries_name_and_professional_title(self, source):
+        assert "name: [Test Candidate]" in source
+        assert "subtitle: [Senior Engineer]" in source
+
+    def test_contact_details_travel_in_the_social_dictionary(
+        self, minimal_resume, minimal_semantics
+    ):
+        personal_info = minimal_resume.personal_info.model_copy(
+            update={
+                "url": "https://example.com/",
+                "profiles": [
+                    Profile(network="GitHub", username="octo"),
+                    Profile(network="LinkedIn", username="octo-in"),
+                ],
+            }
+        )
+        resume = minimal_resume.model_copy(update={"personal_info": personal_info})
+        source = render_typst(ResumeStore(resume, minimal_semantics))
+
+        (social,) = re.findall(
+            r"^  social: \(\n(.*?)^  \),", source, re.MULTILINE | re.DOTALL
+        )
+        assert (
+            'contact: ("envelope", "https://linkedin.com/in/octo-in", "Ask me"),'
+            in social
+        )
+        assert 'github: "octo",' in social
+        assert 'linkedin: "octo-in",' in social
+        assert 'homepage: ("globe", "https://example.com/", "example.com"),' in social
+
+    def test_email_address_stays_out_of_the_document(self, source):
+        assert "test@example.com" not in source
+
+    def test_profile_without_username_is_left_out(self, source):
+        # The fixture profiles carry a URL only; an empty handle would render
+        # as an icon with no text.
+        assert "github:" not in source
+        assert "linkedin:" not in source
+
+    def test_cross_references_are_nested_under_their_project(self, minimal_store):
+        source = render_typst(minimal_store, enrich=True)
+        references = re.findall(r"^.*(?:Published|Patent):.*$", source, re.MULTILINE)
+        nested = re.findall(r"^  - (?:Published|Patent):.*$", source, re.MULTILINE)
+        assert references, "the fixture should link a project to its publication"
+        assert nested == references
+
+
+@pytest.mark.integration
+class TestCallContractOnRealData(CallContract):
+    @pytest.fixture(params=RENDER_VARIANTS)
+    def source(self, request, real_store) -> str:
+        return _typst_sources(real_store)[request.param]
+
+
+def _typst_sources(store: ResumeStore) -> dict[str, str]:
+    every_section = TailoringSpec(
+        job_title="Test Role",
+        section_order=[
+            SectionDirective(section_name=name, include=True, position=position)
+            for position, name in enumerate(EVERY_SECTION)
+        ],
+    )
+    return {
+        "full": render_typst(store),
+        "tailored": render_tailored_typst(store, every_section),
+    }
+
+
+_NAMED_ARGUMENT = re.compile(r"^  ([a-z][a-z-]*):", re.MULTILINE)
+
+
+def _named_arguments(source: str, function: str) -> list[set[str]]:
+    """Named arguments of every multi-line ``function(...)`` call in *source*.
+
+    The templates write one argument per line, indented two spaces, and close
+    the call with a parenthesis in the first column. The first argument may
+    share the opening line, so the match starts right after the parenthesis.
+    """
+    calls = re.findall(
+        rf"^{re.escape(function)}\((.*?)^\)", source, re.MULTILINE | re.DOTALL
+    )
+    return [set(_NAMED_ARGUMENT.findall(call)) for call in calls]
+
+
+def _entry_arguments(source: str) -> list[set[str]]:
+    return [
+        named
+        for function in CV_ENTRY_FUNCTIONS
+        for named in _named_arguments(source, function)
+    ]
+
+
+def _undeclared(calls: list[set[str]], declared: frozenset[str]) -> set[str]:
+    return set().union(*calls) - declared
+
+
+def _entries_missing(source: str, required: frozenset[str]) -> list[set[str]]:
+    return [named for named in _entry_arguments(source) if not required <= named]
+
+
+def _bullets_outside_the_right_column(source: str) -> list[str]:
+    outside, in_right_column = [], False
+    for line in source.splitlines():
+        if line == RIGHT_COLUMN_OPEN:
+            in_right_column = True
+        elif line == RIGHT_COLUMN_CLOSE:
+            in_right_column = False
+        elif line.startswith("- ") and not in_right_column:
+            outside.append(line)
+    return outside

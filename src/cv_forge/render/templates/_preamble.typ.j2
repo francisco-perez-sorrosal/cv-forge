@@ -7,25 +7,22 @@
 {% endraw %}
 
 #show: moderner-cv.with(
-  name: [{{ resume.personal_info.name.split()[0] | typst_escape }}],
-  family-name: [{{ resume.personal_info.name.split()[-1] | typst_escape }}],
-  title: [{{ resume.personal_info.label | typst_escape }}],
-{% raw %}
-  accent-color: blue,
-{% endraw %}
+  name: [{{ resume.personal_info.name | typst_escape }}],
+  subtitle: [{{ resume.personal_info.label | typst_escape }}],
+  social: (
+{# The email address stays out of the document: "Ask me" stands in for it and links to the LinkedIn profile. #}
 {% for p in resume.personal_info.profiles %}
-{% if p.network == "LinkedIn" %}
-  linkedin: "{{ p.username }}",
-{% elif p.network == "GitHub" %}
-  github: "{{ p.username }}",
+{% if p.network == "LinkedIn" and p.username %}
+    contact: ("envelope", "https://linkedin.com/in/{{ p.username }}", "Ask me"),
+    linkedin: "{{ p.username }}",
+{% elif p.network == "GitHub" and p.username %}
+    github: "{{ p.username }}",
 {% endif %}
 {% endfor %}
-{% if resume.personal_info.email %}
-  email: "{{ resume.personal_info.email }}",
-{% endif %}
 {% if resume.personal_info.url %}
-  homepage: "{{ resume.personal_info.url }}",
+    homepage: ("globe", "{{ resume.personal_info.url }}", "{{ resume.personal_info.url.split("://")[-1].rstrip("/") }}"),
 {% endif %}
+  ),
 )
 
 {% if resume.quote %}

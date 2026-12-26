@@ -140,7 +140,9 @@ Complete deployment runbooks: `README_DEV.md` (local and CI deploy, vendor pins,
 ## Jinja2/Typst Template Gotchas
 
 - Typst templates (`.typ.j2`) use the same `{% raw %}` block pattern as LaTeX for native Typst code (e.g., `#import`, `#cv-entry(`, `= Section Heading`)
-- `_preamble.typ.j2` imports `moderner-cv` 0.2.1 and sets up `#show: moderner-cv.with(...)` with personal data injection between raw blocks
+- `_preamble.typ.j2` imports `moderner-cv` 0.2.1 and sets up `#show: moderner-cv.with(name:, subtitle:, social: (...))`. The package has no argument sink: a parameter it does not declare is a compile error
+- `cv-entry` names only `date`, `title` and `employer`; location, roles and links follow as positional `[...]` arguments (a named extra is dropped without an error). Label/value rows are `#cv-line[label][text]`, and lists sit inside `#cv-line[][ ... ]` so they land in the right-hand column
+- The test suite does not compile Typst — `tests/test_typst_renderers.py` checks the rendered calls against the 0.2.1 signatures. For a real check, render with `cv-forge render -f typst` and run `pixi exec typst compile` on the result
 - Typst special characters (`#`, `$`, `@`, `<`, `>`) are escaped via `_typst_escape_filter` — lighter than LaTeX (fewer specials in content mode)
 - `render_typst()` defaults to `enrich=True` (like markdown), unlike LaTeX which always uses `enrich=False`. This means the Typst work entry partial renders project links when enriched
 - `render_tailored_typst()` uses `enrich=False` (like tailored LaTeX) — tailored output stays focused on job relevance

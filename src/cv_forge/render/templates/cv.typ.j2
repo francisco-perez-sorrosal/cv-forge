@@ -28,7 +28,7 @@
   date: [{{ p.date }}],
   title: [{{ p.number }}],
   employer: [{{ p.title | typst_escape }}],
-  description: [{{ "App" if p.status.value == "application" else "Pat" }}],
+  [{{ "App" if p.status.value == "application" else "Pat" }}],
 )
 {% endfor %}
 {% endif %}
@@ -43,13 +43,13 @@
 
 {% endfor %}
 {% if academic_publications %}
-{% raw %}#cv-entry({% endraw %}
-  title: [Publications in Top Conferences and Journals],
-)
+#cv-line[][
+*Publications in Top Conferences and Journals*
 {% for p in academic_publications %}
 {% set cite_mark = " *" ~ (p.citations | string) ~ " Citations*" if p.citations else "" %}
 - _{{ p.name | typst_escape }}_. In {{ p.publisher | typst_escape }}{{ cite_mark }}
 {% endfor %}
+]
 
 {% endif %}
 {% endif %}
@@ -65,10 +65,7 @@
 {% for skill in sg.skills %}
 {% set level = skill_levels.get(skill.name | lower, "") if skill_levels else "" %}
 {% set level_tag = " [" ~ level ~ "]" if level else "" %}
-{% raw %}#cv-entry({% endraw %}
-  title: [{{ skill.name }}{{ level_tag }}],
-  description: [{{ skill.keywords | join(", ") | typst_escape }}.],
-)
+#cv-line[{{ skill.name | typst_escape }}{{ level_tag }}][{{ skill.keywords | join(", ") | typst_escape }}.]
 {% endfor %}
 {% endfor %}
 {% endif %}
@@ -87,10 +84,10 @@
   title: [{{ c.name | typst_escape }}],
   employer: [{{ inst | typst_escape }}],
 {% if loc_or_format %}
-  location: [{{ loc_or_format }}],
+  [{{ loc_or_format | typst_escape }}],
 {% endif %}
 {% if c.url %}
-  description: [#link("{{ c.url }}")[Certificate]],
+  [#link("{{ c.url }}")[Certificate]],
 {% endif %}
 )
 {% endfor %}
@@ -115,7 +112,7 @@
   title: [{{ degree }}],
   employer: [{{ dept_inst }}],
 {% if loc %}
-  location: [{{ loc }}],
+  [{{ loc | typst_escape }}],
 {% endif %}
 )
 {% endfor %}
@@ -130,10 +127,7 @@
 {% raw %}== {% endraw %}{{ cat.name | typst_escape }}
 
 {% for item in cat.items %}
-{% raw %}#cv-entry({% endraw %}
-  title: [{{ item.label | typst_escape }}],
-  description: [{{ item.description | typst_escape }}],
-)
+#cv-line[{{ item.label | typst_escape }}][{{ item.description | typst_escape }}]
 {% endfor %}
 {% endfor %}
 {% endif %}
@@ -145,10 +139,7 @@
 
 {% for lang in resume.languages %}
 {% set fluency = lang.fluency | replace("native", "Mother tongue") | replace("professional", "Professional proficiency") | replace("intermediate", "Intermediate proficiency") | replace("fluent", "Fluent proficiency") %}
-{% raw %}#cv-entry({% endraw %}
-  title: [{{ lang.language }}],
-  description: [_{{ fluency }}_],
-)
+#cv-language(name: [{{ lang.language | typst_escape }}], level: [_{{ fluency }}_])
 {% endfor %}
 {% endif %}
 //------------- LANGUAGES --------------------------------------------
@@ -160,13 +151,16 @@
 {% if resume.book_reviews %}
 {% raw %}== {% endraw %}Technical Book Reviewer
 
+#cv-line[][
 {% for br in resume.book_reviews %}
 - _{{ br.title | typst_escape }}_ by {{ br.author | typst_escape }} ({{ br.publisher | typst_escape }} {{ br.date }})
 {% endfor %}
+]
 {% endif %}
 {% if resume.projects %}
 {% raw %}== {% endraw %}Open Source Project Maintainer
 
+#cv-line[][
 {% for p in resume.projects %}
 {% if p.url %}
 - _{{ p.name | typst_escape }}_: {{ p.description | typst_escape }} #link("{{ p.url }}")[Info]
@@ -174,33 +168,41 @@
 - _{{ p.name | typst_escape }}_: {{ p.description | typst_escape }}
 {% endif %}
 {% endfor %}
+]
 {% endif %}
 {% if committers %}
 {% raw %}== {% endraw %}Committer in the Apache Software Foundation
 
+#cv-line[][
 {% for m in committers %}
 - _Apache Omid project, a high-performant and scalable Transaction Manager for HBase_
 {% endfor %}
+]
 {% endif %}
 {% if reviewer_groups %}
 {% raw %}== {% endraw %}Reviewer in International Academic Conferences
 
+#cv-line[][
 {% for r in reviewer_groups %}
 - _{{ r.name | typst_escape }}_, {{ r.years }}
 {% endfor %}
+]
 {% endif %}
 {% if conference_list %}
 {% raw %}== {% endraw %}Speaker/Attendee in Academic/Technical Conferences
 
+#cv-line[][
 {% for c in conference_list %}
 {% set speaker_mark = " (Speaker)" if c.role == "speaker" else "" %}
 {% set location_mark = ", " ~ (c.location | typst_escape) if c.location else "" %}
 - _{{ c.name | typst_escape }}{{ speaker_mark }}_, {{ c | conf_period }}{{ location_mark }}
 {% endfor %}
+]
 {% endif %}
 {% if members %}
 {% raw %}== {% endraw %}Member
 
+#cv-line[][
 {% for m in members %}
 {% if m.url %}
 - _{{ m.organization | typst_escape }}_, #link("{{ m.url }}")[{{ m.url }}]
@@ -208,6 +210,7 @@
 - _{{ m.organization | typst_escape }}_
 {% endif %}
 {% endfor %}
+]
 {% endif %}
 {% endif %}
 //------------- OTHER ACTIVITIES RELATED TO CS --------------------------------------------
@@ -217,8 +220,7 @@
 {% raw %}= Hobbies and Interests{% endraw %}
 
 {% for i in resume.interests %}
-{{ i.description | typst_escape }}
-
+#cv-line[][{{ i.description | typst_escape }}]
 {% endfor %}
 {% endif %}
 //------------- HOBBIES AND INTERESTS --------------------------------------------
