@@ -222,18 +222,29 @@ export WASMER_TOKEN=<your-token>
 
 Run `scripts/check_wasix_ceilings.py` to validate pins before deploying.
 
-### Edge Runtime: WASIX Dependency Vendoring
+### Edge Runtime: Native Extensions
 
-The Edge runtime is a WASIX-native Python 3.13 build (wasi-threads ABI). The WASIX package index may publish wheels with different extension suffixes than the Edge interpreter probes, and package versions may be republished with changed ABIs under the same public version. `scripts/deploy.sh` vendors pinned `+wasix.N` builds to protect against both.
+Wasmer Edge runs the server on the `python/python` runtime package that `anybuild` selects: 3.13.20 with the `anybuild` 0.35.0 pinned in `deploy-mcp.yml`. That interpreter imports a native module only from a file whose suffix it probes, and each wheel on the WASIX index ships one suffix, so the two have to agree.
 
-**Why it matters:** A rebuild of `pydantic-core` or `cffi` under the same public version can ship a different extension suffix (e.g., `wasi` vs. `wasi-threads`), causing a silent `ModuleNotFoundError` at import time on Edge even though the package resolved and installed cleanly. See `FEEDBACK.md: F-006, F-011` for details.
+- The runtime probes `.cpython-313-wasm32-wasi.so`, `.abi3.so` and `.so`.
+- The index's current builds of `pydantic-core`, `cffi`, `pyyaml`, `markupsafe` and `rpds-py` ship `.cpython-313-wasm32-wasi.so`; `cryptography` ships `.abi3.so`.
 
-**The vendor shim:**
-- `WASIX_VENDOR_PINS` in `scripts/deploy.sh` lists the pinned versions (e.g., `cffi==2.1.0+wasix.3 pydantic-core==2.46.4+wasix.2`)
-- `vendor/wasix/` directory (created during staging) holds those wheels with renamed `.so` files matching the Edge interpreter's expected suffixes
-- `main.py` prepends `vendor/wasix` to `sys.path`, ensuring pinned versions load before site-packages
+They agree, so the deploy installs the index's wheels as they are. Until December 2026 the runtime probed `-wasi-threads` names and `scripts/deploy.sh` vendored renamed copies ahead of site-packages. That shim is gone: once the runtime changed, it shadowed the builds that load.
 
-**To update the pins:** Modify `WASIX_VENDOR_PINS` in `scripts/deploy.sh` and run `./scripts/deploy.sh --dry-run` to verify the new builds download and rename correctly. If `/healthz` or `wasmer app logs` show `ModuleNotFoundError` for a native module after a deploy, update the pin list with the next `+wasix.N` label and redeploy.
+**When they disagree**, the app dies at import with `ModuleNotFoundError` for a native module (`pydantic_core._pydantic_core`, `_cffi_backend`), `/healthz` answers 500 and `wasmer app logs francisco-perez-sorrosal/fps-cv-mcp` shows the traceback. `deploy-mcp.yml` then re-activates the app version that was live before the deploy and fails the run. By hand: `wasmer app version list --all <app>`, then `wasmer app version activate <id>`.
+
+**Check both sides** after a failed deploy and before raising the `anybuild` pin:
+
+```bash
+# What the runtime probes
+wasmer run python/python@3.13.20 -- -c "import importlib.machinery as m; print(m.EXTENSION_SUFFIXES)"
+
+# What the index ships for a package
+pixi run -e dev uvx pip install pydantic-core --target /tmp/wasix-probe \
+  --platform wasix_wasm32 --only-binary=:all: --python-version=3.13 \
+  --extra-index-url https://python-registry.wasix.org/simple --no-deps
+find /tmp/wasix-probe -name '*.so'
+```
 
 ### Networking and TLS Verification
 

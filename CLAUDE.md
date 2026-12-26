@@ -119,7 +119,7 @@ The MCP server runs on Wasmer Edge (WASIX runtime). Three dependencies are pinne
 - `cryptography>=43,<50.0.1` — Required by `mcp`'s `pyjwt[crypto]`
 - `cffi>=2.1,<2.1.1` — Required by cryptography
 
-`scripts/check_wasix_ceilings.py` validates the ceilings at CI time. **Additional vendoring:** `WASIX_VENDOR_PINS` in `scripts/deploy.sh` pins specific `+wasix.N` builds and renames their extension suffixes to match the Edge interpreter — see `README_DEV.md § Edge Runtime: WASIX Dependency Vendoring`.
+`scripts/check_wasix_ceilings.py` validates the ceilings at CI time. **Native extensions:** the deploy installs the WASIX index's wheels as they are, and their extension suffix must match what the Edge Python runtime probes. `deploy-mcp.yml` pins `anybuild` and rolls back an app version that fails its live check — see `README_DEV.md § Edge Runtime: Native Extensions`.
 
 ### Outbound HTTPS and Certificate Verification
 
@@ -127,7 +127,7 @@ The WASIX Python image has no CA certificate store. New code making outbound HTT
 
 ### Deployment and Release Documentation
 
-Complete deployment runbooks: `README_DEV.md` (local and CI deploy, vendor pins, WASIX diagnostics) and `RELEASE_PROCESS.md` (SemVer and CalVer workflows, tag triggers, republishing). CI uses `setup-wasmer` with `version: 'v7.4.1'` (with the `v`); TinyTeX installs specific TeX Live packages — see both docs for details. Known issues and friction reports live in `FEEDBACK.md`.
+Complete deployment runbooks: `README_DEV.md` (local and CI deploy, native extensions on Edge, WASIX diagnostics) and `RELEASE_PROCESS.md` (SemVer and CalVer workflows, tag triggers, republishing). CI uses `setup-wasmer` with `version: 'v7.4.1'` (with the `v`); TinyTeX installs specific TeX Live packages — see both docs for details. Known issues and friction reports live in `FEEDBACK.md`.
 
 ## Jinja2/LaTeX Template Gotchas
 
