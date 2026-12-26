@@ -16,6 +16,7 @@ from jinja2 import Environment, FileSystemLoader
 from cv_forge.data.store import ResumeStore
 from cv_forge.models.resume import InstitutionType, Project, Resume, WorkEntry
 from cv_forge.models.tailoring import TailoringSpec
+from cv_forge.render.html_context import html_page_context
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
@@ -509,6 +510,8 @@ def _make_employer_name_filter(resume: Resume):
 _CV_PDF_NETWORK = "CV PDF"
 _EN_DASH = "\u2013"
 _SENTENCE_ENDINGS = (".", "!", "?")
+# What a role's panel can hold: the word a reader sees, the project field behind it.
+_PANEL_CONTENTS = (("goals", "goal"), ("methods", "description"), ("stack", "keywords"))
 
 
 def render_html(
@@ -524,6 +527,7 @@ def render_html(
     env = _create_html_env(store)
     template = env.get_template("cv.html.j2")
     context = _template_context(store, enrich)
+    context.update(html_page_context(store, enrich=enrich))
     context["pdf_link"] = _extract_pdf_link(store.resume)
     context["release_tag"] = release_tag
     return template.render(**context)
@@ -585,9 +589,19 @@ def _month_and_year(date_str: str) -> str:
 
 
 def _panel_label_filter(projects: list[Project]) -> str:
-    """Label the panel that holds a role's projects by how much is inside."""
+    """Label the panel that holds a role's projects: how many, and what they say.
+
+    '4 projects: goals, methods, stack' names only what some project fills in,
+    so the label never promises content the panel does not have.
+    """
     noun = "project" if len(projects) == 1 else "projects"
-    return f"{len(projects)} {noun}"
+    count = f"{len(projects)} {noun}"
+    contents = [
+        word
+        for word, field in _PANEL_CONTENTS
+        if any(getattr(project, field) for project in projects)
+    ]
+    return f"{count}: {', '.join(contents)}" if contents else count
 
 
 def _sentences_filter(fragments: list[str]) -> str:

@@ -260,6 +260,9 @@ section {
 .edu-card .year {
   font-size: 12px; font-weight: 600; color: var(--accent); letter-spacing: 0.05em;
 }
+.edu-card .thesis {
+  font-size: 14px; line-height: 1.5; color: var(--ink-muted); margin-top: 10px;
+}
 
 /* --- Panels: native <details>, opened by their <summary> --- */
 summary { cursor: pointer; list-style: none; }
@@ -274,12 +277,13 @@ summary::after {
 details[open] > summary::after { transform: rotate(45deg); }
 details[open] > .panel-content { animation: panelOpen 0.2s ease-out; }
 .panel-content { margin-top: 16px; }
-.panel-content ul { margin: 0 0 0 20px; list-style: none; }
-.panel-content li {
+.panel-content ul { margin: 0 0 0 20px; }
+.outcomes, .panel-content ul { list-style: none; }
+.outcomes li, .panel-content li {
   font-size: 14px; line-height: 1.7; color: var(--ink-muted);
   margin-bottom: 8px; padding-left: 14px; position: relative;
 }
-.panel-content li::before {
+.outcomes li::before, .panel-content li::before {
   content: ''; position: absolute; left: 0; top: 10px;
   width: 5px; height: 5px; border-radius: 50%; background: var(--accent-light);
 }
@@ -312,6 +316,14 @@ details.stat:hover { border-color: var(--accent); }
   position: static; display: inline-flex; margin-left: 4px;
   vertical-align: middle; color: inherit;
 }
+/* A role's leading outcomes stay in view; the rest sit with their project */
+.outcomes { margin-top: 10px; max-width: 680px; }
+.outcomes li { font-size: 14.5px; line-height: 1.75; }
+.outcomes li::before { top: 11px; }
+.project + .project { margin-top: 24px; }
+.project h4 { font-size: 14.5px; font-weight: 600; margin-bottom: 4px; }
+.project p + p { margin-top: 6px; }
+.project ul { margin: 8px 0 0; max-width: 680px; }
 
 /* --- Footer --- */
 footer {

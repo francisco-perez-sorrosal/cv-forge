@@ -94,6 +94,19 @@ class PageContract:
     def test_no_sentence_ends_in_doubled_full_stops(self, page):
         assert _doubled_full_stops(_visible_text(page)) == []
 
+    def test_every_project_achievement_appears_exactly_once(self, page, store):
+        achievements = [a for p in _work_projects(store) for a in p.achievements]
+        assert _not_appearing_once(achievements, _visible_text(page)) == []
+
+    def test_every_project_goal_is_on_the_page(self, page, store):
+        goals = [p.goal for p in _work_projects(store) if p.goal]
+        assert _absent(goals, _visible_text(page)) == []
+
+    def test_every_team_and_project_is_named(self, page, store):
+        teams = [w.department for w in store.resume.work if w.department]
+        projects = [p.name for p in _work_projects(store)]
+        assert _absent(teams + projects, _visible_text(page)) == []
+
     def test_no_style_rule_hides_content_on_screen(self, page):
         assert _rules_hiding_content(_screen_rules(_styles(page))) == []
 
@@ -141,11 +154,60 @@ class TestRoleEntries:
     def page(self, showcase_store) -> Page:
         return _parse(render_html(showcase_store))
 
+    def test_role_names_its_team_beside_the_title(self, page):
+        assert "Senior Engineer, Search Quality" in _text_outside(page, "details")
+
     def test_month_dates_read_as_month_names(self, page):
         assert f"Jun{EN_DASH}Dec 2022" in _visible_text(page)
 
     def test_role_tags_are_joined_by_a_real_middle_dot(self, page):
         assert "Tech Lead \u00b7 ML Engineer" in _visible_text(page)
+
+    def test_each_project_leads_with_an_outcome_outside_its_panel(self, page):
+        leading = [
+            "Cut build time by 40%.",
+            "Raised precision & recall by 5%.",
+            "Adopted by 12 teams.",
+        ]
+        assert _absent(leading, _text_outside(page, "details")) == []
+
+    def test_outcomes_beyond_the_third_wait_in_their_project_panel(self, page):
+        waiting = ["Won the tooling award.", "Retired two legacy models."]
+        assert _absent(waiting, _text_inside(page, "details")) == []
+
+    def test_goals_and_methods_are_one_action_away(self, page):
+        depth = [
+            "Goal: Cut the build time of widgets.",
+            "Approach: Compiles widgets ahead of time.",
+            "Goal: Rank widgets by relevance.",
+        ]
+        assert _absent(depth, _text_inside(page, "details")) == []
+
+    def test_summary_stands_in_only_for_a_role_without_outcomes(self, page):
+        text = _visible_text(page)
+        assert "Kept the build farm running." in text
+        assert "Tech lead for ranking." not in text
+
+    @pytest.mark.parametrize(
+        "label",
+        [
+            "2 projects: goals, methods, stack",
+            "1 project: methods",
+            "1 project: goals, methods",
+        ],
+    )
+    def test_panel_label_says_what_it_holds_and_how_much(self, page, label):
+        assert label in _texts_of(page, "summary")
+
+    def test_degree_names_the_thesis_written_for_it(self, page):
+        assert THESIS in _text_inside(page, ".edu-card")
+
+    def test_thesis_stays_on_the_page_without_the_semantic_overlay(
+        self, showcase_store
+    ):
+        page = _parse(render_html(showcase_store, enrich=False))
+        assert THESIS in _text_inside(page, "details")
+        assert THESIS not in _text_inside(page, ".edu-card")
 
 
 # --- Styles and script: the same for any data ---
@@ -298,6 +360,10 @@ def _with_thesis_supervision(semantics: SemanticOverlay) -> SemanticOverlay:
     )
 
 
+def _work_projects(store: ResumeStore) -> list[Project]:
+    return [project for work in store.resume.work for project in work.projects]
+
+
 # Elements that never take an end tag.
 VOID_ELEMENTS = frozenset(
     {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta"}
@@ -389,6 +455,27 @@ def _visible_text(page: Page) -> str:
     return _squash(" ".join(t.content for t in page.texts if _is_visible(t)))
 
 
+def _text_inside(page: Page, selector: str) -> str:
+    inside = [t.content for t in page.texts if _is_inside(t, selector)]
+    return _squash(" ".join(inside))
+
+
+def _text_outside(page: Page, selector: str) -> str:
+    outside = [
+        t.content for t in page.texts if _is_visible(t) and not _is_inside(t, selector)
+    ]
+    return _squash(" ".join(outside))
+
+
+def _texts_of(page: Page, selector: str) -> list[str]:
+    """The text nodes that sit directly in an element *selector* matches."""
+    return [
+        _squash(t.content)
+        for t in page.texts
+        if t.ancestors and _matches(t.ancestors[-1], selector)
+    ]
+
+
 _ENTITY = re.compile(r"&(?:[A-Za-z][A-Za-z0-9]*|#[0-9]+|#x[0-9A-Fa-f]+);")
 
 
@@ -399,6 +486,15 @@ def _entity_lookalikes(text: str) -> list[str]:
 
 def _doubled_full_stops(text: str) -> list[str]:
     return re.findall(r"\S*\.\.\S*", text)
+
+
+def _absent(expected: list[str], text: str) -> list[str]:
+    return [item for item in expected if _squash(item) not in text]
+
+
+def _not_appearing_once(expected: list[str], text: str) -> list[tuple[str, int]]:
+    counts = [(item, text.count(_squash(item))) for item in expected]
+    return [(item, count) for item, count in counts if count != 1]
 
 
 def _first_children(page: Page, tag: str) -> list[str]:

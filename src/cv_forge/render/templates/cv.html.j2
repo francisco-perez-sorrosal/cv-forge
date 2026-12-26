@@ -73,6 +73,69 @@
 
 <main>
 {% set ns = namespace(section_num=1) %}
+{# One role on a timeline: its team beside the title, its leading outcomes in
+   view, and the projects behind them one action away. Both experience
+   sections render their entries through it. #}
+{% macro work_entry(w) %}
+{% set outcomes = role_outcomes[w.id] %}
+      <div class="achievement">
+        <div class="achievement-meta">{{ w.institution_id | inst_name }} &middot; {{ w | html_period }}</div>
+        <h3 class="achievement-title">{{ w.position }}{% if w.department %}, {{ w.department }}{% endif %}</h3>
+        {% if w.roles %}
+        <p>{{ w.roles | join(' · ') }}</p>
+        {% endif %}
+        {% if w.highlights %}
+        <p>{{ w.highlights | sentences }}</p>
+        {% endif %}
+        {% if outcomes.visible %}
+        <ul class="outcomes">
+          {% for outcome in outcomes.visible %}
+          <li>{{ outcome }}</li>
+          {% endfor %}
+        </ul>
+        {% elif w.summary and not w.highlights %}
+        <p>{{ w.summary }}</p>
+        {% endif %}
+        {% if w.projects %}
+        <details>
+          <summary>{{ w.projects | panel_label }}</summary>
+          <div class="panel-content">
+            {% for proj in w.projects %}
+            <div class="project">
+              <h4>{{ proj.name }}</h4>
+              {% if proj.description and not proj.description_label %}
+              <p>{{ proj.description }}</p>
+              {% endif %}
+              {% if proj.goal %}
+              <p><strong>Goal:</strong> {{ proj.goal }}</p>
+              {% endif %}
+              {% if proj.description and proj.description_label %}
+              <p><strong>{{ proj.description_label }}:</strong> {{ proj.description }}</p>
+              {% endif %}
+              {% if outcomes.in_panel[proj.id] %}
+              <ul>
+                {% for achievement in outcomes.in_panel[proj.id] %}
+                <li>{{ achievement }}</li>
+                {% endfor %}
+              </ul>
+              {% endif %}
+              {% if proj.highlights %}
+              <p>{{ proj.highlights | sentences }}</p>
+              {% endif %}
+              {% if proj.keywords %}
+              <div class="tags">
+                {% for kw in proj.keywords %}
+                <span class="tag">{{ kw }}</span>
+                {% endfor %}
+              </div>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+        </details>
+        {% endif %}
+      </div>
+{% endmacro %}
 
 {% if resume.personal_info.summary %}
 <section data-label="Profile">
@@ -184,36 +247,7 @@
     <h2 class="section-title">Professional Experience</h2>
     <div class="achievements-list">
       {% for w in industry_work %}
-      <div class="achievement">
-        <div class="achievement-meta">{{ w.institution_id | inst_name }} &middot; {{ w | html_period }}</div>
-        <h3 class="achievement-title">{{ w.position }}</h3>
-        {% if w.roles %}
-        <p>{{ w.roles | join(' · ') }}</p>
-        {% endif %}
-        {% if w.highlights %}
-        <p>{{ w.highlights | sentences }}</p>
-        {% endif %}
-        {% if w.projects %}
-        <details>
-          <summary>{{ w.projects | panel_label }}</summary>
-          <div class="panel-content">
-            {% for proj in w.projects %}
-            <p><strong>{{ proj.name }}</strong>{% if proj.description %}: {{ proj.description }}{% endif %}</p>
-            {% if proj.highlights %}
-            <p>{{ proj.highlights | sentences }}</p>
-            {% endif %}
-            {% if proj.keywords %}
-            <div class="tags">
-              {% for kw in proj.keywords %}
-              <span class="tag">{{ kw }}</span>
-              {% endfor %}
-            </div>
-            {% endif %}
-            {% endfor %}
-          </div>
-        </details>
-        {% endif %}
-      </div>
+{{ work_entry(w) }}
       {% endfor %}
     </div>
   </div>
@@ -228,16 +262,7 @@
     <h2 class="section-title">Academic Research Experience</h2>
     <div class="achievements-list">
       {% for w in academic_work %}
-      <div class="achievement">
-        <div class="achievement-meta">{{ w.institution_id | inst_name }} &middot; {{ w | html_period }}</div>
-        <div class="achievement-title">{{ w.position }}</div>
-        {% if w.summary %}
-        <p>{{ w.summary }}</p>
-        {% endif %}
-        {% if w.highlights %}
-        <p>{{ w.highlights | sentences }}</p>
-        {% endif %}
-      </div>
+{{ work_entry(w) }}
       {% endfor %}
     </div>
     {% if academic_publications %}
@@ -288,6 +313,9 @@
         <div class="degree">{{ e.study_type }}{% if e.area %}, {{ e.area }}{% endif %}</div>
         <div class="school">{{ e.institution_id | inst_name }}</div>
         <div class="year">{{ e | html_period }}</div>
+        {% for thesis in theses.get(e.id, []) %}
+        <div class="thesis">{{ thesis.name }}</div>
+        {% endfor %}
       </div>
       {% endfor %}
     </div>
