@@ -9,7 +9,9 @@
   {% if release_tag %}
   <meta name="cv-release-tag" content="{{ release_tag }}">
   {% endif %}
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%239e3d23'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Georgia,serif' font-size='16' font-weight='700' fill='%23f8f6f1'%3E{{ (name_parts[0][0] ~ name_parts[-1][0]) | urlencode }}%3C/text%3E%3C/svg%3E">
+  {# The initials are read three times: as this attribute, as a URL, then as
+     SVG text. They are escaped for each reader, the innermost first. #}
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%239e3d23'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Georgia,serif' font-size='16' font-weight='700' fill='%23f8f6f1'%3E{{ (name_parts[0][0] ~ name_parts[-1][0]) | e | urlencode }}%3C/text%3E%3C/svg%3E">
   <script type="application/ld+json">{{ structured_data | tojson }}</script>
   <style>
 {% include '_cv_styles.css.j2' %}

@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 from types import SimpleNamespace
+from urllib.parse import unquote
+from xml.etree import ElementTree
 
 import pytest
 
@@ -36,7 +38,13 @@ from cv_forge.render.renderers import (
     _sentences_filter,
     render_html,
 )
-from tests.support.typeset import with_publications_of_any_year
+from tests.support.typeset import (
+    fields_not_printed_as_written,
+    fields_on_the_page,
+    fully_populated,
+    with_publications_of_any_year,
+    with_text_in_every_field,
+)
 
 EN_DASH = "\u2013"
 
@@ -372,6 +380,195 @@ class TestHeadMetadata:
     def test_calendar_release_tag_dates_the_page(self, minimal_store, tag, expected):
         page = _parse(render_html(minimal_store, release_tag=tag))
         assert _structured_data(page).get("dateModified") == expected
+
+
+# --- Free text, printed as written ---
+
+# Markup, quotes, ampersands, entities, template syntax and the tags that end
+# a script, a style or a title. Single spaces, so a value survives collapsed
+# whitespace, and no sentence end, so the page description quotes the summary
+# whole.
+HOSTILE_MARKUP = (
+    """<b>bold</b> <img src=x onerror=alert(1)> "double" 'single' `tick` R&D """
+    """&amp; &#60; &lt </script><script>alert(1)</script> </style> </title> """
+    """<!-- --> ]]> {{ name }} C:\\dir"""
+)
+
+# For each way the page hands a value on, fields from across the page that
+# must be found there: the checks only cover the fields they can find.
+FIELDS_READ_BACK = {
+    "text": {
+        "personal_info.name",
+        "personal_info.summary",
+        "personal_info.phone",
+        "work[0].roles[1]",
+        "work[0].highlights[0]",
+        "work[0].projects[0].achievements[0]",
+        "work[0].projects[0].achievements[2]",
+        "work[0].projects[1].goal",
+        "work[0].projects[0].keywords[0]",
+        "work[1].summary",
+        "work[2].projects[0].name",
+        "publications[0].name",
+        "patents[0].title",
+        "skills[0].skills[1].keywords[0]",
+        "education[0].study_type",
+        "leadership[0].items[0].description",
+        "languages[0].fluency",
+        "book_reviews[0].author",
+        "projects[0].url",
+        "conferences[0].name",
+        "memberships[1].organization",
+        "interests[0].keywords[0]",
+    },
+    "tab title": {"personal_info.name"},
+    "attribute values": {
+        "personal_info.name",
+        "personal_info.label",
+        "personal_info.summary",
+        "personal_info.profiles[0].url",
+        "personal_info.profiles[2].url",
+        "projects[0].url",
+    },
+    "structured data": {
+        "personal_info.name",
+        "personal_info.label",
+        "personal_info.summary",
+        "personal_info.profiles[1].url",
+        "institutions[1].name",
+        "skills[0].skills[0].keywords[1]",
+        "languages[0].language",
+    },
+}
+
+
+class TestHostileText:
+    """Whatever a value holds, the browser takes it for text and never for markup.
+
+    Every free-text field holds the hostile text at once. The release tag
+    takes it too: the one value that reaches the page from outside the data.
+    """
+
+    @pytest.fixture(params=PAGE_VARIANTS)
+    def pages(
+        self, request, minimal_resume, minimal_semantics
+    ) -> tuple[Page, Page, dict[str, str]]:
+        """The hostile page, the same page holding plain text, each field's value."""
+        variant = {"enrich": request.param == "enriched"}
+        hostile, values = _page_holding(
+            HOSTILE_MARKUP, minimal_resume, minimal_semantics, **variant
+        )
+        plain, _ = _page_holding("", minimal_resume, minimal_semantics, **variant)
+        return hostile, plain, values
+
+    @pytest.mark.parametrize("part", FIELDS_READ_BACK)
+    def test_every_field_reads_as_written(self, part, pages):
+        hostile, plain, values = pages
+        misread = fields_not_printed_as_written(
+            _read(hostile, part), _read(plain, part), values
+        )
+        assert misread == []
+
+    @pytest.mark.parametrize("part", FIELDS_READ_BACK)
+    def test_fields_from_across_the_page_can_be_read_back(self, part, pages):
+        _, plain, values = pages
+        found = fields_on_the_page(_read(plain, part), values)
+        assert FIELDS_READ_BACK[part] <= set(found)
+
+    def test_hostile_text_adds_no_element_or_attribute(self, pages):
+        hostile, plain, _ = pages
+        assert hostile.misnested == ()
+        assert _outline(hostile) == _outline(plain)
+
+    def test_structured_data_block_holds_no_character_that_could_end_it(self, pages):
+        # A browser ends the block at "</script" wherever it stands, inside a
+        # JSON string too, and "<!--" changes where it looks for that end.
+        hostile, _, _ = pages
+        (block,) = _script_blocks(hostile, json_ld=True)
+        assert "<" not in block
+
+    def test_release_tag_reads_as_written_in_the_head_and_the_footer(
+        self, minimal_store
+    ):
+        page = _parse(render_html(minimal_store, release_tag=HOSTILE_MARKUP))
+        assert _meta(page, "cv-release-tag") == HOSTILE_MARKUP
+        assert f"Release {HOSTILE_MARKUP}" in _text_inside(page, "footer")
+
+    @pytest.mark.parametrize(
+        ("name", "initials"),
+        [
+            pytest.param("<Ana> &Co", "<&", id="markup"),
+            pytest.param("\"Ana\" 'Co'", "\"'", id="quotes"),
+            pytest.param("#Ana %Co", "#%", id="url syntax"),
+        ],
+    )
+    def test_icon_draws_the_initials_as_written(
+        self, name, initials, minimal_resume, minimal_semantics
+    ):
+        personal_info = minimal_resume.personal_info.model_copy(update={"name": name})
+        named = minimal_resume.model_copy(update={"personal_info": personal_info})
+        page = _parse(render_html(ResumeStore(named, minimal_semantics)))
+        assert _icon_text(page) == initials
+
+
+def _page_holding(
+    text: str, resume: Resume, semantics: SemanticOverlay, *, enrich: bool
+) -> tuple[Page, dict[str, str]]:
+    """The page of a resume whose free-text fields all hold a numbered *text*.
+
+    Returns the page and the value each field received.
+    """
+    filled, _, values = with_text_in_every_field(_with_every_section(resume), text)
+    store = ResumeStore(filled, _with_thesis_supervision(semantics))
+    return _parse(render_html(store, enrich=enrich)), values
+
+
+def _with_every_section(resume: Resume) -> Resume:
+    """The showcase resume plus the sections and keywords it leaves empty."""
+    populated = fully_populated(_with_outcomes(resume))
+    interests = [
+        interest.model_copy(update={"keywords": ["bouldering"]})
+        for interest in populated.interests
+    ]
+    return populated.model_copy(update={"interests": interests})
+
+
+def _read(page: Page, part: str) -> str:
+    """What a browser hands on from one *part* of the page."""
+    return PAGE_PARTS[part](page)
+
+
+def _tab_title(page: Page) -> str:
+    return _text_inside(page, "title")
+
+
+def _attribute_values(page: Page) -> str:
+    return " ".join(value for e in page.elements for value in e.attributes.values())
+
+
+def _structured_strings(page: Page) -> str:
+    return " ".join(_strings_in(_structured_data(page)))
+
+
+def _strings_in(node: object) -> list[str]:
+    """Every string a decoded JSON value holds, at any depth."""
+    if isinstance(node, dict):
+        return [found for value in node.values() for found in _strings_in(value)]
+    if isinstance(node, list):
+        return [found for item in node for found in _strings_in(item)]
+    return [node] if isinstance(node, str) else []
+
+
+def _outline(page: Page) -> list[tuple[str, list[str]]]:
+    """Every element with the names of its attributes, in document order."""
+    return [(e.tag, sorted(e.attributes)) for e in page.elements]
+
+
+def _icon_text(page: Page) -> str:
+    """The text the page's icon draws: a URL-encoded SVG inside a data URI."""
+    (icon,) = _elements(page, "link", rel="icon")
+    _, _, encoded = icon.attributes["href"].partition(",")
+    return "".join(ElementTree.fromstring(unquote(encoded)).itertext())
 
 
 # --- Styles and script: the same for any data ---
@@ -807,6 +1004,14 @@ def _head_metadata(page: Page) -> str:
         _structured_data(page), ensure_ascii=False
     )
 
+
+# Where a value can land, and how to read it back as a browser would.
+PAGE_PARTS = {
+    "text": _visible_text,
+    "tab title": _tab_title,
+    "attribute values": _attribute_values,
+    "structured data": _structured_strings,
+}
 
 # Attributes whose value the browser fetches when it meets the element.
 FETCHING_ATTRIBUTES = ("src", "srcset", "poster", "data")

@@ -1,4 +1,4 @@
-"""Resume data and checks shared by the LaTeX and Typst render tests."""
+"""Resume data and checks shared by the LaTeX, Typst and HTML render tests."""
 
 from __future__ import annotations
 
