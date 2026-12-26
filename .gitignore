@@ -300,6 +300,10 @@ rendered-cv/
 baked/
 deploy/site/public/
 
+# The site's vendored assets are tracked whatever their name. Their versioned
+# directories (gsap-3.15.1) end like the LaTeX auxiliary files ignored above.
+!deploy/site/static/**
+
 # Praxion pipeline scratch and local observation WAL
 .ai-work/
 .ai-state/observations*
