@@ -40,6 +40,9 @@ Friction observed while building and operating `cv-forge` on Wasmer software —
 | F-009 | wasmer (CLI) / static-website template / docs | static site / Edge deploy | workaround | `wasmer app create --template static-website` scaffolds `app.yaml` + `Staticfile` + `settings/config.toml` + `public/` and its README says "run `wasmer deploy`", but `wasmer deploy --non-interactive` refuses: "The app.yaml references a local package, but no wasmer.toml manifest was found … use --build-remote"; a hand-written `wasmer.toml` for `wasmer/static-web-server` fixes it |
 | F-008 | setup-wasmer | CI action | paper-cut | `wasmerio/setup-wasmer` v3.1 targets Node.js 20 (GitHub force-runs it on Node 24 with a deprecation annotation) and the CLI it installs was not on PATH inside a `pixi run` step (`WASMER_DIR` is exported, `$WASMER_DIR/bin` is not reliably on PATH) |
 | F-005 | wasmerio/setup-wasmer | CI action | paper-cut | `action.yml`'s only documented input is `version` (default `''`); no README/marketplace text states the accepted format (plain SemVer? `v`-prefixed? range?) or what `''` resolves to -- confirmed empirically, not from docs |
+| F-012 | wasmer (CLI) / Wasmer Edge | Edge deploy / CLI / auth | paper-cut | `wasmer deploy --non-interactive` in CI, with a `WASMER_TOKEN` that deployed the same app three months earlier, fails with "It seems you don't have access to <owner>" and advises changing the owner -- the message does not say whether the token was rejected (expired/revoked) or accepted without permission |
+| F-013 | Wasmer MCP server / wasmer (CLI) / docs | MCP / CLI / auth | wish | Neither the hosted MCP server (`https://mcp.wasmer.io/mcp`) nor CLI 7.4.1 can list, inspect or create access tokens, so an agent cannot tell whether a failing CI token expired, nor replace it -- the dashboard behind an interactive login is the only path |
+| F-014 | wasmer (CLI) / Wasmer Edge API / dashboard | Edge deploy / CLI / auth | blocker | A fine-grained token with `apps:read` + `apps:deploy` on the owning account authenticates (`wasmer whoami`, `wasmer app get` work) but `wasmer deploy --non-interactive` (CLI 7.4.1) fails with "This operation is not available to scoped tokens" -- the token form says `apps:deploy` deploys code and publishes packages |
 
 ---
 
@@ -338,3 +341,65 @@ From `wasmer-sdk-mcp`'s ledger (2026-09-04/05, anybuild 0.28.3, CLI 6.1.0 → 7.
 - **Docs consulted:** `action.yml` itself (no separate usage doc found at the repo root at this tag).
 - **Evidence:** `.github/workflows/publish.yml` (this repo, M1.28) `Setup Wasmer CLI` step, pinned to the SHA above with `version: '7.4.1'`.
 - **Related:** sdk-mcp F-039 (same action, "input undocumented; example pins a CLI too old for anybuild") -- this entry adds the specific missing-documentation detail sdk-mcp's F-039 flagged but did not itemize.
+
+### F-012 — `wasmer deploy` reports "you don't have access to <owner>" for a CI token that worked three months earlier, without saying whether the token itself was rejected
+- **Target repo:** wasmerio/wasmer (CLI `deploy`), Wasmer Edge (auth), docs.wasmer.io (access tokens / CI deploys)
+- **Area:** Edge deploy / CLI / auth
+- **Severity:** paper-cut — for the diagnosability gap. The static-site deploy itself is blocked until the token is checked by hand; root cause not yet established (see Actual).
+- **Environment:** `wasmer` 7.4.1 via `wasmerio/setup-wasmer` v3.1 (`24b15c95293d23f89c68bd40dac76338f773e924`) on GitHub Actions `ubuntu-latest`, 2026-12-25; `cv-forge` `v1` = `v1.0.9`.
+- **Steps to reproduce:**
+  1. Store a Wasmer access token as the repo secret `WASMER_TOKEN` (set 2026-09-14T15:31:56Z, untouched since).
+  2. 2026-09-15: `wasmer deploy --non-interactive` in `deploy/site` (`app.yaml`: `name: fps-cv`, `owner: francisco-perez-sorrosal`) succeeds — publish run `34924038739`.
+  3. 2026-12-25: the same step, same secret, `deploy/site` and `publish.yml` unchanged in between (`git log --since=2026-09-15 v1 -- deploy/site .github/workflows/publish.yml` is empty) — publish run `51837612804`.
+- **Expected:** the deploy succeeds; or, if the token is no longer valid, an error that says so (expired / revoked / unknown token) and how to replace it.
+- **Actual:**
+  ```
+  It seems you don't have access to francisco-perez-sorrosal
+  error: Please, change the owner before deploying or check your current user with `wasmer whoami`.
+  ```
+  The owner did not change, so "change the owner" is not actionable. The message does not distinguish a rejected token from an authenticated user lacking permission on the namespace, and `wasmer whoami` cannot be run after the fact in a finished CI job. Which of the two it is here is **unconfirmed** as of this entry: the maintainer's local CLI is not logged in (`wasmer whoami` → `error: Not logged in registry wasmer.io`), so the namespace could not be checked from a second credential.
+- **Proposed fix:** (1) in `deploy`, tell the two cases apart — "token rejected (expired/revoked/unknown)" vs "authenticated as `<user>`, who has no access to `<owner>`"; (2) in `--non-interactive` mode, print the authenticated identity (or "not authenticated") before the access check, since CI cannot run `whoami` interactively; (3) document access-token lifetime and expiry behaviour next to the CI deploy instructions.
+- **Docs consulted:** none before the failure. After it, a web search for the verbatim message (2026-12-25) found no docs.wasmer.io page or issue quoting it; the closest hit was the title of `wasmerio/wasmer` issue #4600 ("wasmer deploy should prompt the user to log in if is not currently logged in" — title seen in search results only, issue not read).
+- **Evidence:** `francisco-perez-sorrosal/cv` publish runs `51837612804` (failed, step "Deploy the static site", message quoted verbatim) and `34924038739` (last green); `gh secret list` timestamp above; `https://fps-cv.wasmer.app/` still serving `cv-release-tag` `2026.09.14.1` after the GitHub Release `2026.12.25` was created.
+- **Related:** none in the sibling ledger.
+- **Update 2026-12-26 — the old token no longer exists; why is not established:** the token stored on 2026-09-14 was not listed on the account's access-tokens page on 2026-12-25 (the only entry was the one created that day by the MCP browser sign-in), and the dashboard offers no history of expired or revoked tokens to say which it was. Expiry is plausible but unproven: today's "Create access token" form defaults `Expires` to `90 days` for a *fine-grained* token (options: 30 days, 90 days, 1 year, No expiry) and shows no `Expires` field at all for a *full-access* one, and what the form offered in September is not known. With a freshly created token the same CI step authenticates and stops printing this message (it fails differently — F-014). So "It seems you don't have access to <owner>" is what a token that no longer exists produces; the proposed fix stands — say that the token was rejected — and a list of recently expired/revoked tokens on the dashboard would have answered the question in one look.
+
+### F-013 — No programmatic way to inspect or replace an access token: not in the MCP server, not in the CLI
+- **Target repo:** Wasmer MCP server (hosted; owning repo unknown — triage), wasmerio/wasmer (CLI `auth`), docs.wasmer.io (`/edge/mcp/`)
+- **Area:** MCP / CLI / auth
+- **Severity:** wish
+- **Environment:** `wasmer` 7.4.1 (macOS, local); Claude Code with the hosted MCP server added as documented; docs page <https://docs.wasmer.io/edge/mcp/> ("Last updated on December 10, 2026"), read 2026-12-25.
+- **Steps to reproduce:**
+  1. A CI deploy fails with the F-012 message; the question is whether the `WASMER_TOKEN` secret expired or was revoked.
+  2. `claude mcp add --transport http wasmer https://mcp.wasmer.io/mcp` — works as documented (registered first try; status "Needs authentication" until browser sign-in).
+  3. Read the tool list on the docs page: apps, env vars, domains, packages, templates, app builder, `deploy_repo`, `whoami` — no tool lists, inspects, creates or revokes access tokens.
+  4. `wasmer --help`, `wasmer auth --help`: `login`, `logout`, `whoami` only; `wasmer login` mints a login token through the browser but nothing lists tokens or shows their expiry.
+  5. <https://dashboard.wasmer.io/me/access-tokens> redirects to the login page in a browser without a session.
+- **Expected:** some non-dashboard way to answer "is this token still valid, and until when?" and to mint a scoped replacement — an MCP tool (`list_access_tokens` with name / created / expires / last-used, `create_access_token` with scope and expiry) or a CLI equivalent (`wasmer auth token list|create|revoke`).
+- **Actual:** the token lifecycle is dashboard-only. An agent driving a deploy pipeline can neither diagnose an expired CI token nor rotate it; the maintainer has to log in interactively, create the token by hand and paste it into the CI secret store.
+- **Proposed fix:** add the token tools above to the MCP server and/or the CLI; let a token be validated without deploying (`wasmer whoami` already does this when given a token — say so next to the F-012 error); document the lifetime of dashboard-created tokens (the MCP page states only that a browser-approval token has "no automatic expiry").
+- **Docs consulted:** <https://docs.wasmer.io/llms.txt> → <https://docs.wasmer.io/ai-docs/edge/mcp.md> (2026-12-25): install commands, sign-in options and the tool table; nothing on token management through the server or on the expiry of manually created tokens.
+- **Evidence:** `claude mcp get wasmer` (local config, `Status: ! Needs authentication`); `wasmer auth --help` output; the dashboard redirect to `https://wasmer.io/login?redirect=…`.
+- **Related:** F-012 (the failure this would have diagnosed).
+
+### F-014 — A fine-grained token with `apps:deploy` cannot run `wasmer deploy`: "This operation is not available to scoped tokens"
+- **Target repo:** wasmerio/wasmer (CLI `deploy`), Wasmer Edge API (scoped-token authorization), Wasmer dashboard (token form copy)
+- **Area:** Edge deploy / CLI / auth
+- **Severity:** blocker — for least-privilege CI deploys. Workaround: a full-access token (verified, see Update).
+- **Environment:** `wasmer` 7.4.1 via `wasmerio/setup-wasmer` v3.1 on GitHub Actions `ubuntu-latest`, 2026-12-26 (CLI `latest` is v7.6.0, 2026-12-04 — not tested); locally `wasmer` 7.4.1 on macOS for the read checks.
+- **Steps to reproduce:**
+  1. Dashboard → Access Tokens → Create access token: Type "Fine-grained", scopes `apps:read` and `apps:deploy`, account `francisco-perez-sorrosal` with "All apps, including new ones" (the form states "Deploying needs access to all apps of the account. Required by apps:deploy."), Expires "1 year".
+  2. `WASMER_TOKEN=<token> wasmer whoami` → `Logged into registry wasmer.io as user francisco-perez-sorrosal`; `wasmer app get francisco-perez-sorrosal/fps-cv` → returns the app.
+  3. In CI, with the same token: `wasmer deploy --non-interactive` in `deploy/site` (`app.yaml` with `package: .`, plus the `wasmer.toml` from F-009).
+- **Expected:** the deploy succeeds — the form describes `apps:deploy` as "Create apps, deploy code to them, and publish packages under the account, and read their build logs."
+- **Actual:**
+  ```
+  error: GraphQL query failed
+  ╰─▶ 1: GraphQL API failure: This operation is not available to scoped tokens.
+  ```
+  The error does not name the operation, the scope that would allow it, or whether a newer CLI avoids it.
+- **Proposed fix:** make the CLI's local-package deploy path work with a token holding `apps:deploy` (or state the minimum CLI version that does); name the rejected GraphQL operation in the error; until then, say in the token form that `wasmer deploy` from the CLI needs a full-access token.
+- **Docs consulted:** <https://docs.wasmer.io/ai-docs/edge/mcp.md> (2026-12-25) — nothing on scoped tokens and the CLI; `wasmerio/wasmer` release notes for v7.4.2, v7.5.0 and v7.6.0 searched for "token", "scope", "deploy" — no match. No docs page on fine-grained tokens was found or read.
+- **Evidence:** `francisco-perez-sorrosal/cv` publish run `51868970183`, step "Deploy the static site" (message quoted verbatim); the token-form texts quoted above (read from the dashboard 2026-12-25).
+- **Related:** F-012 (the token this one replaced), F-013 (no programmatic token management).
+- **Update 2026-12-26 — workaround verified, and what it costs:** a *full-access* token created the same day deploys from the same workflow unchanged (publish run `51913529330`: "Deploy the static site" and "Verify the published site is live" both green). But the dashboard's "Create access token" form shows no `Expires` field once "Full access" is selected, the resulting token lists `Expires: Never`, and a row's only action is "Revoke token". So the one token type that can carry an expiry and a scope cannot deploy, and the one that can deploy is account-wide and never expires — a CI deploy has no least-privilege option at all today. Proposed fix, added: allow an expiry on full-access tokens until scoped tokens can deploy.
