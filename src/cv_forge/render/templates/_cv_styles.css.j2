@@ -368,31 +368,54 @@ footer p { margin-top: 20px; font-size: 12px; color: var(--ink-muted); }
   .skills-grid, .edu-grid { grid-template-columns: 1fr; }
 }
 
-/* --- Print --- */
+/* --- Print ---
+   The page as the reader has it open, on white, in one column. A closed panel
+   prints its label, and a note under the name says so and gives the address
+   of the typeset PDF. */
+.print-only { display: none; }
 @media print {
-  nav, .scroll-hint { display: none !important; }
-  html { scroll-padding-top: 0; }
-  body {
-    background: #fff !important; color: #000 !important;
-    font-size: 11pt;
-  }
-  body::before { display: none; }
   @page { size: A4; margin: 2cm; }
+  /* Ink on white whatever the theme: the color picker sets these properties
+     inline, which only !important outranks. */
+  :root {
+    --bg: #fff !important; --bg-card: #fff !important;
+    --ink: #000 !important; --ink-muted: #333 !important;
+    --accent: #000 !important; --accent-light: #666 !important;
+    --accent-bg: #fff !important; --divider: #999 !important;
+  }
+  nav, .scroll-hint, .hero-bg, body::before { display: none !important; }
+  * {
+    animation: none !important; transition: none !important;
+    box-shadow: none !important; text-shadow: none !important;
+  }
+  body { font-size: 11pt; }
   .hero { min-height: auto; padding: 40px 0; }
+  .print-only {
+    display: block; max-width: 520px; margin: 28px auto 0;
+    font-size: 9pt; line-height: 1.5; color: var(--ink-muted);
+    overflow-wrap: anywhere;
+  }
   section { min-height: auto; display: block; padding: 30px 0; }
-  .hero-bg { display: none; }
-  .hero-label, .hero-name, .hero-title, .hero-links,
-  section {
-    opacity: 1 !important; transform: none !important;
-    animation: none !important;
+  .stats-row, .skills-grid, .edu-grid { display: block; }
+  .stat, .skill-card, .edu-card { margin-bottom: 16px; break-inside: avoid; }
+  /* An open card can fill a page: held together, it would leave the page
+     before it half empty. */
+  .stat[open], .skill-card:has([open]) { break-inside: auto; }
+  .section-label, .section-title, .achievement-meta, .achievement-title, h3, h4 {
+    break-after: avoid;
   }
-  section { padding: 30px 0; break-inside: avoid; }
-  .stat, .skill-card, .edu-card, .achievement { break-inside: avoid; }
-  a { color: #000 !important; }
+  /* Backgrounds are not printed by default, so tags and list dots are drawn
+     with borders. */
+  .tag { border: 1px solid var(--divider); }
+  .outcomes li::before, .panel-content li::before {
+    width: 0; height: 0; background: none; border: 2.5px solid var(--accent-light);
+  }
+  /* Paper cannot open a panel, so its mark would only mislead. */
+  summary::after { content: none; }
+  /* Each link is followed by its address, in the address's own case. */
   a[href^="http"]::after {
-    content: " (" attr(href) ")"; font-size: 0.8em; color: #555;
+    content: " (" attr(href) ")"; font-size: 0.8em;
+    text-transform: none; letter-spacing: 0; overflow-wrap: anywhere;
   }
-  * { box-shadow: none !important; text-shadow: none !important; }
-  .download-btn { background: #333 !important; }
-  footer p { color: #666 !important; }
+  .download-btn { color: var(--ink); background: none; border: 1px solid var(--divider); }
 }

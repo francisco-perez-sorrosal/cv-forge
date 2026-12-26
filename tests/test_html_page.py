@@ -269,6 +269,31 @@ class TestStylesAndScript:
         assert "requestAnimationFrame" not in _script(page)
 
 
+class TestPrint:
+    @pytest.fixture
+    def page(self, showcase_store) -> Page:
+        return _parse(render_html(showcase_store))
+
+    def test_print_names_the_typeset_pdf(self, page):
+        assert "https://example.com/cv.pdf" in _text_inside(page, ".print-only")
+
+    def test_print_keeps_sections_and_panel_labels(self, page):
+        hidden = _selectors_hidden(_print_rules(_styles(page)))
+        dropped = [s for s in hidden if re.search(r"section|details|summary", s)]
+        assert dropped == []
+
+    def test_print_overrides_the_theme_the_picker_set(self, page):
+        (palette,) = [
+            body
+            for selector, body in _print_rules(_styles(page))
+            if selector == ":root"
+        ]
+        overridden = re.findall(r"(--[\w-]+)\s*:[^;]*!important", palette)
+        assert {"--bg", "--bg-card", "--ink", "--ink-muted", "--accent"} <= set(
+            overridden
+        )
+
+
 # --- Fixtures and helpers ---
 
 
@@ -614,6 +639,10 @@ def _screen_rules(css: str) -> list[tuple[str, str]]:
     return _rules(css, for_print=False)
 
 
+def _print_rules(css: str) -> list[tuple[str, str]]:
+    return _rules(css, for_print=True)
+
+
 def _declarations(body: str) -> set[tuple[str, str]]:
     pairs = (d.split(":", 1) for d in body.split(";") if ":" in d)
     return {
@@ -638,6 +667,8 @@ UNSEEN_ON_SCREEN_BY_DESIGN = frozenset(
     {
         # The browser's own marker; the page draws its own.
         "summary::-webkit-details-marker",
+        # A note addressed to the reader of a printout.
+        ".print-only",
     }
 )
 
