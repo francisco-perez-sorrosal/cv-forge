@@ -7,11 +7,6 @@
   {% if release_tag %}
   <meta name="cv-release-tag" content="{{ release_tag }}">
   {% endif %}
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link id="font-stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
-        rel="stylesheet">
   <style>
 {% include '_cv_styles.css.j2' %}
   </style>
@@ -23,17 +18,6 @@
     <div class="nav-name">{{ resume.personal_info.name.split()[0][0] }}. {{ resume.personal_info.name.split()[-1] }}</div>
     <div class="nav-links" id="nav-links"></div>
     <div class="nav-controls">
-      <select id="font-selector" aria-label="Body font">
-        <option value="DM Sans" selected>DM Sans</option>
-        <option value="Inter">Inter</option>
-        <option value="Lato">Lato</option>
-        <option value="Source Sans 3">Source Sans 3</option>
-        <option value="Roboto">Roboto</option>
-        <option value="Open Sans">Open Sans</option>
-        <option value="Merriweather">Merriweather</option>
-        <option value="Libre Baskerville">Libre Baskerville</option>
-        <option value="Crimson Text">Crimson Text</option>
-      </select>
       <div class="color-picker" aria-label="Color theme">
         <button class="color-swatch active" data-theme="warm-paper" style="background:#f8f6f1" title="Warm Paper"></button>
         <button class="color-swatch" data-theme="cool-white" style="background:#f5f7fa" title="Cool White"></button>

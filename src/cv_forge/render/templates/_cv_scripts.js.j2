@@ -41,8 +41,6 @@ var THEMES = {
 };
 var THEME_PROPERTIES = Object.keys(THEMES['cool-white']);
 
-var SERIF_FONTS = new Set(['Merriweather', 'Libre Baskerville', 'Crimson Text']);
-
 /* === Apply Theme === */
 function applyTheme(name) {
   var theme = THEMES[name];
@@ -58,39 +56,14 @@ function applyTheme(name) {
   savePreference('cv-theme', name);
 }
 
-/* === Apply Font === */
-function applyFont(fontName) {
-  var fallback = SERIF_FONTS.has(fontName) ? 'Georgia, serif' : 'system-ui, sans-serif';
-  var encoded = fontName.replace(/ /g, '+');
-  if (fontName !== 'DM Sans') {
-    var url = 'https://fonts.googleapis.com/css2?family=' + encoded + ':wght@300;400;500;600&display=swap';
-    var link = document.getElementById('extra-font');
-    if (!link) {
-      link = document.createElement('link');
-      link.id = 'extra-font';
-      link.rel = 'stylesheet';
-      document.head.appendChild(link);
-    }
-    link.href = url;
-  }
-  document.documentElement.style.setProperty('--font-body', "'" + fontName + "', " + fallback);
-  savePreference('cv-font', fontName);
-}
-
 /* === Color Picker === */
 document.querySelectorAll('.color-swatch').forEach(function(btn) {
   btn.addEventListener('click', function() { applyTheme(this.dataset.theme); });
 });
 
-/* === Font Selector === */
-var fontSel = document.getElementById('font-selector');
-fontSel.addEventListener('change', function() { applyFont(this.value); });
-
-/* === Restore Saved Preferences === */
+/* === Restore the saved theme === */
 var savedTheme = readPreference('cv-theme');
 if (savedTheme && THEMES[savedTheme]) applyTheme(savedTheme);
-var savedFont = readPreference('cv-font');
-if (savedFont) { fontSel.value = savedFont; applyFont(savedFont); }
 
 /* === Nav: auto-generate links from sections with data-label === */
 var navLinksEl = document.getElementById('nav-links');

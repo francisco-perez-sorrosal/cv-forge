@@ -20,9 +20,10 @@
   --accent-bg: #fdf0ec;
   --divider: #d4d0c8;
   --shadow: rgba(26, 26, 46, 0.06);
-  --font-body: 'DM Sans', system-ui, sans-serif;
-  --font-heading: 'Playfair Display', Georgia, serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  /* Fonts the reader's system already has: the page fetches none. */
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-heading: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --max-width: 1100px;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -74,7 +75,7 @@ nav.visible, nav:focus-within { transform: translateY(0); }
   font-family: var(--font-heading); font-size: 16px;
   font-weight: 700; letter-spacing: -0.02em; white-space: nowrap;
 }
-.nav-links { display: flex; gap: 28px; }
+.nav-links { display: flex; gap: 24px; }
 .nav-links a {
   font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em;
   color: var(--ink-muted); text-decoration: none; font-weight: 500;
@@ -83,12 +84,6 @@ nav.visible, nav:focus-within { transform: translateY(0); }
 .nav-links a:hover { color: var(--accent); }
 .nav-controls {
   margin-left: auto; display: flex; align-items: center; gap: 12px;
-}
-.nav-controls select {
-  padding: 4px 8px; border: 1px solid var(--divider); border-radius: 4px;
-  background: var(--bg-card); color: var(--ink); font-size: 12px;
-  font-family: var(--font-body); cursor: pointer;
-  transition: background-color 0.3s, color 0.3s, border-color 0.3s;
 }
 .color-picker { display: flex; gap: 6px; align-items: center; }
 .color-swatch {
@@ -369,7 +364,6 @@ footer p { margin-top: 20px; font-size: 12px; color: var(--ink-muted); }
   .nav-links { gap: 16px; }
   .nav-links a { font-size: 10px; }
   .nav-controls { gap: 8px; }
-  .nav-controls select { font-size: 11px; padding: 3px 6px; }
   .color-swatch { width: 16px; height: 16px; }
   .skills-grid, .edu-grid { grid-template-columns: 1fr; }
 }

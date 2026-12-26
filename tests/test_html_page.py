@@ -107,6 +107,9 @@ class PageContract:
         projects = [p.name for p in _work_projects(store)]
         assert _absent(teams + projects, _visible_text(page)) == []
 
+    def test_page_loads_nothing_but_itself(self, page):
+        assert _loads_beyond_the_page(page) == []
+
     def test_no_style_rule_hides_content_on_screen(self, page):
         assert _rules_hiding_content(_screen_rules(_styles(page))) == []
 
@@ -258,6 +261,9 @@ class TestStylesAndScript:
 
     def test_motion_yields_to_the_reduced_motion_preference(self, page):
         assert "prefers-reduced-motion" in _styles(page)
+
+    def test_page_offers_no_font_picker(self, page):
+        assert [e for e in page.elements if e.tag == "select"] == []
 
     def test_script_does_not_count_numbers_up(self, page):
         assert "requestAnimationFrame" not in _script(page)
@@ -539,6 +545,34 @@ def _styles(page: Page) -> str:
 
 def _script(page: Page) -> str:
     return "\n".join(t.content for t in page.texts if _is_inside(t, "script"))
+
+
+# Attributes whose value the browser fetches when it meets the element.
+FETCHING_ATTRIBUTES = ("src", "srcset", "poster", "data")
+
+# A quoted target is taken whole, so a ``url()`` written inside a data URI is
+# not mistaken for a second fetch.
+_CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)""")
+
+
+def _loads_beyond_the_page(page: Page) -> list[str]:
+    """Everything the browser would fetch that is not carried in the page itself."""
+    styles = _styles(page)
+    fetched = [
+        e.attributes[name]
+        for e in page.elements
+        for name in FETCHING_ATTRIBUTES
+        if name in e.attributes
+    ]
+    fetched += [
+        e.attributes["href"]
+        for e in page.elements
+        if e.tag == "link" and "href" in e.attributes
+    ]
+    fetched += ["".join(target) for target in _CSS_URL.findall(styles)]
+    fetched += re.findall(r"@import\s+[\"']([^\"']+)", styles)
+    fetched += re.findall(r"https?://[^\s\"']+", _script(page))
+    return [target for target in fetched if not target.startswith("data:")]
 
 
 _CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
