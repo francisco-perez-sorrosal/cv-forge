@@ -247,6 +247,11 @@ class TestDocumentHeader:
             r"\name{\Huge Ana}{\Huge Maria Lopez}"
         ]
 
+    def test_ask_me_stands_in_for_the_email_address(self, minimal_store):
+        assert _lines_starting_with(r"\email", render_latex(minimal_store)) == [
+            r"\email{Ask me}"
+        ]
+
     @pytest.mark.parametrize("variant", LATEX_VARIANTS)
     def test_email_address_stays_out_of_the_document(self, variant, minimal_store):
         assert "test@example.com" not in _latex_sources(minimal_store)[variant]

@@ -229,6 +229,11 @@ class PageContract:
         private = [info.email, info.phone, info.location.postal_code]
         assert present([p for p in private if p], head_metadata(page)) == []
 
+    def test_email_address_and_phone_number_stay_off_the_page(self, store):
+        info = store.resume.personal_info
+        private = [detail for detail in (info.email, info.phone) if detail]
+        assert present(private, render_html(store)) == []
+
     def test_structured_data_links_only_to_profiles_the_page_shows(self, page):
         shown = {link.attributes.get("href") for link in elements(page, "a")}
         linked = structured_data(page)["mainEntity"].get("sameAs", [])
@@ -254,6 +259,14 @@ class TestPageContractOnRealData(PageContract):
     @pytest.fixture
     def store(self, real_store) -> ResumeStore:
         return real_store
+
+
+# --- Contact details ---
+
+
+class TestContactDetails:
+    def test_ask_me_stands_in_for_the_email_address_and_phone_number(self, page):
+        assert "Ask me" in text_inside(page, "section")
 
 
 # --- Roles, their outcomes and their panels ---
@@ -405,7 +418,6 @@ FIELDS_READ_BACK = {
     "text": {
         "personal_info.name",
         "personal_info.summary",
-        "personal_info.phone",
         "work[0].roles[1]",
         "work[0].highlights[0]",
         "work[0].projects[0].achievements[0]",

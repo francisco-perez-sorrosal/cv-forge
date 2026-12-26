@@ -46,6 +46,14 @@ class TestRenderMarkdown:
         md = render_markdown(minimal_store)
         assert md.endswith("\n")
 
+    def test_email_address_stays_out_of_the_document(self, minimal_store):
+        md = render_markdown(minimal_store)
+        assert minimal_store.resume.personal_info.email not in md
+
+    def test_ask_me_stands_in_for_the_email_address(self, minimal_store):
+        # The stand-in closes the contact line.
+        assert "Ask me\n" in render_markdown(minimal_store)
+
 
 # --- render_latex ---
 

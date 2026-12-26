@@ -26,6 +26,10 @@ from cv_forge.render.html_context import html_page_context
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
+# The email address and phone number stay out of every rendered format. This
+# stands in for them wherever a contact detail would print.
+CONTACT_STAND_IN = "Ask me"
+
 
 def render_markdown(store: ResumeStore, *, enrich: bool = True) -> str:
     """Render a complete Resume as markdown."""
@@ -135,10 +139,8 @@ def _template_context(store: ResumeStore, enrich: bool) -> dict:
         if b.location.region:
             loc += f", {b.location.region}"
         contact_parts.append(loc)
-    if b.email:
-        contact_parts.append(b.email)
-    if b.phone:
-        contact_parts.append(b.phone)
+    if b.email or b.phone:
+        contact_parts.append(CONTACT_STAND_IN)
 
     profile_links = [f"[{p.network}]({p.url})" for p in b.profiles if p.url]
 
@@ -160,6 +162,7 @@ def _template_context(store: ResumeStore, enrich: bool) -> dict:
         "sorted_publications": sorted_publications,
         "total_citations": total_citations,
         "contact_parts": contact_parts,
+        "contact_stand_in": CONTACT_STAND_IN,
         "profile_links": profile_links,
         "project_links": project_links,
         "skill_levels": skill_levels,

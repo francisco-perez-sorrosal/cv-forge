@@ -13,7 +13,7 @@
 {# The email address stays out of the document: "Ask me" stands in for it and links to the LinkedIn profile. #}
 {% for p in resume.personal_info.profiles %}
 {% if p.network == "LinkedIn" and p.username %}
-    contact: ("envelope", "https://linkedin.com/in/{{ p.username | typst_string }}", "Ask me"),
+    contact: ("envelope", "https://linkedin.com/in/{{ p.username | typst_string }}", "{{ contact_stand_in | typst_string }}"),
     linkedin: "{{ p.username | typst_string }}",
 {% elif p.network == "GitHub" and p.username %}
     github: "{{ p.username | typst_string }}",

@@ -52,7 +52,7 @@
 \address{{ "{" }}{{ address_lines | map("latex_escape") | join("}{") }}{{ "}" }}
 {% endif %}
 \phone[mobile]{Ask through LinkedIn}
-\email{Ask through LinkedIn}
+\email{{ "{" }}{{ contact_stand_in | latex_escape }}{{ "}" }}
 {% for p in resume.personal_info.profiles %}
 {% if p.network == "LinkedIn" and p.username %}
 \social[linkedin]{{ "{" }}{{ p.username | latex_escape }}{{ "}" }}
