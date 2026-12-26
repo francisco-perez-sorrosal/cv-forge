@@ -10,25 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from cv_forge.data.store import ResumeStore
-from cv_forge.models.resume import (
-    BookReview,
-    Certificate,
-    Conference,
-    EntryId,
-    Interest,
-    LeadershipCategory,
-    LeadershipItem,
-    Membership,
-    Profile,
-    Project,
-    Resume,
-    WorkEntry,
-)
-from cv_forge.models.semantics import (
-    Relationship,
-    RelationshipType,
-    SemanticOverlay,
-)
+from cv_forge.models.resume import Profile
 from cv_forge.models.tailoring import (
     EntryEmphasis,
     SectionDirective,
@@ -39,6 +21,12 @@ from cv_forge.render.renderers import (
     _typst_period_filter,
     render_tailored_typst,
     render_typst,
+)
+from tests.support.typeset import (
+    every_section_spec,
+    fully_populated,
+    with_presentation,
+    with_publications_of_any_year,
 )
 
 # --- Typst escape filter ---
@@ -242,20 +230,6 @@ RENDER_VARIANTS = ("full", "plain", "tailored")
 # Bounds a stalled package download.
 TYPST_TIMEOUT_SECONDS = 120
 
-EVERY_SECTION = (
-    "Profile and Goals",
-    "Professional Experience",
-    "Patents",
-    "Academic Research Experience",
-    "Skills",
-    "Courses and Certifications",
-    "Education",
-    "Leadership & Communication",
-    "Languages",
-    "Other Activities Related to CS",
-    "Hobbies and Interests",
-)
-
 
 class CallContract:
     """What every Typst render must satisfy; a subclass supplies ``source``."""
@@ -341,9 +315,34 @@ class TestCallContractOnFullyPopulatedData(CallContract):
     @pytest.fixture(params=RENDER_VARIANTS)
     def source(self, request, minimal_resume, minimal_semantics) -> str:
         store = ResumeStore(
-            _fully_populated(minimal_resume), _with_presentation(minimal_semantics)
+            fully_populated(minimal_resume), with_presentation(minimal_semantics)
         )
         return _typst_sources(store)[request.param]
+
+
+class TestPublicationList:
+    @pytest.fixture(params=RENDER_VARIANTS)
+    def source(self, request, minimal_resume, minimal_semantics) -> str:
+        store = ResumeStore(
+            with_publications_of_any_year(minimal_resume), minimal_semantics
+        )
+        return _typst_sources(store)[request.param]
+
+    def test_lists_every_publication_newest_first_whatever_its_year(self, source):
+        assert _publications_listed(source) == [
+            "Widgets at Scale",
+            "Deep NLP for Widgets",
+            "Widgets Without a Date",
+        ]
+
+    def test_lists_publications_when_no_position_is_academic(
+        self, minimal_resume, minimal_semantics
+    ):
+        industry_only = minimal_resume.model_copy(
+            update={"work": minimal_resume.work[:1]}
+        )
+        source = render_typst(ResumeStore(industry_only, minimal_semantics))
+        assert _publications_listed(source) == ["Deep NLP for Widgets"]
 
 
 @pytest.mark.integration
@@ -351,6 +350,9 @@ class TestCallContractOnRealData(CallContract):
     @pytest.fixture(params=RENDER_VARIANTS)
     def source(self, request, real_store) -> str:
         return _typst_sources(real_store)[request.param]
+
+    def test_lists_every_publication_in_the_data(self, source, real_store):
+        assert len(_publications_listed(source)) == len(real_store.resume.publications)
 
 
 @pytest.fixture
@@ -384,134 +386,16 @@ def _compile_typst(
     )
 
 
-def _fully_populated(resume: Resume) -> Resume:
-    """*resume* plus the sections, contact details and entry fields it lacks."""
-    personal_info = resume.personal_info.model_copy(
-        update={
-            # The characters the escape filter handles, in running text.
-            "summary": "Builds C# tools <fast> @ $0 cost.",
-            "url": "https://example.com/",
-            "profiles": [
-                Profile(network="GitHub", username="octo"),
-                Profile(network="LinkedIn", username="octo-in"),
-            ],
-        }
-    )
-    highlights_only = WorkEntry(
-        id=EntryId("work-acme-2016"),
-        institution_id=EntryId("inst-acme"),
-        position="Engineer",
-        location="Remote",
-        start_date="2016",
-        end_date="2017",
-        highlights=["Shipped v1."],
-    )
-    goal_driven = WorkEntry(
-        id=EntryId("work-acme-2012"),
-        institution_id=EntryId("inst-acme"),
-        position="Developer",
-        start_date="2012",
-        end_date="2015",
-        projects=[
-            Project(
-                id=EntryId("proj-search"),
-                name="Search",
-                goal="Find widgets.",
-                description="Index them.",
-                description_label="Approach",
-                achievements=["Faster.", "Smaller."],
-            ),
-        ],
-    )
-    education = [
-        entry.model_copy(update={"location": "Boston"}) for entry in resume.education
-    ]
-    return resume.model_copy(
-        update={
-            "personal_info": personal_info,
-            "work": [*resume.work, highlights_only, goal_driven],
-            "education": education,
-            "conferences": [
-                *resume.conferences,
-                Conference(
-                    id=EntryId("conf-summit-2021"),
-                    name="Widget Summit",
-                    start_date="2021-05-01",
-                    location="Lisbon",
-                    role="speaker",
-                ),
-            ],
-            "memberships": [
-                *resume.memberships,
-                Membership(
-                    id=EntryId("member-ieee"),
-                    organization="IEEE",
-                    url="https://ieee.org",
-                ),
-            ],
-            "quote": "Make it work, then make it right.",
-            "certificates": [
-                Certificate(
-                    id=EntryId("cert-ml"),
-                    name="Applied ML",
-                    date="2020",
-                    institution_id=EntryId("inst-testuni"),
-                    format="Online",
-                    url="https://example.com/cert",
-                ),
-            ],
-            "leadership": [
-                LeadershipCategory(
-                    name="Mentoring",
-                    items=[LeadershipItem(label="Team", description="Mentors five.")],
-                ),
-            ],
-            "projects": [
-                Project(
-                    id=EntryId("proj-oss"),
-                    name="Open Widget",
-                    description="A library.",
-                    url="https://example.com/oss",
-                ),
-            ],
-            "book_reviews": [
-                BookReview(
-                    id=EntryId("review-widgets"),
-                    title="Widgets in Action",
-                    author="B. Author",
-                    publisher="Press",
-                    date="2019",
-                ),
-            ],
-            "interests": [Interest(name="Climbing", description="Climbs.")],
-        }
-    )
-
-
-def _with_presentation(semantics: SemanticOverlay) -> SemanticOverlay:
-    presented = Relationship(
-        source_id=EntryId("proj-widget"),
-        target_id=EntryId("conf-summit-2021"),
-        type=RelationshipType.presented_at,
-    )
-    return semantics.model_copy(
-        update={"relationships": [*semantics.relationships, presented]}
-    )
-
-
 def _typst_sources(store: ResumeStore) -> dict[str, str]:
-    every_section = TailoringSpec(
-        job_title="Test Role",
-        section_order=[
-            SectionDirective(section_name=name, include=True, position=position)
-            for position, name in enumerate(EVERY_SECTION)
-        ],
-    )
     return {
         "full": render_typst(store),
         "plain": render_typst(store, enrich=False),
-        "tailored": render_tailored_typst(store, every_section),
+        "tailored": render_tailored_typst(store, every_section_spec()),
     }
+
+
+def _publications_listed(source: str) -> list[str]:
+    return re.findall(r"^- _(.+)_\. In ", source, re.MULTILINE)
 
 
 _NAMED_ARGUMENT = re.compile(r"^  ([a-z][a-z-]*):", re.MULTILINE)

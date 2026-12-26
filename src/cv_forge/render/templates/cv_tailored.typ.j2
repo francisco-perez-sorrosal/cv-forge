@@ -40,17 +40,17 @@
 {% endif %}
 
 {% elif section_name == "Academic Research Experience" %}
-{% if academic_work %}
+{% if academic_work or sorted_publications %}
 {% raw %}= Academic Research Experience{% endraw %}
 
 {% for w in academic_work %}
 {% include '_work_entry.typ.j2' %}
 
 {% endfor %}
-{% if academic_publications %}
+{% if sorted_publications %}
 #cv-line[][
 *Publications in Top Conferences and Journals*
-{% for p in academic_publications %}
+{% for p in sorted_publications %}
 {% set cite_mark = " *" ~ (p.citations | string) ~ " Citations*" if p.citations else "" %}
 - _{{ p.name | typst_escape }}_. In {{ p.publisher | typst_escape }}{{ cite_mark }}
 {% endfor %}

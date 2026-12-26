@@ -42,17 +42,17 @@
 {% endif %}
 
 {% elif section_name == "Academic Research Experience" %}
-{% if academic_work %}
+{% if academic_work or sorted_publications %}
 \section{Academic Research Experience}
 
 {% for w in academic_work %}
 {% include '_work_entry.tex.j2' %}
 
 {% endfor %}
-{% if academic_publications %}
+{% if sorted_publications %}
 \cventry{}{Publications in Top Conferences and Journals}{}{}{}{
 \begin{itemize}[leftmargin=*,noitemsep,topsep=0pt,parsep=3pt,partopsep=0pt]
-{% for p in academic_publications %}
+{% for p in sorted_publications %}
 {% set cite_mark = " \\textbf{" ~ p.citations ~ " Citations}" if p.citations else "" %}
 \item \textit{{ "{" }}{{ p.name | latex_escape }}{{ "}" }}. In {{ p.publisher | latex_escape }}{{ cite_mark }}
 {% endfor %}
