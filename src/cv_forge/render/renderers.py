@@ -507,7 +507,6 @@ def _make_employer_name_filter(resume: Resume):
 
 # --- HTML rendering ---
 
-_CV_PDF_NETWORK = "CV PDF"
 _EN_DASH = "\u2013"
 _SENTENCE_ENDINGS = (".", "!", "?")
 # What a role's panel can hold: the word a reader sees, the project field behind it.
@@ -521,24 +520,15 @@ def render_html(
 
     `release_tag` is an input, never a clock -- passing the same tag (or
     `None`) twice must reproduce identical bytes (R1). It surfaces as a
-    `<meta name="cv-release-tag">` and an unobtrusive footer line when set;
+    `<meta name="cv-release-tag">` and an unobtrusive footer line when set,
+    and a calendar-versioned tag also dates the page's structured data;
     omitted entirely otherwise. No other renderer accepts it.
     """
     env = _create_html_env(store)
     template = env.get_template("cv.html.j2")
     context = _template_context(store, enrich)
-    context.update(html_page_context(store, enrich=enrich))
-    context["pdf_link"] = _extract_pdf_link(store.resume)
-    context["release_tag"] = release_tag
+    context.update(html_page_context(store, enrich=enrich, release_tag=release_tag))
     return template.render(**context)
-
-
-def _extract_pdf_link(resume: Resume) -> str:
-    """Extract the CV PDF link from personal_info profiles."""
-    for p in resume.personal_info.profiles:
-        if p.network == _CV_PDF_NETWORK:
-            return p.url
-    return ""
 
 
 def _create_html_env(store: ResumeStore) -> Environment:

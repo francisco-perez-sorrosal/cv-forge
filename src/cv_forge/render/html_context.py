@@ -5,24 +5,113 @@ Pure functions over the loaded data: no paths, no network, no clock.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from dataclasses import dataclass
+from datetime import date
 from itertools import zip_longest
 
 from cv_forge.data.store import ResumeStore
-from cv_forge.models.resume import Project, WorkEntry
+from cv_forge.models.resume import PersonalInfo, Profile, Project, Resume, WorkEntry
 from cv_forge.models.semantics import RelationshipType
 
 # Outcomes a role shows without its panel being opened.
 VISIBLE_OUTCOMES_PER_ROLE = 3
+# The profile entry that carries the address of the typeset PDF.
+CV_PDF_NETWORK = "CV PDF"
+
+# A calendar-versioned release tag: 2026.09.14, or 2026.09.14.2 for a later
+# release on the same day.
+_CALENDAR_TAG = re.compile(r"(\d{4})\.(\d{2})\.(\d{2})(?:\.\d+)?")
+_FIRST_SENTENCE = re.compile(r".*?[.!?](?=\s|$)", re.DOTALL)
 
 
-def html_page_context(store: ResumeStore, *, enrich: bool) -> dict:
-    """Template variables that only the HTML page uses."""
+def html_page_context(
+    store: ResumeStore, *, enrich: bool, release_tag: str | None
+) -> dict:
+    """Template variables that only the HTML page uses.
+
+    `release_tag` is an input, never a clock: the same tag gives the same page.
+    """
+    resume = store.resume
+    profiles = shown_profiles(resume.personal_info)
     return {
-        "role_outcomes": {w.id: split_outcomes(w) for w in store.resume.work},
+        "release_tag": release_tag,
+        "pdf_link": pdf_link(resume.personal_info),
+        "shown_profiles": profiles,
+        "page_description": page_description(resume.personal_info),
+        "structured_data": structured_data(resume, profiles, release_tag),
+        "role_outcomes": {w.id: split_outcomes(w) for w in resume.work},
         "theses": theses_by_degree(store) if enrich else {},
     }
+
+
+# --- Head: what search engines and link previews read ---
+
+
+def shown_profiles(info: PersonalInfo) -> list[Profile]:
+    """The profiles the page links to by name; the PDF has its own link."""
+    return [p for p in info.profiles if p.url and p.network != CV_PDF_NETWORK]
+
+
+def pdf_link(info: PersonalInfo) -> str:
+    """Address of the typeset PDF, or '' when the data names none."""
+    return next((p.url for p in info.profiles if p.network == CV_PDF_NETWORK), "")
+
+
+def page_description(info: PersonalInfo) -> str:
+    """One line about the person: name, title and the opening of their summary."""
+    headline = ", ".join(part for part in (info.name, info.label) if part)
+    opening = _FIRST_SENTENCE.match(info.summary.strip())
+    parts = (headline, opening.group() if opening else info.summary.strip())
+    return ". ".join(part for part in parts if part)
+
+
+def structured_data(
+    resume: Resume, profiles: list[Profile], release_tag: str | None
+) -> dict:
+    """The page as schema.org JSON-LD: a ProfilePage about the person.
+
+    It repeats only what the page itself shows, with `profiles` the links the
+    page displays. Email, phone and postal address stay out.
+    """
+    info = resume.personal_info
+    schools = (resume.institution_by_id(e.institution_id) for e in resume.education)
+    keywords = (k for group in resume.skills for s in group.skills for k in s.keywords)
+    person = {
+        "@type": "Person",
+        "name": info.name,
+        "jobTitle": info.label,
+        "description": page_description(info),
+        "sameAs": [p.url for p in profiles],
+        "alumniOf": [
+            {"@type": "EducationalOrganization", "name": name}
+            for name in dict.fromkeys(school.name for school in schools if school)
+        ],
+        "knowsAbout": list(dict.fromkeys(keywords)),
+        "knowsLanguage": [language.language for language in resume.languages],
+    }
+    modified = release_date(release_tag)
+    return {
+        "@context": "https://schema.org",
+        "@type": "ProfilePage",
+        **({"dateModified": modified} if modified else {}),
+        "mainEntity": {name: value for name, value in person.items() if value},
+    }
+
+
+def release_date(release_tag: str | None) -> str | None:
+    """ISO date of a calendar-versioned release tag; None for any other tag."""
+    match = _CALENDAR_TAG.fullmatch(release_tag or "")
+    if not match:
+        return None
+    try:
+        return date(*(int(part) for part in match.groups())).isoformat()
+    except ValueError:
+        return None
+
+
+# --- Roles: outcomes in view, the rest one action away ---
 
 
 @dataclass(frozen=True)

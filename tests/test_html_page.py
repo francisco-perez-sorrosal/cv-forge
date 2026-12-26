@@ -6,6 +6,7 @@ neither script, browser storage nor another origin to be read.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from html.parser import HTMLParser
@@ -125,6 +126,16 @@ class PageContract:
         # Some screen readers drop the heading role of a summary's children.
         assert _headings_inside(page, "summary") == []
 
+    def test_contact_details_stay_out_of_the_head_metadata(self, page, store):
+        info = store.resume.personal_info
+        private = [info.email, info.phone, info.location.postal_code]
+        assert _present([p for p in private if p], _head_metadata(page)) == []
+
+    def test_structured_data_links_only_to_profiles_the_page_shows(self, page):
+        shown = {e.attributes.get("href") for e in page.elements if e.tag == "a"}
+        linked = _structured_data(page)["mainEntity"].get("sameAs", [])
+        assert set(linked) <= shown
+
 
 class TestPageContractOnFixtureData(PageContract):
     @pytest.fixture
@@ -211,6 +222,66 @@ class TestRoleEntries:
         page = _parse(render_html(showcase_store, enrich=False))
         assert THESIS in _text_inside(page, "details")
         assert THESIS not in _text_inside(page, ".edu-card")
+
+
+# --- Head metadata ---
+
+
+class TestHeadMetadata:
+    @pytest.fixture
+    def page(self, showcase_store) -> Page:
+        return _parse(render_html(showcase_store))
+
+    def test_description_introduces_the_person_in_their_own_words(self, page):
+        assert _meta(page, "description") == (
+            "Test Candidate, Senior Engineer. I build widgets."
+        )
+
+    def test_structured_data_describes_the_person(self, page):
+        profile = _structured_data(page)
+        person = profile["mainEntity"]
+        assert (profile["@type"], person["@type"]) == ("ProfilePage", "Person")
+        assert (person["name"], person["jobTitle"]) == (
+            "Test Candidate",
+            "Senior Engineer",
+        )
+
+    def test_structured_data_lists_profiles_schools_languages_and_skills(self, page):
+        person = _structured_data(page)["mainEntity"]
+        assert person["sameAs"] == [
+            "https://github.com/test",
+            "https://linkedin.com/in/test",
+        ]
+        assert [school["name"] for school in person["alumniOf"]] == ["Test University"]
+        assert person["knowsLanguage"] == ["English"]
+        assert person["knowsAbout"] == ["Python", "Java", "PyTorch", "TensorFlow"]
+
+    def test_personal_website_the_page_does_not_show_stays_private(self, page):
+        assert "https://example.com/" not in _head_metadata(page)
+
+    def test_icon_travels_inside_the_page(self, page):
+        (icon,) = [
+            e
+            for e in page.elements
+            if e.tag == "link" and e.attributes.get("rel") == "icon"
+        ]
+        assert icon.attributes["href"].startswith("data:image/svg+xml,")
+
+    @pytest.mark.parametrize(
+        ("release_tag", "expected"),
+        [
+            ("2026.09.14", "2026-09-14"),
+            ("2026.09.14.2", "2026-09-14"),
+            ("v1.4.0", None),
+            ("2026.13.40", None),
+            (None, None),
+        ],
+    )
+    def test_calendar_release_tag_dates_the_structured_data(
+        self, minimal_store, release_tag, expected
+    ):
+        page = _parse(render_html(minimal_store, release_tag=release_tag))
+        assert _structured_data(page).get("dateModified") == expected
 
 
 # --- Styles and script: the same for any data ---
@@ -542,6 +613,10 @@ def _absent(expected: list[str], text: str) -> list[str]:
     return [item for item in expected if _squash(item) not in text]
 
 
+def _present(unwanted: list[str], text: str) -> list[str]:
+    return [item for item in unwanted if item in text]
+
+
 def _not_appearing_once(expected: list[str], text: str) -> list[tuple[str, int]]:
     counts = [(item, text.count(_squash(item))) for item in expected]
     return [(item, count) for item, count in counts if count != 1]
@@ -568,8 +643,43 @@ def _styles(page: Page) -> str:
     return "\n".join(t.content for t in page.texts if _is_inside(t, "style"))
 
 
+def _is_structured_data(text: Text) -> bool:
+    script = text.ancestors[-1]
+    return script.attributes.get("type") == "application/ld+json"
+
+
 def _script(page: Page) -> str:
-    return "\n".join(t.content for t in page.texts if _is_inside(t, "script"))
+    """The script the browser runs, without the structured data block."""
+    return "\n".join(
+        t.content
+        for t in page.texts
+        if _is_inside(t, "script") and not _is_structured_data(t)
+    )
+
+
+def _structured_data(page: Page) -> dict:
+    (block,) = [
+        t.content
+        for t in page.texts
+        if _is_inside(t, "script") and _is_structured_data(t)
+    ]
+    return json.loads(block)
+
+
+def _meta(page: Page, name: str) -> str:
+    (content,) = [
+        e.attributes["content"]
+        for e in page.elements
+        if e.tag == "meta" and e.attributes.get("name") == name
+    ]
+    return content
+
+
+def _head_metadata(page: Page) -> str:
+    """What search engines and link previews read: description and structured data."""
+    return _meta(page, "description") + json.dumps(
+        _structured_data(page), ensure_ascii=False
+    )
 
 
 # Attributes whose value the browser fetches when it meets the element.

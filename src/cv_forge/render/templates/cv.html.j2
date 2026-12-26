@@ -3,10 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  {% set name_parts = resume.personal_info.name.split() %}
   <title>{{ resume.personal_info.name }} — CV</title>
+  <meta name="description" content="{{ page_description }}">
   {% if release_tag %}
   <meta name="cv-release-tag" content="{{ release_tag }}">
   {% endif %}
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%239e3d23'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Georgia,serif' font-size='16' font-weight='700' fill='%23f8f6f1'%3E{{ (name_parts[0][0] ~ name_parts[-1][0]) | urlencode }}%3C/text%3E%3C/svg%3E">
+  <script type="application/ld+json">{{ structured_data | tojson }}</script>
   <style>
 {% include '_cv_styles.css.j2' %}
   </style>
@@ -15,7 +19,7 @@
 
 <nav id="nav" hidden>
   <div class="nav-inner">
-    <div class="nav-name">{{ resume.personal_info.name.split()[0][0] }}. {{ resume.personal_info.name.split()[-1] }}</div>
+    <div class="nav-name">{{ name_parts[0][0] }}. {{ name_parts[-1] }}</div>
     <div class="nav-links" id="nav-links"></div>
     <div class="nav-controls">
       <div class="color-picker" aria-label="Color theme">
@@ -33,16 +37,13 @@
   <div class="hero-bg"></div>
   <div class="hero-content">
     <div class="hero-label">Curriculum Vitae</div>
-    {% set name_parts = resume.personal_info.name.split() %}
     <h1 class="hero-name">{{ name_parts[:-1] | join(' ') }}<br>{{ name_parts[-1] }}</h1>
     {% if resume.personal_info.label %}
     <p class="hero-title">{{ resume.personal_info.label }}</p>
     {% endif %}
     <div class="hero-links">
-      {% for p in resume.personal_info.profiles %}
-      {% if p.url and p.network != "CV PDF" %}
+      {% for p in shown_profiles %}
       <a href="{{ p.url }}" target="_blank" rel="noopener">{{ p.network }}</a>
-      {% endif %}
       {% endfor %}
       {% if pdf_link %}
       <a href="{{ pdf_link }}" target="_blank" rel="noopener">Full CV &#8599;</a>
