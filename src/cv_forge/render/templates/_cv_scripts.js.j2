@@ -1,3 +1,14 @@
+/* === Saved preferences ===
+   Browser storage can be blocked (private modes, sandboxed frames), and then
+   every access throws. A choice then lasts for the visit and nothing else
+   changes. */
+function readPreference(key) {
+  try { return localStorage.getItem(key); } catch (e) { return null; }
+}
+function savePreference(key, value) {
+  try { localStorage.setItem(key, value); } catch (e) { /* not kept */ }
+}
+
 /* === Color Themes === */
 var THEMES = {
   'warm-paper': {
@@ -52,7 +63,7 @@ function applyTheme(name) {
   document.querySelectorAll('.color-swatch').forEach(function(sw) {
     sw.classList.toggle('active', sw.dataset.theme === name);
   });
-  localStorage.setItem('cv-theme', name);
+  savePreference('cv-theme', name);
 }
 
 /* === Apply Font === */
@@ -71,7 +82,7 @@ function applyFont(fontName) {
     link.href = url;
   }
   document.documentElement.style.setProperty('--font-body', "'" + fontName + "', " + fallback);
-  localStorage.setItem('cv-font', fontName);
+  savePreference('cv-font', fontName);
 }
 
 /* === Color Picker === */
@@ -84,19 +95,10 @@ var fontSel = document.getElementById('font-selector');
 fontSel.addEventListener('change', function() { applyFont(this.value); });
 
 /* === Restore Saved Preferences === */
-var savedTheme = localStorage.getItem('cv-theme');
+var savedTheme = readPreference('cv-theme');
 if (savedTheme && THEMES[savedTheme]) applyTheme(savedTheme);
-var savedFont = localStorage.getItem('cv-font');
+var savedFont = readPreference('cv-font');
 if (savedFont) { fontSel.value = savedFont; applyFont(savedFont); }
-
-/* === Nav: show on scroll past hero === */
-var navEl = document.getElementById('nav');
-var heroEl = document.querySelector('.hero');
-if (heroEl) {
-  new IntersectionObserver(function(entries) {
-    navEl.classList.toggle('visible', !entries[0].isIntersecting);
-  }, { threshold: 0.1 }).observe(heroEl);
-}
 
 /* === Nav: auto-generate links from sections with data-label === */
 var navLinksEl = document.getElementById('nav-links');
@@ -109,30 +111,13 @@ document.querySelectorAll('section[data-label]').forEach(function(sec) {
   navLinksEl.appendChild(a);
 });
 
-/* === Section reveal on scroll === */
-var secObs = new IntersectionObserver(function(entries) {
-  entries.forEach(function(e) { if (e.isIntersecting) e.target.classList.add('in-view'); });
-}, { threshold: 0.12 });
-document.querySelectorAll('section').forEach(function(s) { secObs.observe(s); });
-
-/* === Stat number animation === */
-document.querySelectorAll('.stat-number').forEach(function(el) {
-  new IntersectionObserver(function(entries, obs) {
-    if (!entries[0].isIntersecting) return;
-    var text = el.textContent;
-    var match = text.match(/~?(\d+)/);
-    if (!match) return;
-    var target = parseInt(match[1]);
-    var prefix = text.startsWith('~') ? '~' : '';
-    var suffix = text.replace(/~?\d+/, '');
-    var start = performance.now();
-    function tick(now) {
-      var p = Math.min((now - start) / 1200, 1);
-      var eased = 1 - Math.pow(1 - p, 3);
-      el.textContent = prefix + Math.round(eased * target) + suffix;
-      if (p < 1) requestAnimationFrame(tick);
-    }
-    requestAnimationFrame(tick);
-    obs.unobserve(el);
-  }, { threshold: 0.5 }).observe(el);
-});
+/* === Nav: the bar is built here, so it stays out of the page until now;
+   it then shows once the reader has scrolled past the hero === */
+var navEl = document.getElementById('nav');
+var heroEl = document.querySelector('.hero');
+navEl.hidden = false;
+if (heroEl) {
+  new IntersectionObserver(function(entries) {
+    navEl.classList.toggle('visible', !entries[0].isIntersecting);
+  }, { threshold: 0.1 }).observe(heroEl);
+}

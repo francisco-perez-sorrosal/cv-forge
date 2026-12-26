@@ -94,6 +94,12 @@ class PageContract:
     def test_no_sentence_ends_in_doubled_full_stops(self, page):
         assert _doubled_full_stops(_visible_text(page)) == []
 
+    def test_no_style_rule_hides_content_on_screen(self, page):
+        assert _rules_hiding_content(_screen_rules(_styles(page))) == []
+
+    def test_only_the_script_built_navigation_waits_for_script(self, page):
+        assert [e.tag for e in page.elements if "hidden" in e.attributes] == ["nav"]
+
     def test_every_panel_is_a_native_disclosure_led_by_its_summary(self, page):
         leading = _first_children(page, "details")
         assert leading, "expected the page to hold at least one panel"
@@ -153,6 +159,8 @@ class TestStylesAndScript:
     @pytest.mark.parametrize(
         "construct",
         [
+            pytest.param("scroll-snap", id="scroll snapping"),
+            pytest.param("infinite", id="endless animation"),
             pytest.param("max-height", id="height limit on open panels"),
         ],
     )
@@ -166,6 +174,12 @@ class TestStylesAndScript:
             if selector == ":focus-visible"
         ]
         assert "outline" in {name for name, _ in _declarations(focus_style)}
+
+    def test_motion_yields_to_the_reduced_motion_preference(self, page):
+        assert "prefers-reduced-motion" in _styles(page)
+
+    def test_script_does_not_count_numbers_up(self, page):
+        assert "requestAnimationFrame" not in _script(page)
 
 
 # --- Fixtures and helpers ---
@@ -408,6 +422,10 @@ def _styles(page: Page) -> str:
     return "\n".join(t.content for t in page.texts if _is_inside(t, "style"))
 
 
+def _script(page: Page) -> str:
+    return "\n".join(t.content for t in page.texts if _is_inside(t, "script"))
+
+
 _CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
 
 
@@ -452,3 +470,40 @@ def _declarations(body: str) -> set[tuple[str, str]]:
     return {
         (name.strip(), value.replace("!important", "").strip()) for name, value in pairs
     }
+
+
+# Declarations that keep an element from being seen.
+HIDING_DECLARATIONS = frozenset(
+    {
+        ("opacity", "0"),
+        ("visibility", "hidden"),
+        ("display", "none"),
+        ("content-visibility", "hidden"),
+        ("max-height", "0"),
+        ("height", "0"),
+    }
+)
+
+# Selectors that may stay unseen on screen, because they hold no content.
+UNSEEN_ON_SCREEN_BY_DESIGN = frozenset(
+    {
+        # The browser's own marker; the page draws its own.
+        "summary::-webkit-details-marker",
+    }
+)
+
+
+def _selectors_hidden(rules: list[tuple[str, str]]) -> list[str]:
+    return [
+        selector
+        for selector, body in rules
+        if _declarations(body) & HIDING_DECLARATIONS
+    ]
+
+
+def _rules_hiding_content(rules: list[tuple[str, str]]) -> list[str]:
+    return [
+        selector
+        for selector in _selectors_hidden(rules)
+        if selector not in UNSEEN_ON_SCREEN_BY_DESIGN
+    ]
