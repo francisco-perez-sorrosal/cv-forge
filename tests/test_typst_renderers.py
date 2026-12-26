@@ -3,12 +3,32 @@
 from __future__ import annotations
 
 import re
+import subprocess
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from cv_forge.data.store import ResumeStore
-from cv_forge.models.resume import Profile
+from cv_forge.models.resume import (
+    BookReview,
+    Certificate,
+    Conference,
+    EntryId,
+    Interest,
+    LeadershipCategory,
+    LeadershipItem,
+    Membership,
+    Profile,
+    Project,
+    Resume,
+    WorkEntry,
+)
+from cv_forge.models.semantics import (
+    Relationship,
+    RelationshipType,
+    SemanticOverlay,
+)
 from cv_forge.models.tailoring import (
     EntryEmphasis,
     SectionDirective,
@@ -180,7 +200,7 @@ class TestRenderTailoredTypst:
         assert "Widget Builder" not in output
 
 
-# --- moderner-cv 0.2.1 call contract ---
+# --- moderner-cv 0.2.1 contract ---
 
 # Every parameter moderner-cv 0.2.1 declares. The function has no argument
 # sink, so any other named argument fails the compile.
@@ -217,7 +237,10 @@ DOCUMENT_SETUP = "#show: moderner-cv.with"
 RIGHT_COLUMN_OPEN = "#cv-line[]["
 RIGHT_COLUMN_CLOSE = "]"
 
-RENDER_VARIANTS = ("full", "tailored")
+RENDER_VARIANTS = ("full", "plain", "tailored")
+
+# Bounds a stalled package download.
+TYPST_TIMEOUT_SECONDS = 120
 
 EVERY_SECTION = (
     "Profile and Goals",
@@ -236,6 +259,10 @@ EVERY_SECTION = (
 
 class CallContract:
     """What every Typst render must satisfy; a subclass supplies ``source``."""
+
+    def test_document_compiles(self, source, tmp_path, typst_package_cache):
+        result = _compile_typst(source, tmp_path, typst_package_cache)
+        assert result.returncode == 0, result.stderr
 
     def test_document_setup_passes_only_declared_parameters(self, source):
         setup_calls = _named_arguments(source, DOCUMENT_SETUP)
@@ -308,11 +335,168 @@ class TestCallContractOnFixtureData(CallContract):
         assert nested == references
 
 
+class TestCallContractOnFullyPopulatedData(CallContract):
+    """Fills the optional sections and fields the minimal fixture leaves empty."""
+
+    @pytest.fixture(params=RENDER_VARIANTS)
+    def source(self, request, minimal_resume, minimal_semantics) -> str:
+        store = ResumeStore(
+            _fully_populated(minimal_resume), _with_presentation(minimal_semantics)
+        )
+        return _typst_sources(store)[request.param]
+
+
 @pytest.mark.integration
 class TestCallContractOnRealData(CallContract):
     @pytest.fixture(params=RENDER_VARIANTS)
     def source(self, request, real_store) -> str:
         return _typst_sources(real_store)[request.param]
+
+
+@pytest.fixture
+def typst_package_cache(request) -> Path:
+    """Downloaded Typst packages, kept in the pytest cache between local runs."""
+    return request.config.cache.mkdir("typst-packages")
+
+
+def _compile_typst(
+    source: str, workdir: Path, package_cache: Path
+) -> subprocess.CompletedProcess[str]:
+    """Compile *source* the way a bare CI runner would.
+
+    System fonts and locally installed packages are ignored, so the outcome does
+    not depend on the machine. The first compile on an empty *package_cache*
+    needs the network and fails without it: this check never skips.
+    """
+    document = workdir / "cv.typ"
+    document.write_text(source, encoding="utf-8")
+    command = [
+        "typst",
+        "compile",
+        "--ignore-system-fonts",
+        f"--package-path={workdir / 'local-packages'}",
+        f"--package-cache-path={package_cache}",
+        str(document),
+        str(workdir / "cv.pdf"),
+    ]
+    return subprocess.run(
+        command, capture_output=True, text=True, timeout=TYPST_TIMEOUT_SECONDS
+    )
+
+
+def _fully_populated(resume: Resume) -> Resume:
+    """*resume* plus the sections, contact details and entry fields it lacks."""
+    personal_info = resume.personal_info.model_copy(
+        update={
+            # The characters the escape filter handles, in running text.
+            "summary": "Builds C# tools <fast> @ $0 cost.",
+            "url": "https://example.com/",
+            "profiles": [
+                Profile(network="GitHub", username="octo"),
+                Profile(network="LinkedIn", username="octo-in"),
+            ],
+        }
+    )
+    highlights_only = WorkEntry(
+        id=EntryId("work-acme-2016"),
+        institution_id=EntryId("inst-acme"),
+        position="Engineer",
+        location="Remote",
+        start_date="2016",
+        end_date="2017",
+        highlights=["Shipped v1."],
+    )
+    goal_driven = WorkEntry(
+        id=EntryId("work-acme-2012"),
+        institution_id=EntryId("inst-acme"),
+        position="Developer",
+        start_date="2012",
+        end_date="2015",
+        projects=[
+            Project(
+                id=EntryId("proj-search"),
+                name="Search",
+                goal="Find widgets.",
+                description="Index them.",
+                description_label="Approach",
+                achievements=["Faster.", "Smaller."],
+            ),
+        ],
+    )
+    education = [
+        entry.model_copy(update={"location": "Boston"}) for entry in resume.education
+    ]
+    return resume.model_copy(
+        update={
+            "personal_info": personal_info,
+            "work": [*resume.work, highlights_only, goal_driven],
+            "education": education,
+            "conferences": [
+                *resume.conferences,
+                Conference(
+                    id=EntryId("conf-summit-2021"),
+                    name="Widget Summit",
+                    start_date="2021-05-01",
+                    location="Lisbon",
+                    role="speaker",
+                ),
+            ],
+            "memberships": [
+                *resume.memberships,
+                Membership(
+                    id=EntryId("member-ieee"),
+                    organization="IEEE",
+                    url="https://ieee.org",
+                ),
+            ],
+            "quote": "Make it work, then make it right.",
+            "certificates": [
+                Certificate(
+                    id=EntryId("cert-ml"),
+                    name="Applied ML",
+                    date="2020",
+                    institution_id=EntryId("inst-testuni"),
+                    format="Online",
+                    url="https://example.com/cert",
+                ),
+            ],
+            "leadership": [
+                LeadershipCategory(
+                    name="Mentoring",
+                    items=[LeadershipItem(label="Team", description="Mentors five.")],
+                ),
+            ],
+            "projects": [
+                Project(
+                    id=EntryId("proj-oss"),
+                    name="Open Widget",
+                    description="A library.",
+                    url="https://example.com/oss",
+                ),
+            ],
+            "book_reviews": [
+                BookReview(
+                    id=EntryId("review-widgets"),
+                    title="Widgets in Action",
+                    author="B. Author",
+                    publisher="Press",
+                    date="2019",
+                ),
+            ],
+            "interests": [Interest(name="Climbing", description="Climbs.")],
+        }
+    )
+
+
+def _with_presentation(semantics: SemanticOverlay) -> SemanticOverlay:
+    presented = Relationship(
+        source_id=EntryId("proj-widget"),
+        target_id=EntryId("conf-summit-2021"),
+        type=RelationshipType.presented_at,
+    )
+    return semantics.model_copy(
+        update={"relationships": [*semantics.relationships, presented]}
+    )
 
 
 def _typst_sources(store: ResumeStore) -> dict[str, str]:
@@ -325,6 +509,7 @@ def _typst_sources(store: ResumeStore) -> dict[str, str]:
     )
     return {
         "full": render_typst(store),
+        "plain": render_typst(store, enrich=False),
         "tailored": render_tailored_typst(store, every_section),
     }
 
