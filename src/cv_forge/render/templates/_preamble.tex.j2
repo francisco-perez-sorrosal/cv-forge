@@ -42,28 +42,30 @@
 
 %------------- PERSONAL DATA ---------------------------------------
 % personal data
-\name{\Huge {{ resume.personal_info.name.split()[0] }}}{\Huge {{ resume.personal_info.name.split()[-1] }}}
-\title{{ "{" }}{{ resume.personal_info.label }}{{ "}" }}
+{# The first word is the first name; the rest of the name follows it whole. #}
+{% set name_parts = resume.personal_info.name.split() %}
+\name{\Huge {{ name_parts[:1] | join(" ") | latex_escape }}}{\Huge {{ name_parts[1:] | join(" ") | latex_escape }}}
+\title{{ "{" }}{{ resume.personal_info.label | latex_escape }}{{ "}" }}
 {# One argument per address line the data holds: the header prints each on a line of its own. #}
 {% set address_lines = resume.personal_info.location | address_lines %}
 {% if address_lines %}
-\address{{ "{" }}{{ address_lines | join("}{") }}{{ "}" }}
+\address{{ "{" }}{{ address_lines | map("latex_escape") | join("}{") }}{{ "}" }}
 {% endif %}
 \phone[mobile]{Ask through LinkedIn}
 \email{Ask through LinkedIn}
 {% for p in resume.personal_info.profiles %}
 {% if p.network == "LinkedIn" and p.username %}
-\social[linkedin]{{ "{" }}{{ p.username }}{{ "}" }}
+\social[linkedin]{{ "{" }}{{ p.username | latex_escape }}{{ "}" }}
 {% elif p.network == "GitHub" and p.username %}
-\social[github]{{ "{" }}{{ p.username }}{{ "}" }}
+\social[github]{{ "{" }}{{ p.username | latex_escape }}{{ "}" }}
 {% endif %}
 {% endfor %}
 {% if resume.personal_info.url %}
-\homepage{{ "{" }}{{ resume.personal_info.url }}{{ "}" }}
+\homepage{{ "{" }}{{ resume.personal_info.url | latex_escape }}{{ "}" }}
 {% endif %}
 {% for p in resume.personal_info.profiles %}
 {% if p.network == "CV PDF" %}
-\extrainfo{\homepagesymbol ~\href{{ "{" }}{{ p.url }}{{ "}" }}{Full CV}}      % optional, remove the line if not wanted
+\extrainfo{\homepagesymbol ~\href{{ "{" }}{{ p.url | latex_url }}{{ "}" }}{Full CV}}      % optional, remove the line if not wanted
 {% endif %}
 {% endfor %}
 %------------- PERSONAL DATA ---------------------------------------

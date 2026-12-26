@@ -335,9 +335,46 @@ def _conf_period_filter(c, *, dash: str = "–") -> str:
 
 # --- LaTeX rendering ---
 
-_LATEX_SPECIAL = re.compile(r"([\\{}$&#%_])")
-_LATEX_TILDE = re.compile(r"~")
-_LATEX_CARET = re.compile(r"\^")
+# What prints each character LaTeX reads as syntax. Brackets count: `\item [x]`
+# takes them for an optional argument. The table is applied in one pass over
+# the text, so a replacement is never escaped a second time.
+_LATEX_TEXT_ESCAPES = str.maketrans(
+    {
+        "\\": r"\textbackslash{}",
+        "{": r"\{",
+        "}": r"\}",
+        "$": r"\$",
+        "&": r"\&",
+        "#": r"\#",
+        "%": r"\%",
+        "_": r"\_",
+        "~": r"\textasciitilde{}",
+        "^": r"\textasciicircum{}",
+        "[": "{[}",
+        "]": "{]}",
+        # Symbols and accents, written the way the font encoding carries them.
+        "≈": r"$\simeq$",
+        "é": r"\'e",
+        "ó": r"\'o",
+        "í": r"\'i",
+        "ñ": r"\~n",
+    }
+)
+
+# The target of `\href` is read as a URL, never typeset. hyperref takes the
+# backslash off `%`, `#` and `&` again; the other characters TeX would act on
+# have no place in a URL and are percent-encoded.
+_LATEX_URL_ESCAPES = str.maketrans(
+    {
+        "%": r"\%",
+        "#": r"\#",
+        "&": r"\&",
+        "\\": r"\%5C",
+        "{": r"\%7B",
+        "}": r"\%7D",
+        "^": r"\%5E",
+    }
+)
 
 
 def render_latex(store: ResumeStore) -> str:
@@ -417,6 +454,7 @@ def _create_latex_env(store: ResumeStore) -> Environment:
     env.filters["latex_period"] = _latex_period_filter
     env.filters["patent_status"] = _patent_status_filter
     env.filters["latex_escape"] = _latex_escape_filter
+    env.filters["latex_url"] = _latex_url_filter
     env.filters["address_lines"] = _address_lines
     env.filters["strip_period"] = _strip_trailing_period
     env.filters["employer_name"] = _make_employer_name_filter(store.resume)
@@ -430,16 +468,17 @@ def _strip_trailing_period(text: str) -> str:
 
 
 def _latex_escape_filter(text: str) -> str:
-    """Escape LaTeX special characters and convert Unicode symbols."""
-    text = _LATEX_SPECIAL.sub(r"\\\1", text)
-    text = _LATEX_TILDE.sub(r"\\textasciitilde{}", text)
-    text = _LATEX_CARET.sub(r"\\textasciicircum{}", text)
-    text = text.replace("≈", "$\\simeq$")
-    text = text.replace("é", "\\'e")
-    text = text.replace("ó", "\\'o")
-    text = text.replace("í", "\\'i")
-    text = text.replace("ñ", "\\~n")
-    return text
+    """Escape *text* so that LaTeX prints it as written.
+
+    Quotes, backticks and `--` are left alone: LaTeX typesets them as curly
+    quotes and a dash, which is what the CV data means by them.
+    """
+    return text.translate(_LATEX_TEXT_ESCAPES)
+
+
+def _latex_url_filter(url: str) -> str:
+    """Escape *url* for the target of an `\\href`."""
+    return url.translate(_LATEX_URL_ESCAPES)
 
 
 def _address_lines(location: Location) -> list[str]:
