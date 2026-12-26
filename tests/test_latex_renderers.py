@@ -224,13 +224,16 @@ class TestDocumentHeader:
     def test_no_address_line_without_a_location(self, minimal_store):
         assert _lines_starting_with(r"\address", render_latex(minimal_store)) == []
 
-    def test_homepage_line_carries_the_url(self, minimal_resume, minimal_semantics):
-        source = _latex_with_personal_info(
-            minimal_resume, minimal_semantics, url="https://example.com/"
-        )
-        assert _lines_starting_with(r"\homepage", source) == [
-            r"\homepage{https://example.com/}"
-        ]
+    @pytest.mark.parametrize(
+        "url", ["https://example.com/", "http://example.com/", "example.com"]
+    )
+    def test_homepage_line_leaves_the_scheme_to_moderncv(
+        self, url, minimal_resume, minimal_semantics
+    ):
+        # moderncv links the homepage to "https://" followed by its argument,
+        # so a scheme in the argument gives a link to "https://http://...".
+        source = _latex_with_personal_info(minimal_resume, minimal_semantics, url=url)
+        assert _lines_starting_with(r"\homepage", source) == [r"\homepage{example.com}"]
 
     def test_no_homepage_line_without_a_url(self, minimal_store):
         assert _lines_starting_with(r"\homepage", render_latex(minimal_store)) == []

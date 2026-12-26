@@ -61,7 +61,8 @@
 {% endif %}
 {% endfor %}
 {% if resume.personal_info.url %}
-\homepage{{ "{" }}{{ resume.personal_info.url | latex_escape }}{{ "}" }}
+{# moderncv links the homepage to "https://" plus its argument, so the scheme stays out. #}
+\homepage{{ "{" }}{{ resume.personal_info.url.split("://")[-1].rstrip("/") | latex_escape }}{{ "}" }}
 {% endif %}
 {% for p in resume.personal_info.profiles %}
 {% if p.network == "CV PDF" %}
