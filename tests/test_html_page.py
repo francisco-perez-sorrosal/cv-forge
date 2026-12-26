@@ -35,6 +35,7 @@ from cv_forge.render.renderers import (
     _sentences_filter,
     render_html,
 )
+from tests.support.typeset import with_publications_of_any_year
 
 EN_DASH = "\u2013"
 
@@ -109,6 +110,10 @@ class PageContract:
         teams = [w.department for w in store.resume.work if w.department]
         projects = [p.name for p in _work_projects(store)]
         assert _absent(teams + projects, _visible_text(page)) == []
+
+    def test_every_publication_is_listed_outside_the_panels(self, page, store):
+        papers = [p.name for p in store.resume.publications]
+        assert _absent(papers, _text_outside(page, "details")) == []
 
     def test_page_loads_nothing_but_itself(self, page):
         assert _loads_beyond_the_page(page) == []
@@ -219,6 +224,56 @@ class TestRoleEntries:
         page = _parse(render_html(showcase_store, enrich=False))
         assert THESIS in _text_inside(page, "details")
         assert THESIS not in _text_inside(page, ".edu-card")
+
+
+# --- Publications ---
+
+
+class TestPublicationList:
+    @pytest.fixture
+    def page(self, minimal_resume, minimal_semantics) -> Page:
+        """Papers of any year, one of them undated, beside one academic position."""
+        store = ResumeStore(
+            with_publications_of_any_year(minimal_resume), minimal_semantics
+        )
+        return _parse(render_html(store))
+
+    def test_lists_every_publication_newest_first_whatever_its_year(self, page):
+        assert _publications_listed(page) == [
+            "Widgets at Scale",
+            "Deep NLP for Widgets",
+            "Widgets Without a Date",
+        ]
+
+    def test_lists_publications_when_no_position_is_academic(
+        self, minimal_resume, minimal_semantics
+    ):
+        industry_only = minimal_resume.model_copy(
+            update={"work": minimal_resume.work[:1]}
+        )
+        page = _parse(render_html(ResumeStore(industry_only, minimal_semantics)))
+        assert _publications_listed(page) == ["Deep NLP for Widgets"]
+
+    def test_undated_publication_shows_its_venue_alone(self, page):
+        assert "Widget Workshop" in _texts_of(page, ".achievement-meta")
+
+
+def _publications_listed(page: Page) -> list[str]:
+    """Titles in the list headed 'Publications', in reading order."""
+    titles = [t for t in page.texts if _matches(t.ancestors[-1], ".achievement-title")]
+    return [
+        _squash(t.content) for t in titles if _heading_before(page, t) == "Publications"
+    ]
+
+
+def _heading_before(page: Page, text: Text) -> str:
+    """The last heading the page shows before *text*."""
+    headings = [
+        t
+        for t in page.texts[: page.texts.index(text)]
+        if t.ancestors[-1].tag in HEADINGS
+    ]
+    return _squash(headings[-1].content) if headings else ""
 
 
 # --- Head metadata ---

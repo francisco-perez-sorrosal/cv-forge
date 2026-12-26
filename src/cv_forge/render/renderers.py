@@ -124,16 +124,6 @@ def _template_context(store: ResumeStore, enrich: bool) -> dict:
     )
     total_citations = sum(p.citations for p in resume.publications)
 
-    # Academic publications: those published within academic work date ranges
-    academic_years: set[int] = set()
-    for w in academic:
-        s = int(w.start_date[:4])
-        e = int(w.end_date[:4]) if w.end_date else s
-        academic_years.update(range(s, e + 1))
-    academic_publications = [
-        p for p in sorted_publications if _year(p.release_date) in academic_years
-    ]
-
     b = resume.personal_info
     contact_parts = []
     if b.location.city:
@@ -164,7 +154,6 @@ def _template_context(store: ResumeStore, enrich: bool) -> dict:
         "committers": committers,
         "members": members,
         "sorted_publications": sorted_publications,
-        "academic_publications": academic_publications,
         "total_citations": total_citations,
         "contact_parts": contact_parts,
         "profile_links": profile_links,
@@ -184,12 +173,6 @@ def _is_academic_work(w: WorkEntry, store: ResumeStore) -> bool:
         return False
     academic_roles = {"researcher", "phd candidate"}
     return any(r.lower() in academic_roles for r in w.roles)
-
-
-def _year(date: str) -> int | None:
-    """The year a date starts with, or None for an empty or unreadable date."""
-    year = date[:4]
-    return int(year) if year.isdecimal() else None
 
 
 def _build_project_links(store: ResumeStore) -> dict[str, list[dict]]:

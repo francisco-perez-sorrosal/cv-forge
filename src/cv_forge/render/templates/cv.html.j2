@@ -241,22 +241,24 @@
 {% set ns.section_num = ns.section_num + 1 %}
 {% endif %}
 
-{% if academic_work %}
+{% if academic_work or sorted_publications %}
 <section data-label="Academic">
   <div class="container">
     <div class="section-label">{{ "%02d" | format(ns.section_num) }} — Research</div>
     <h2 class="section-title">Academic Research Experience</h2>
+    {% if academic_work %}
     <div class="achievements-list">
       {% for w in academic_work %}
 {{ work_entry(w) }}
       {% endfor %}
     </div>
-    {% if academic_publications %}
+    {% endif %}
+    {% if sorted_publications %}
     <h3 style="margin-top: 40px; font-family: var(--font-heading); font-size: 22px;">Publications</h3>
     <div class="achievements-list" style="margin-top: 20px;">
-      {% for p in academic_publications %}
+      {% for p in sorted_publications %}
       <div class="achievement">
-        <div class="achievement-meta">{{ p.publisher }} &middot; {{ p.release_date }}</div>
+        <div class="achievement-meta">{{ p.publisher }}{% if p.release_date %} &middot; {{ p.release_date }}{% endif %}</div>
         <div class="achievement-title">{{ p.name }}</div>
         {% if p.citations %}
         <p><strong>{{ p.citations }}</strong> citations</p>
