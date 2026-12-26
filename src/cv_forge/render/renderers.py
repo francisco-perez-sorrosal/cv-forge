@@ -507,6 +507,8 @@ def _make_employer_name_filter(resume: Resume):
 # --- HTML rendering ---
 
 _CV_PDF_NETWORK = "CV PDF"
+_EN_DASH = "\u2013"
+_SENTENCE_ENDINGS = (".", "!", "?")
 
 
 def render_html(
@@ -546,18 +548,53 @@ def _create_html_env(store: ResumeStore) -> Environment:
     )
     env.filters["inst_name"] = _make_inst_name_filter(store.resume)
     env.filters["html_period"] = _html_period_filter
+    env.filters["sentences"] = _sentences_filter
     env.filters["patent_status"] = _patent_status_filter
     env.filters["conf_period"] = _conf_period_filter
     return env
 
 
 def _html_period_filter(obj) -> str:
-    """Format a date range with HTML en-dash entity."""
+    """Format a date range for readers of the page.
+
+    Returns plain text and leaves escaping to the template: 'Jun–Dec 2022',
+    'Nov 2021–Feb 2022', '2021–2023', '1999' for a range within one year or
+    month, '2025–Present' while the end is open.
+    """
     start = getattr(obj, "start_date", "")
     end = getattr(obj, "end_date", "")
     if not start:
         return ""
-    return f"{start}&ndash;{end}" if end else f"{start}&ndash;Present"
+    if not end:
+        return f"{_month_and_year(start)}{_EN_DASH}Present"
+    if start == end:
+        return _month_and_year(start)
+    start_year, start_month = _parse_date(start)
+    end_year, end_month = _parse_date(end)
+    if start_year == end_year and start_month and end_month:
+        months = f"{_MONTH_NAMES[start_month]}{_EN_DASH}{_MONTH_NAMES[end_month]}"
+        return f"{months} {start_year}"
+    return f"{_month_and_year(start)}{_EN_DASH}{_month_and_year(end)}"
+
+
+def _month_and_year(date_str: str) -> str:
+    """Spell 'YYYY-MM' as 'Mon YYYY'; a bare 'YYYY' stays as it is."""
+    year, month = _parse_date(date_str)
+    return f"{_MONTH_NAMES[month]} {year}" if month else year
+
+
+def _sentences_filter(fragments: list[str]) -> str:
+    """Join text fragments into prose, each ending in exactly one full stop.
+
+    The data writes some fragments with their closing punctuation and some
+    without; adding a stop only where none closes the fragment avoids 'done..'.
+    """
+    stripped = (fragment.strip() for fragment in fragments)
+    return " ".join(
+        fragment if fragment.endswith(_SENTENCE_ENDINGS) else f"{fragment}."
+        for fragment in stripped
+        if fragment
+    )
 
 
 # --- Typst rendering ---

@@ -188,17 +188,17 @@
         <div class="achievement-meta">{{ w.institution_id | inst_name }} &middot; {{ w | html_period }}</div>
         <div class="achievement-title">{{ w.position }}</div>
         {% if w.roles %}
-        <p>{{ w.roles | join(' &middot; ') }}</p>
+        <p>{{ w.roles | join(' · ') }}</p>
         {% endif %}
         {% if w.highlights %}
-        <p>{{ w.highlights | join('. ') }}.</p>
+        <p>{{ w.highlights | sentences }}</p>
         {% endif %}
         {% if w.projects %}
         <div class="expand-content">
           {% for proj in w.projects %}
           <p><strong>{{ proj.name }}</strong>{% if proj.description %}: {{ proj.description }}{% endif %}</p>
           {% if proj.highlights %}
-          <p>{{ proj.highlights | join('. ') }}.</p>
+          <p>{{ proj.highlights | sentences }}</p>
           {% endif %}
           {% if proj.keywords %}
           <div class="tags">
@@ -232,7 +232,7 @@
         <p>{{ w.summary }}</p>
         {% endif %}
         {% if w.highlights %}
-        <p>{{ w.highlights | join('. ') }}.</p>
+        <p>{{ w.highlights | sentences }}</p>
         {% endif %}
       </div>
       {% endfor %}

@@ -1,0 +1,350 @@
+"""Tests for the public HTML page.
+
+The page must read cleanly, carry every outcome the data holds, and depend on
+neither script, browser storage nor another origin to be read.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from html.parser import HTMLParser
+from types import SimpleNamespace
+
+import pytest
+
+from cv_forge.data.store import ResumeStore
+from cv_forge.models.resume import (
+    EntryId,
+    Location,
+    Profile,
+    Project,
+    Resume,
+    WorkEntry,
+)
+from cv_forge.models.semantics import (
+    Relationship,
+    RelationshipType,
+    SemanticOverlay,
+)
+from cv_forge.render.renderers import (
+    _html_period_filter,
+    _sentences_filter,
+    render_html,
+)
+
+EN_DASH = "\u2013"
+
+# --- Text filters ---
+
+
+class TestPeriodFilter:
+    @pytest.mark.parametrize(
+        ("start", "end", "expected"),
+        [
+            ("2021", "2023", f"2021{EN_DASH}2023"),
+            ("2022-06", "2022-12", f"Jun{EN_DASH}Dec 2022"),
+            ("2021-11", "2022-02", f"Nov 2021{EN_DASH}Feb 2022"),
+            ("2022-06", "2023", f"Jun 2022{EN_DASH}2023"),
+            ("1999", "1999", "1999"),
+            ("2022-06", "2022-06", "Jun 2022"),
+            ("2025", "", f"2025{EN_DASH}Present"),
+            ("2025-03", "", f"Mar 2025{EN_DASH}Present"),
+            ("", "", ""),
+        ],
+    )
+    def test_formats_a_date_range_for_readers(self, start, end, expected):
+        entry = SimpleNamespace(start_date=start, end_date=end)
+        assert _html_period_filter(entry) == expected
+
+
+class TestSentencesFilter:
+    @pytest.mark.parametrize(
+        ("fragments", "expected"),
+        [
+            (["Led a team.", "Built a pipeline."], "Led a team. Built a pipeline."),
+            (["Led a team", "Built a pipeline"], "Led a team. Built a pipeline."),
+            (["Shipped it!", "Did it work?"], "Shipped it! Did it work?"),
+            (["  Padded.  "], "Padded."),
+            ([], ""),
+        ],
+    )
+    def test_ends_each_fragment_with_one_full_stop(self, fragments, expected):
+        assert _sentences_filter(fragments) == expected
+
+
+# --- The page, whatever the data ---
+
+PAGE_VARIANTS = ("enriched", "plain")
+
+
+class PageContract:
+    """What every render of the page must satisfy; a subclass supplies ``store``."""
+
+    @pytest.fixture(params=PAGE_VARIANTS)
+    def page(self, request, store) -> Page:
+        return _parse(render_html(store, enrich=request.param == "enriched"))
+
+    def test_markup_nests_cleanly(self, page):
+        assert page.misnested == ()
+
+    def test_visible_text_shows_no_html_entities(self, page):
+        assert _entity_lookalikes(_visible_text(page)) == []
+
+    def test_no_sentence_ends_in_doubled_full_stops(self, page):
+        assert _doubled_full_stops(_visible_text(page)) == []
+
+
+class TestPageContractOnFixtureData(PageContract):
+    @pytest.fixture
+    def store(self, minimal_store) -> ResumeStore:
+        return minimal_store
+
+
+class TestPageContractOnShowcaseData(PageContract):
+    """Fills the outcomes, goals, teams and thesis the minimal fixture lacks."""
+
+    @pytest.fixture
+    def store(self, showcase_store) -> ResumeStore:
+        return showcase_store
+
+
+@pytest.mark.integration
+class TestPageContractOnRealData(PageContract):
+    @pytest.fixture
+    def store(self, real_store) -> ResumeStore:
+        return real_store
+
+
+# --- Roles, their outcomes and their panels ---
+
+THESIS = "PhD Thesis: Parsing Widgets at Scale"
+
+
+class TestRoleEntries:
+    @pytest.fixture
+    def page(self, showcase_store) -> Page:
+        return _parse(render_html(showcase_store))
+
+    def test_month_dates_read_as_month_names(self, page):
+        assert f"Jun{EN_DASH}Dec 2022" in _visible_text(page)
+
+    def test_role_tags_are_joined_by_a_real_middle_dot(self, page):
+        assert "Tech Lead \u00b7 ML Engineer" in _visible_text(page)
+
+
+# --- Fixtures and helpers ---
+
+
+@pytest.fixture
+def showcase_store(minimal_resume, minimal_semantics) -> ResumeStore:
+    return ResumeStore(
+        _with_outcomes(minimal_resume), _with_thesis_supervision(minimal_semantics)
+    )
+
+
+def _with_outcomes(resume: Resume) -> Resume:
+    """*resume* plus the outcomes, goals, teams, thesis and contact details it lacks."""
+    personal_info = resume.personal_info.model_copy(
+        update={
+            "summary": "I build widgets. I also parse them.",
+            "phone": "+1 555 0100",
+            "url": "https://example.com/",
+            "location": Location(city="Boston", region="MA", postal_code="02139"),
+            "profiles": [
+                *resume.personal_info.profiles,
+                Profile(network="CV PDF", url="https://example.com/cv.pdf"),
+            ],
+        }
+    )
+    ranking = WorkEntry(
+        id=EntryId("work-acme-2023"),
+        institution_id=EntryId("inst-acme"),
+        department="Search Quality",
+        position="Senior Engineer",
+        start_date="2022-06",
+        end_date="2022-12",
+        summary="Tech lead for ranking.",
+        roles=["Tech Lead", "ML Engineer"],
+        highlights=["Led a team of 5.", "Built the ML pipeline."],
+        projects=[
+            Project(
+                id=EntryId("proj-widget"),
+                name="Widget Builder",
+                goal="Cut the build time of widgets.",
+                description="Compiles widgets ahead of time.",
+                description_label="Approach",
+                highlights=["Launched v1.0."],
+                achievements=[
+                    "Cut build time by 40%.",
+                    "Adopted by 12 teams.",
+                    "Won the tooling award.",
+                ],
+                keywords=["python", "ml"],
+            ),
+            Project(
+                id=EntryId("proj-ranker"),
+                name="Ranker",
+                goal="Rank widgets by relevance.",
+                achievements=[
+                    # An ampersand shows whether text is escaped exactly once.
+                    "Raised precision & recall by 5%.",
+                    "Retired two legacy models.",
+                ],
+                keywords=["ranking"],
+            ),
+        ],
+    )
+    build_farm = WorkEntry(
+        id=EntryId("work-acme-2019"),
+        institution_id=EntryId("inst-acme"),
+        department="Platform",
+        position="Engineer",
+        start_date="2019",
+        end_date="2019",
+        summary="Kept the build farm running.",
+        projects=[
+            Project(
+                id=EntryId("proj-farm"),
+                name="Build Farm",
+                description="Runs every build.",
+            ),
+        ],
+    )
+    doctorate = WorkEntry(
+        id=EntryId("work-testuni-2020"),
+        institution_id=EntryId("inst-testuni"),
+        department="School of CS",
+        position="Researcher",
+        start_date="2018",
+        end_date="2020",
+        roles=["Researcher"],
+        summary="NLP research.",
+        projects=[
+            Project(
+                id=EntryId("proj-thesis"),
+                name=THESIS,
+                goal="Show that widgets parse in linear time.",
+                description="Advisor: Prof. Example.",
+            ),
+        ],
+    )
+    return resume.model_copy(
+        update={
+            "personal_info": personal_info,
+            "work": [ranking, build_farm, doctorate],
+        }
+    )
+
+
+def _with_thesis_supervision(semantics: SemanticOverlay) -> SemanticOverlay:
+    supervision = Relationship(
+        source_id=EntryId("proj-thesis"),
+        target_id=EntryId("edu-testuni-phd"),
+        type=RelationshipType.supervised_by,
+        description="Thesis written for the doctorate",
+    )
+    return semantics.model_copy(
+        update={"relationships": [*semantics.relationships, supervision]}
+    )
+
+
+# Elements that never take an end tag.
+VOID_ELEMENTS = frozenset(
+    {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta"}
+    | {"source", "track", "wbr"}
+)
+
+
+@dataclass(frozen=True)
+class Element:
+    tag: str
+    attributes: dict[str, str]
+    ancestors: tuple[Element, ...]
+
+
+@dataclass(frozen=True)
+class Text:
+    content: str
+    ancestors: tuple[Element, ...]
+
+
+@dataclass(frozen=True)
+class Page:
+    """A rendered page as a reader's browser takes it apart."""
+
+    elements: tuple[Element, ...]
+    texts: tuple[Text, ...]
+    # End tags that did not close the innermost open element.
+    misnested: tuple[str, ...]
+
+
+class _PageParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.elements: list[Element] = []
+        self.texts: list[Text] = []
+        self.misnested: list[str] = []
+        self._open: list[Element] = []
+
+    def handle_starttag(self, tag, attrs):
+        attributes = {name: value or "" for name, value in attrs}
+        element = Element(tag, attributes, tuple(self._open))
+        self.elements.append(element)
+        if tag not in VOID_ELEMENTS:
+            self._open.append(element)
+
+    def handle_endtag(self, tag):
+        if not self._open or self._open[-1].tag != tag:
+            self.misnested.append(tag)
+            return
+        self._open.pop()
+
+    def handle_data(self, data):
+        if data.strip():
+            self.texts.append(Text(data, tuple(self._open)))
+
+
+def _parse(markup: str) -> Page:
+    parser = _PageParser()
+    parser.feed(markup)
+    parser.close()
+    return Page(tuple(parser.elements), tuple(parser.texts), tuple(parser.misnested))
+
+
+def _squash(text: str) -> str:
+    """Collapse whitespace, so wrapped markup compares equal to one-line data."""
+    return " ".join(text.split())
+
+
+def _matches(element: Element, selector: str) -> bool:
+    """Whether *element* is the tag, or carries the ``.class``, *selector* names."""
+    if selector.startswith("."):
+        return selector[1:] in element.attributes.get("class", "").split()
+    return element.tag == selector
+
+
+def _is_inside(text: Text, selector: str) -> bool:
+    return any(_matches(ancestor, selector) for ancestor in text.ancestors)
+
+
+def _is_visible(text: Text) -> bool:
+    return _is_inside(text, "body") and not (
+        _is_inside(text, "script") or _is_inside(text, "style")
+    )
+
+
+def _visible_text(page: Page) -> str:
+    return _squash(" ".join(t.content for t in page.texts if _is_visible(t)))
+
+
+_ENTITY = re.compile(r"&(?:[A-Za-z][A-Za-z0-9]*|#[0-9]+|#x[0-9A-Fa-f]+);")
+
+
+def _entity_lookalikes(text: str) -> list[str]:
+    """Entities still spelled out after the browser has decoded the markup once."""
+    return _ENTITY.findall(text)
+
+
+def _doubled_full_stops(text: str) -> list[str]:
+    return re.findall(r"\S*\.\.\S*", text)
