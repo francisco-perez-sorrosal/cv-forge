@@ -149,6 +149,13 @@ Complete deployment runbooks: `README_DEV.md` (local and CI deploy, native exten
 - The `moderner-cv` package is resolved client-side by Typst's package manager on first compile. No server-side dependency
 - Both `cv.typ.j2` and `cv_tailored.typ.j2` share `_preamble.typ.j2` and `_work_entry.typ.j2` partials
 
+## HTML Page Gotchas
+
+- The page must read without script: never hide content in CSS for script to reveal. `tests/test_html_page.py` parses the render and fails on hidden content, on anything loaded from another origin, and on contact details in the head
+- Expandable content is native `<details>`/`<summary>`, with headings outside the summary
+- Page-only context (role outcomes, thesis, description, JSON-LD) lives in `render/html_context.py`; filters stay in `renderers.py`. JSON-LD repeats only what the page shows
+- `deploy/site/settings/config.toml` sends `Cache-Control: no-cache` for HTML, so a release reaches returning visitors on their next visit
+
 ## Feedback Ledger
 
 `FEEDBACK.md` records friction observed while building this project on Wasmer. Each entry targets Wasmer's engineers and their agents with exact versions, verbatim output, and proposed fixes. Entries are filed as upstream issues in `wasmerio/anybuild`, `wasmerio/wasmer`, etc., per their contribution structure.
