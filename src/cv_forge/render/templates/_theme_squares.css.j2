@@ -209,7 +209,11 @@
 :root[data-theme="squares"] .career-line li { display: flex; align-items: baseline; gap: 8px; }
 :root[data-theme="squares"] .career-line li::before { content: ""; flex: none; width: 7px; height: 7px; background: var(--ink); }
 :root[data-theme="squares"] .career-line time { flex: none; }
-:root[data-theme="squares"] .career-line a { color: var(--ink); text-decoration: none; }
+/*{# An employer is a link to its role, and looks it: underlined, in the
+   page's own face. #}*/
+:root[data-theme="squares"] .career-line a {
+  color: var(--ink); font: 500 .875rem/1.25 var(--font-display); text-transform: none; letter-spacing: 0;
+}
 
 /*{# --- Key figures ---
    The one ink field of the overview. #}*/
@@ -541,7 +545,9 @@
   }
   :root[data-theme="squares"] .fact { min-height: calc(var(--m) * 1.7); }
   :root[data-theme="squares"] .intro-quote { width: var(--fig); margin-left: auto; }
-  :root[data-theme="squares"] .career-line { clear: both; }
+  /*{# One step an employer, each as wide as the next: the year over the name. #}*/
+  :root[data-theme="squares"] .career-line { clear: both; flex-wrap: nowrap; gap: 16px; }
+  :root[data-theme="squares"] .career-line li { flex: 1 1 0; flex-direction: column; gap: 2px; }
 }
 @media (min-width: 1100px) {
   :root[data-theme="squares"] .trail-tools > button { padding: 0 12px; letter-spacing: inherit; }
