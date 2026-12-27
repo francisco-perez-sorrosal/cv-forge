@@ -33,6 +33,31 @@ jobs:
       - name: Unit tests (no cv checkout needed)
         run: pixi run -e dev python -m pytest tests/ -m 'not integration' -q
 
+  # What only a browser can tell: the looks, disclosure, the reader's place,
+  # print, layout and accessibility of the rendered page. Fixture data only.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.0.1
+        with:
+          persist-credentials: false
+
+      - uses: prefix-dev/setup-pixi@d3f436a425481402e6a95a1d1fc10331c708cd9e # v0.10.2
+        with:
+          environments: dev
+          cache: true
+
+      # The download follows the Playwright version locked in pixi.lock, and
+      # --with-deps adds the system libraries Chromium needs.
+      - name: Install Chromium
+        run: pixi run -e dev playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: pixi run -e dev test-browser
+
   wasix-ceilings:
     runs-on: ubuntu-latest
     timeout-minutes: 10
