@@ -112,10 +112,12 @@
 }
 :root[data-theme="blueprint"] .trail-home::before { content: "A-00"; }
 /*{# The typeset CV is a line of the index like any sheet, in the accent.
-   It and the sheet the reader is on are set heavier. #}*/
+   It and the sheet the reader is on are set heavier, with a stroke: a
+   heavier weight is wider, and a line that wrapped as the reader scrolled
+   would move every line under it. #}*/
 :root[data-theme="blueprint"] .trail-pdf::before { content: "CV"; }
 :root[data-theme="blueprint"] .trail-pdf { color: var(--accent); }
-:root[data-theme="blueprint"] .trail :where(.trail-pdf, [aria-current]) { font-weight: 650; text-decoration: none; }
+:root[data-theme="blueprint"] .trail :where(.trail-pdf, [aria-current]) { text-decoration: none; -webkit-text-stroke: 0.5px; }
 :root[data-theme="blueprint"] [aria-current]::before { color: inherit; }
 :root[data-theme="blueprint"] .trail-index a::after {
   content: ""; width: 9px; height: 9px; border: 1px solid var(--line); border-radius: 50%;
