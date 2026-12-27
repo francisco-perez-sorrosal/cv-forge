@@ -31,7 +31,7 @@
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --page-width: 1240px; --gutter: 0px;
   /*{# Room for the strip along the foot of a sheet without a rail. #}*/
-  scroll-padding: 30px 0 min(150px, 30vh);
+  scroll-padding: 30px 0 min(130px, 30vh);
 }
 
 /*{# --- The sheet: a fixed grid, a border with centre ticks --- #}*/
@@ -535,7 +535,7 @@
      sideways, faded at both ends where it is cut, so every name is whole
      and the strip keeps its height. #}*/
   :root[data-theme="blueprint"] :is(.trail-index, .trail-path) {
-    display: flex; flex: 1 1 0; padding: 2px 16px 2px 4px; white-space: nowrap;
+    display: flex; flex: 1 1 0; padding: 0 16px 0 4px; white-space: nowrap;
     mask-image: linear-gradient(90deg, #0000, #000 16px calc(100% - 16px), #0000);
   }
   :root[data-theme="blueprint"] .trail :where(.trail-home, .trail-pdf, .trail-index a) {
@@ -572,11 +572,10 @@
   }
   /*{# The strip in rows: the set, its index, what is showing and how much,
      then the controls, which keep their width whatever the count says. #}*/
-  :root[data-theme="blueprint"] .trail { padding-top: 4px; }
   :root[data-theme="blueprint"] .trail-index { flex-basis: 100%; }
   :root[data-theme="blueprint"] .trail-path { flex-basis: calc(100% - 80px); }
   :root[data-theme="blueprint"] .trail-tools button[data-action] {
-    flex: 1 1 30%; padding: 0 4px; border-top: 1px solid var(--line);
+    flex: 1 1 30%; min-height: 36px; padding: 0 4px; border-top: 1px solid var(--line);
   }
   :root[data-theme="blueprint"] .trail-tools [data-action="open-all"] { border-left: 0; }
   :root[data-theme="blueprint"] :is(.intro, .intro-facts) { grid-template-columns: minmax(0, 1fr); }
@@ -595,6 +594,6 @@
 
 /*{# --- A window too short to give a strip away, as under a high zoom:
    nothing is fixed, and the strip heads the sheet --- #}*/
-@media not all and (min-height: 500px) {
+@media not all and (min-height: 560px) {
   :root[data-theme="blueprint"] .trail { position: relative; inset: 0; margin: 44px calc(var(--edge) - var(--pad)) 0; }
 }
