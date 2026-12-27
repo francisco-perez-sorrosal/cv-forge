@@ -12,6 +12,9 @@
     --accent: #000000; --line: #999999;
   }
   .trail, .skip-link { display: none !important; }
+  /*{# The page's content has no drawing of its own: any that is here was
+     drawn by a theme's script, for the screen. #}*/
+  svg, canvas { display: none !important; }
   * {
     animation: none !important; transition: none !important;
     box-shadow: none !important; text-shadow: none !important;

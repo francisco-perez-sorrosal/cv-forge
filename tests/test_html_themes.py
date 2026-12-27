@@ -42,6 +42,7 @@ from tests.support.html_styles import (
     keyframes_named,
     print_rules,
     screen_rules,
+    selectors,
     selectors_hidden,
     text_on_surface_pairs,
     theme_scope,
@@ -392,6 +393,14 @@ class TestPrint:
         hidden = selectors_hidden(print_rules(stylesheet(page)))
         dropped = [s for s in hidden if re.search(r"section|details|summary", s)]
         assert dropped == []
+
+    def test_print_leaves_out_what_a_theme_drew(self, page):
+        hidden = [
+            selector
+            for prelude in selectors_hidden(print_rules(stylesheet(page)))
+            for selector in selectors(prelude)
+        ]
+        assert not_among(["svg", "canvas"], hidden) == []
 
     def test_print_is_ink_on_white(self, page):
         (palette,) = [
