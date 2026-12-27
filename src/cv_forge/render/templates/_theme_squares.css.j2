@@ -231,26 +231,21 @@
 
 /*{# --- Tiles ---
    The overview, the roles of a section and the projects of a role are each a
-   list of tiles. A tile keeps its text at its home width (--home, read off
-   the list in container units), so when a neighbour opens and this tile's
-   field takes the columns it left, nothing inside it moves or wraps again. #}*/
-:root[data-theme="squares"] :is(.overview, .roles, .projects) {
-  container-type: inline-size; align-items: stretch; gap: var(--gap);
-}
+   list of tiles. A tile uses the whole of its field: when a neighbour opens
+   and this tile takes the columns it left, its highlights spread over them
+   and its control goes to the new corner. #}*/
+:root[data-theme="squares"] :is(.overview, .roles, .projects) { align-items: stretch; gap: var(--gap); }
 :root[data-theme="squares"] .overview { grid-template-columns: repeat(12, minmax(0, 1fr)); }
 :root[data-theme="squares"] .overview > .entry {
   --span: 12; --to-end: 12; --to-start: 12;
-  --home: calc((100cqw + var(--gap)) * var(--span) / 12 - var(--gap));
   grid-column: span var(--span);
 }
-:root[data-theme="squares"] :is(.roles, .projects) > li { --home: 100cqw; display: grid; min-width: 0; }
+:root[data-theme="squares"] :is(.roles, .projects) > li { display: grid; min-width: 0; }
 
 :root[data-theme="squares"] .entry {
-  --face: calc(var(--home) - 2 * var(--pad));
-  display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  display: flex; flex-direction: column; gap: 10px;
   padding: var(--pad); border: 0; background: var(--field);
 }
-:root[data-theme="squares"] .entry > * { width: min(100%, var(--face)); }
 /*{# A closed tile keeps its control at the bottom. Only a closed one: an open
    tile must not rearrange itself while the morph changes its height. #}*/
 :root[data-theme="squares"] .entry > details:not([open]) { margin-top: auto; }
@@ -314,6 +309,9 @@
 :root[data-theme="squares"] :is(.entry-highlights, .outcomes) li::before {
   content: ""; position: absolute; left: 0; top: .42em; width: 7px; height: 7px; background: var(--ink);
 }
+:root[data-theme="squares"] .entry[data-level="1"] > .entry-highlights {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 6px 32px;
+}
 :root[data-theme="squares"] .highlight-label { margin-right: 2px; font-size: .6875rem; }
 :root[data-theme="squares"] .highlight-text { font-weight: 600; }
 :root[data-theme="squares"] .highlight-detail { color: var(--ink); font-size: inherit; }
@@ -363,13 +361,9 @@
 
 /*{# --- Open tile ---
    The row is its own, and the panel is the next square in. #}*/
-:root[data-theme="squares"] .entry[data-level]:has(> details[open]) { align-items: stretch; padding-inline: var(--inset); }
-:root[data-theme="squares"] .entry:has(> details[open]) > * { width: auto; }
+:root[data-theme="squares"] .entry[data-level]:has(> details[open]) { padding-inline: var(--inset); }
 :root[data-theme="squares"] .entry:has(> details[open]) > :not(details),
 :root[data-theme="squares"] .entry > details[open] > summary { margin-inline: calc(var(--pad) - var(--inset)); }
-:root[data-theme="squares"] .entry[data-level="1"]:has(> details[open]) > .entry-highlights {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 6px 32px;
-}
 :root[data-theme="squares"] .entry > details[open] > summary {
   display: inline-flex; align-items: center; width: fit-content; min-height: 32px;
   padding: 4px 6px 4px 12px; border: 1.5px solid var(--ink); border-radius: 16px;
@@ -515,21 +509,18 @@
   :root[data-theme="squares"] #profile .entry-prose { columns: 2 24rem; column-gap: 36px; }
 }
 /*{# Rows of two. When a tile opens, its neighbour in the row takes the whole
-   row and keeps its text where it was: on the left, or on the right. #}*/
+   row. #}*/
 @media (min-width: 680px) and (max-width: 1099px) {
   :root[data-theme="squares"] .overview > .entry { --span: 6; --to-start: 6; }
   :root[data-theme="squares"] .overview > :nth-child(even) { --to-start: 12; }
   :root[data-theme="squares"] .overview > :nth-child(odd):last-child { --span: 12; --to-start: 12; }
   :root[data-theme="squares"] .overview > .entry:where(:nth-child(odd)):where(:has(+ .entry > details[open])) { grid-column: span var(--to-end); }
-  :root[data-theme="squares"] .overview > .entry:where(:nth-child(odd)):where(:has(> details[open])) + .entry { grid-column: span var(--to-start); align-items: flex-end; }
+  :root[data-theme="squares"] .overview > .entry:where(:nth-child(odd)):where(:has(> details[open])) + .entry { grid-column: span var(--to-start); }
 }
 @media (min-width: 900px) {
   :root[data-theme="squares"] :is(.roles, .projects) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  :root[data-theme="squares"] :is(.roles, .projects) > li { --home: calc(50cqw - var(--gap) / 2); }
-  :root[data-theme="squares"] :is(.roles, .projects) > li:nth-child(odd):last-child { --home: 100cqw; }
   :root[data-theme="squares"] :is(.roles, .projects) > li:is(:nth-child(odd):last-child, :has(> .entry > details[open]), :nth-child(odd):has(+ li > .entry > details[open])),
   :root[data-theme="squares"] :is(.roles, .projects) > li:nth-child(odd):has(> .entry > details[open]) + li { grid-column: 1 / -1; }
-  :root[data-theme="squares"] :is(.roles, .projects) > li:nth-child(odd):has(> .entry > details[open]) + li > .entry:not(:has(> details[open])) { align-items: flex-end; }
 }
 
 /*{# --- Wide ---
@@ -569,13 +560,10 @@
   :root[data-theme="squares"] .overview > :nth-child(3n+1):last-child { --span: 12; --to-start: 12; }
   /*{# Beside an open tile. An open tile takes a row of its own. The tiles it
      leaves stay where they were: the one before it runs on to the end of
-     the row, the one after it runs back to the start, and each keeps its
-     text in its own columns. #}*/
+     the row, the one after it runs back to the start, and one between two
+     open tiles takes a row too. #}*/
   :root[data-theme="squares"] .overview > .entry:where(:not(:nth-child(3n))):where(:has(+ .entry > details[open])) { grid-column: span var(--to-end); }
-  :root[data-theme="squares"] .overview > .entry:where(:not(:nth-child(3n))):where(:has(> details[open])) + .entry { grid-column: span var(--to-start); align-items: flex-end; }
-  :root[data-theme="squares"] .overview > .entry:where(:not(:nth-child(3n))):where(:has(> details[open])) + .entry:where(:not(:nth-child(3n))):where(:has(+ .entry > details[open])) {
-    grid-column: 1 / -1; align-items: flex-start;
-    padding-left: calc(var(--pad) + (100cqw + var(--gap)) * (var(--to-start) - var(--span)) / 12);
-  }
+  :root[data-theme="squares"] .overview > .entry:where(:not(:nth-child(3n))):where(:has(> details[open])) + .entry { grid-column: span var(--to-start); }
+  :root[data-theme="squares"] .overview > .entry:where(:not(:nth-child(3n))):where(:has(> details[open])) + .entry:where(:not(:nth-child(3n))):where(:has(+ .entry > details[open])) { grid-column: 1 / -1; }
 }
 :root[data-theme="squares"] .overview > .entry:has(> details[open]) { grid-column: 1 / -1; }
