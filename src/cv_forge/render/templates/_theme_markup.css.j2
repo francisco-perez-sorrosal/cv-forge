@@ -45,9 +45,11 @@
   --page-width: 1440px;
   --gutter: clamp(16px, 4.45vw, 64px);
   --column-gap: clamp(12px, 1.7vw, 24px);
-  /*{# What stays at the top while the page scrolls: the tools, not the masthead. #}*/
-  --trail-height: 44px;
+  /*{# What stays at the top while the page scrolls: a row of links and the
+     tools under it, with the rule that closes them. #}*/
   --masthead-height: 30px;
+  --tools-height: 44px;
+  --trail-height: calc(var(--masthead-height) + var(--tools-height) + 1px);
   --grain: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxODAnIGhlaWdodD0nMTgwJz48ZmlsdGVyIGlkPSduJz48ZmVUdXJidWxlbmNlIHR5cGU9J2ZyYWN0YWxOb2lzZScgYmFzZUZyZXF1ZW5jeT0nLjg1JyBudW1PY3RhdmVzPScyJyBzdGl0Y2hUaWxlcz0nc3RpdGNoJy8+PGZlQ29sb3JNYXRyaXggdmFsdWVzPScwIDAgMCAwIC4yNSAwIDAgMCAwIC4yMiAwIDAgMCAwIC4xNSAwIDAgMCAuMTIgMCcvPjwvZmlsdGVyPjxyZWN0IHdpZHRoPScxODAnIGhlaWdodD0nMTgwJyBmaWx0ZXI9J3VybCgjbiknLz48L3N2Zz4=");
   --highlighter: linear-gradient(var(--mark), var(--mark)) no-repeat 0 58% / 100% 76%;
   /*{# Pen marks for a page whose script never drew any: the strokes Rough.js
@@ -78,30 +80,48 @@
 :root[data-theme="markup"] .entry > details:not([open]) > summary:focus-visible { outline: none; }
 :root[data-theme="markup"] .skip-link { border: 1px solid var(--ink); font: 600 13px/1.4 var(--font-mono); }
 
-/*{# --- Trail: a masthead that scrolls away and a row of tools that stays --- #}*/
+/*{# --- Trail: a row of links over a row of tools ---
+   Both stay in reach however far the page has scrolled, and neither
+   changes height: what comes and goes in them has its room kept. #}*/
 :root[data-theme="markup"] .trail {
   --inset: max(var(--gutter), calc(50% - var(--page-width) / 2 + var(--gutter)));
-  top: calc(-1px - var(--masthead-height)); gap: 0 14px; min-height: 0; padding: 0 var(--inset);
+  gap: 0 14px; min-height: 0; padding: 0 var(--inset);
   background: var(--ground) var(--grain); border-bottom-color: var(--ink);
   font-weight: 500; line-height: 1;
 }
-/*{# Without script there are no tools, and the masthead is what stays. #}*/
-:root[data-theme="markup"] .trail:has(> .trail-tools[hidden]) { top: 0; }
 :root[data-theme="markup"] .trail a { line-height: var(--masthead-height); }
 :root[data-theme="markup"] .trail a:hover { background: none; }
-/*{# The masthead touches the top of the window and its index scrolls
-   sideways: a ring drawn inside the link is one nothing cuts. #}*/
+/*{# The links touch the top of the window and the index scrolls sideways:
+   a ring drawn inside the link is one nothing cuts. #}*/
 :root[data-theme="markup"] :is(.trail > a, .trail-index a):focus-visible { outline-offset: -3px; }
+/*{# The typeset CV: a slip of the paper the clipped one in the intro is cut from. #}*/
+:root[data-theme="markup"] .trail .trail-pdf {
+  padding: 0 7px; border: 1px solid var(--ink); background: var(--surface-top); box-shadow: 2px 2px 0 var(--ink);
+  line-height: 22px; text-decoration: none;
+}
+:root[data-theme="markup"] .trail .trail-pdf:hover { background: var(--mark); color: var(--on-mark); }
+/*{# The index fades out at both ends, where it may be scrolled. The fade
+   is narrower than the margin the page keeps around a link it brings into
+   the index, so it never lies over a focus ring. #}*/
 :root[data-theme="markup"] .trail-index {
-  gap: 16px; padding-right: 28px; font: 400 12px/1 var(--font-body);
-  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  --fade: 16px;
+  gap: 16px; margin-left: -6px; padding: 0 calc(var(--fade) + 2px); font: 400 12px/1 var(--font-body);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
 }
+/*{# The section under the trail, gone over with the highlighter. The
+   stroke hangs past the word without moving its neighbours. #}*/
+:root[data-theme="markup"] .trail-index a[aria-current] {
+  margin: 0 -4px; padding: 0 4px; color: var(--on-mark); text-decoration: none;
+  background: linear-gradient(var(--mark), var(--mark)) center / 100% 18px no-repeat;
+}
+/*{# The path takes what the count and the buttons leave, so words that
+   come and go beside them move no control. #}*/
 :root[data-theme="markup"] .trail-tools {
-  flex: 1 0 100%; flex-wrap: nowrap; gap: 8px; height: var(--trail-height);
-  border-top: 1px solid var(--line);
+  flex: 1 0 100%; display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, auto); grid-auto-rows: 28px;
+  gap: 2px 8px; align-content: center; height: var(--tools-height); border-top: 1px solid var(--line);
 }
-:root[data-theme="markup"] .trail-path { flex: 1 1 0; flex-wrap: nowrap; gap: 0; white-space: nowrap; }
-:root[data-theme="markup"] .trail-path:empty::before { content: "Nothing open yet"; color: var(--ink-soft); }
+:root[data-theme="markup"] .trail-path { flex-wrap: nowrap; gap: 0; white-space: nowrap; }
+:root[data-theme="markup"] .trail-path:empty:has(+ .trail-count:empty)::before { content: "Nothing open yet"; color: var(--ink-soft); }
 /*{# A long path gives way at the level open now; the levels above it keep
    a short name each. #}*/
 :root[data-theme="markup"] .trail-path li { flex: none; }
@@ -120,12 +140,11 @@
   border-color: var(--ink); background: var(--surface-top);
 }
 :root[data-theme="markup"] .trail button:hover { background: var(--mark); color: var(--on-mark); }
-/*{# An announcement hangs under the tools as a flag, so the controls do not
-   move under the pointer when the words arrive. The effects take it down
-   after a moment. #}*/
+/*{# An announcement hangs under the trail as a flag, out of the row of
+   controls: it comes and goes without moving one. #}*/
 :root[data-theme="markup"] .trail-status {
   position: absolute; right: var(--inset); top: 100%; padding: 5px 8px;
-  background: var(--mark); color: var(--on-mark); pointer-events: none; transition: opacity .3s ease;
+  background: var(--mark); color: var(--on-mark); pointer-events: none;
 }
 :root[data-theme="markup"] .trail-status:empty { padding: 0; }
 
@@ -544,16 +563,23 @@
 
 /*{# --- Narrow --- #}*/
 @media (max-width: 859px) {
-  /*{# The path has a row to itself, so the tools take two while it is shown.
+  /*{# The path has a row to itself, kept whether or not it says anything,
+     and the count sits beside the buttons, which keep to the right.
      The token rule keeps its selector to itself, hence the second :root. #}*/
-  :root[data-theme="markup"]:root { --trail-height: 78px; }
-  :root[data-theme="markup"] .trail-tools { flex-wrap: wrap; gap: 0 6px; height: auto; min-height: 44px; padding: 5px 0; }
-  :root[data-theme="markup"] .trail-path:not(:empty) { flex: 1 0 100%; min-height: 30px; }
+  :root[data-theme="markup"]:root { --tools-height: 66px; }
+  :root[data-theme="markup"] .trail-tools { grid-template-columns: minmax(0, 1fr) repeat(3, auto); }
+  :root[data-theme="markup"] .trail-path { grid-column: 1 / -1; }
+  :root[data-theme="markup"] .trail-count { justify-self: end; }
 }
 @media (max-width: 699px) {
   :root[data-theme="markup"] body { font-size: 15.5px; }
-  :root[data-theme="markup"] .trail-path:empty::before { content: none; }
-  :root[data-theme="markup"] .trail button[data-action] { padding: 7px; font-size: 11.5px; }
+  /*{# The name has the first row and leaves with the page; the PDF and an
+     index as wide as the window stay, over the tools. #}*/
+  :root[data-theme="markup"] .trail { display: grid; grid-template-columns: auto minmax(0, 1fr); top: calc(0px - var(--masthead-height)); }
+  :root[data-theme="markup"] .trail-home { grid-column: 1 / -1; justify-self: start; }
+  :root[data-theme="markup"] .trail-index { grid-column-end: -1; }
+  :root[data-theme="markup"] .trail-tools { grid-column: 1 / -1; column-gap: 4px; }
+  :root[data-theme="markup"] .trail button[data-action] { padding: 7px 5px; font-size: 11.5px; }
   :root[data-theme="markup"] .intro { padding-top: 20px; padding-bottom: 26px; }
   :root[data-theme="markup"] .intro-name { font-size: clamp(38px, 12.6vw, 90px); line-height: .9; }
   :root[data-theme="markup"] .intro-title { margin-top: 20px; }
@@ -588,4 +614,9 @@
   :root[data-theme="markup"] .publication-citations { margin: 4px 0 2px; }
   :root[data-theme="markup"] .patent-status { margin-left: 10px; }
   :root[data-theme="markup"] .degree-thesis { display: block; width: fit-content; }
+}
+/*{# Without script there are no tools to keep clear of. Last, so that no
+   width puts them back. #}*/
+@media (scripting: none) {
+  :root[data-theme="markup"]:root { --tools-height: 0px; }
 }

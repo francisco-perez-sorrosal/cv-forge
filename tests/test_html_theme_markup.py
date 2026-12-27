@@ -16,7 +16,12 @@ import re
 
 from cv_forge.render.renderers import TEMPLATES_DIR
 from tests.support.html_page import not_among
-from tests.support.html_styles import theme_tokens
+from tests.support.html_styles import (
+    declarations,
+    screen_rules,
+    selectors,
+    theme_tokens,
+)
 
 THEME_ID = "markup"
 STYLES = (TEMPLATES_DIR / f"_theme_{THEME_ID}.css.j2").read_text()
@@ -81,6 +86,24 @@ def words_written_by_styles() -> list[str]:
     return [text for text in written if re.search(r"[A-Za-z]{2,}", text)]
 
 
+def rules_for(part: str) -> list[tuple[str, dict[str, str]]]:
+    """(selector, declarations) of every rule with a selector ending in *part*.
+
+    At any width: a rule inside a media query counts like any other.
+    """
+    return [
+        (selector, dict(declarations(body)))
+        for prelude, body in screen_rules(STYLES)
+        for selector in selectors(prelude)
+        if selector.endswith(part)
+    ]
+
+
+def declared(part: str, name: str) -> list[str]:
+    """Every value the styles give property *name* on *part*, at any width."""
+    return [rule[name] for _, rule in rules_for(part) if name in rule]
+
+
 class TestPenDrawnTwice:
     def test_effects_and_styles_name_the_same_pen_states(self):
         assert pen_states_set_by_effects() == pen_states_read_by_styles()
@@ -115,3 +138,33 @@ class TestSharedMarkup:
 
     def test_styles_write_only_interface_words(self):
         assert not_among(words_written_by_styles(), INTERFACE_WORDS) == []
+
+
+class TestTrail:
+    """The trail stays whole at the top of the window and never changes height."""
+
+    def test_height_kept_clear_counts_the_links_and_the_tools(self):
+        assert declared(f'[data-theme="{THEME_ID}"]', "--trail-height") == [
+            "calc(var(--masthead-height) + var(--tools-height) + 1px)"
+        ]
+
+    def test_tools_are_as_tall_as_the_height_kept_for_them(self):
+        assert declared(" .trail-tools", "height") == ["var(--tools-height)"]
+
+    def test_tools_never_wrap(self):
+        assert declared(" .trail-tools", "display") == ["grid"]
+        assert declared(" .trail-tools", "flex-wrap") == []
+
+    def test_only_the_name_ever_scrolls_away(self):
+        assert declared(" .trail", "top") == ["calc(0px - var(--masthead-height))"]
+
+    def test_nothing_open_is_said_only_while_the_count_is_empty(self):
+        (hint,) = [
+            selector
+            for selector, rule in rules_for("::before")
+            if rule.get("content") == '"Nothing open yet"'
+        ]
+        assert hint.endswith(".trail-path:empty:has(+ .trail-count:empty)::before")
+
+    def test_message_is_laid_out_of_the_row_of_controls(self):
+        assert declared(" .trail-status", "position") == ["absolute"]
