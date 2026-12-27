@@ -136,6 +136,17 @@ class TestPenDrawnTwice:
         assert cleared == set(pen_pictures())
 
 
+class TestPanels:
+    def test_list_set_in_columns_keeps_the_gap_between_them(self):
+        closing = {("gap", "0"), ("column-gap", "0")}
+        closed = [
+            prelude
+            for prelude, body in screen_rules(STYLES)
+            if ".rows" in prelude and declarations(body) & closing
+        ]
+        assert closed == []
+
+
 class TestPenKeepsPaceWithThePage:
     """The engine opens a panel in under half a second: the pen is part of it."""
 

@@ -413,7 +413,9 @@
   position: relative; display: inline-block; margin-left: 2px;
   font: 500 11px/1.3 var(--font-mono); letter-spacing: 0; text-transform: none;
 }
-:root[data-theme="markup"] :is(.publications, .patents, .degrees, .rows, .courses ul) { gap: 0; }
+/*{# Rows are ruled, not spaced. Only the gap between rows is closed: a
+   list set in columns keeps the one between them. #}*/
+:root[data-theme="markup"] :is(.publications, .patents, .degrees, .rows, .courses ul) { row-gap: 0; }
 :root[data-theme="markup"] :is(.publication, .patent, .degree, .course, .rows li) { padding: 9px 0; border-bottom: 1px solid var(--line); line-height: 1.4; }
 :root[data-theme="markup"] :is(.publication, .patent, .degree, .course) > :not(:first-child),
 :root[data-theme="markup"] .row-detail { font: 400 12.5px/1.55 var(--font-mono); }
@@ -458,12 +460,13 @@
   :root[data-theme="markup"] .entry[data-level="1"]:has(> details[open]) > .entry-highlights li { border-top: 0; }
 }
 @media (min-width: 1000px) {
-  /*{# Short blocks sit two to a row; a long list takes the row. #}*/
+  /*{# Short blocks sit two to a row. A long list takes the row and is set
+     in two columns, so no short block stands beside a tall one. #}*/
   :root[data-theme="markup"] .entry[data-level="1"] > details > .entry-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :root[data-theme="markup"] .entry[data-level="1"] > details > .entry-body > :is(
-    :not(.block), .block:last-child:nth-child(odd), .block:has(> .publications, > .conferences)) { grid-column: 1 / -1; }
-  :root[data-theme="markup"] .conferences { display: block; columns: 2; column-gap: 40px; }
-  :root[data-theme="markup"] .conferences li { break-inside: avoid; }
+    :not(.block), .block:last-child:nth-child(odd), .block:has(> .publications, > .rows > :nth-child(6))) { grid-column: 1 / -1; }
+  :root[data-theme="markup"] .block > .rows:has(> :nth-child(6)) { display: block; columns: 2; column-gap: 40px; }
+  :root[data-theme="markup"] .block > .rows li { break-inside: avoid; }
 }
 
 /*{# --- The mark-up layer: highlighter, stamp, pen ---
