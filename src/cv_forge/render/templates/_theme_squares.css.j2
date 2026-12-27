@@ -304,18 +304,23 @@
 :root[data-theme="squares"] .entry[data-level="2"] > .entry-title { font: 700 1.3125rem/1.12 var(--font-display); letter-spacing: -.01em; }
 :root[data-theme="squares"] .entry[data-level="3"] > .entry-title { font: 700 1.0625rem/1.18 var(--font-display); }
 :root[data-theme="squares"] .entry-org { font: 600 .9375rem/1.3 var(--font-display); text-transform: none; letter-spacing: 0; }
-:root[data-theme="squares"] :is(.entry-highlights, .outcomes) { gap: 6px; font-size: .9375rem; line-height: 1.35; }
-:root[data-theme="squares"] :is(.entry-highlights, .outcomes) li { position: relative; padding-left: 16px; }
-:root[data-theme="squares"] :is(.entry-highlights, .outcomes) li::before {
-  content: ""; position: absolute; left: 0; top: .42em; width: 7px; height: 7px; background: var(--ink);
-}
-:root[data-theme="squares"] .entry[data-level="1"] > .entry-highlights {
+/*{# A tile's highlights, in as many columns as its field has room for. #}*/
+:root[data-theme="squares"] .entry-highlights {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 6px 32px;
+  font-size: .9375rem; line-height: 1.35;
+}
+:root[data-theme="squares"] .outcomes { gap: 6px; }
+:root[data-theme="squares"] :is(.entry-highlights, .outcomes) li { position: relative; padding-left: 16px; }
+/*{# The square stands at the middle of the first line, whatever its height. #}*/
+:root[data-theme="squares"] :is(.entry-highlights, .outcomes) li::before {
+  content: ""; position: absolute; left: 0; top: .42em; top: calc(.5lh - 3.5px); width: 7px; height: 7px; background: var(--ink);
 }
 :root[data-theme="squares"] .highlight-label { margin-right: 2px; font-size: .6875rem; }
 :root[data-theme="squares"] .highlight-text { font-weight: 600; }
 :root[data-theme="squares"] .highlight-detail { color: var(--ink); font-size: inherit; }
-:root[data-theme="squares"] .entry-prose { max-width: 46rem; font-size: .9375rem; line-height: 1.4; }
+/*{# Running text in a panel is read, not scanned: the size of the page's
+   text, on lines of some seventy characters. #}*/
+:root[data-theme="squares"] :is(.entry-highlights li, .entry-prose, .outcomes, .spec dd) { max-width: 36rem; }
 /*{# Figures in text. A number inside a sentence stands on the colour of its
    section. #}*/
 :root[data-theme="squares"] .entry .figure { padding: 0 .22em; background: var(--f1); }
@@ -409,7 +414,6 @@
 :root[data-theme="squares"] .spec > div { grid-template-columns: minmax(0, 1fr); gap: 4px 16px; }
 :root[data-theme="squares"] .spec dt { padding-top: .3em; }
 :root[data-theme="squares"] .skill-level { display: block; margin-top: 4px; }
-:root[data-theme="squares"] .spec dd { font-size: .9375rem; line-height: 1.45; max-width: 52rem; }
 
 /*{# Rows. A rule above each, the title in the display face. #}*/
 :root[data-theme="squares"] .rows:not(.languages) { display: block; }
