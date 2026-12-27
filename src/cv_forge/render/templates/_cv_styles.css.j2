@@ -1,4 +1,4 @@
-/* ===================================================================
+/*{# ===================================================================
    Base layer: reset, structure, focus, motion preference.
    Shared by every theme and by print. It names no color: a theme supplies
    the tokens below, and the print rules supply them for paper.
@@ -9,12 +9,12 @@
 
    Everything here sits in a cascade layer, so any rule a theme writes wins
    over it whatever its selector.
-   =================================================================== */
+   =================================================================== #}*/
 @layer base {
 
 :root {
-  /* Fonts the reader's system already has. A theme may name a web font in
-     front of these; the page reads the same when that font never arrives. */
+  /*{# Fonts the reader's system already has. A theme may name a web font in
+     front of these; the page reads the same when that font never arrives. #}*/
   --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-display: var(--font-body);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
@@ -23,7 +23,7 @@
   --trail-height: 48px;
 }
 
-/* --- Reset --- */
+/*{# --- Reset --- #}*/
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html {
   scroll-behavior: smooth; scroll-padding-top: calc(var(--trail-height) + 16px);
@@ -45,18 +45,18 @@ h2 { font-size: 1.6rem; }
 h3 { font-size: 1.15rem; }
 h4 { font-size: 1rem; }
 
-/* The attribute keeps its meaning whatever `display` a rule gives the
-   element. Only the script-run tools of the trail carry it. */
+/*{# The attribute keeps its meaning whatever `display` a rule gives the
+   element. Only the script-run tools of the trail carry it. #}*/
 [hidden] { display: none !important; }
 
-/* --- Targets ---
+/*{# --- Targets ---
    A control that stands alone, outside a sentence, is at least 24px tall and
-   wide, so a finger or an unsteady pointer can hit it. */
+   wide, so a finger or an unsteady pointer can hit it. #}*/
 .trail a, .trail button, .intro-links a, .career-line a, .entry > details > summary {
   display: inline-block; min-height: 24px; min-width: 24px; line-height: 24px;
 }
 
-/* --- Focus --- */
+/*{# --- Focus --- #}*/
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .skip-link {
   position: absolute; left: 8px; top: 8px; z-index: 30;
@@ -65,15 +65,15 @@ h4 { font-size: 1rem; }
 }
 .skip-link:focus { transform: none; }
 
-/* A one-column grid takes the width it is given and no more: without this
-   its column grows to its widest word and the page scrolls sideways. */
+/*{# A one-column grid takes the width it is given and no more: without this
+   its column grows to its widest word and the page scrolls sideways. #}*/
 main, .intro, .entry, .entry-body, .entry-highlights, .roles, .projects, .outcomes,
 .block, .spec, .publications, .publication, .patents, .patent, .degrees, .degree,
 .rows, .courses ul, .colophon {
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* --- Trail --- */
+/*{# --- Trail --- #}*/
 .trail {
   position: sticky; top: 0; z-index: 20;
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px;
@@ -96,7 +96,7 @@ main, .intro, .entry, .entry-body, .entry-highlights, .roles, .projects, .outcom
 .trail-path button { border: 0; padding: 0; text-align: center; color: var(--ink-soft); }
 .trail-count, .trail-status { color: var(--ink-soft); white-space: nowrap; }
 
-/* --- Intro --- */
+/*{# --- Intro --- #}*/
 .intro {
   max-width: var(--page-width); margin: 0 auto;
   padding: clamp(24px, 5vw, 64px) var(--gutter) 24px;
@@ -130,7 +130,7 @@ main, .intro, .entry, .entry-body, .entry-highlights, .roles, .projects, .outcom
 }
 .career-line time { color: var(--ink); font-weight: 700; }
 
-/* --- Key figures --- */
+/*{# --- Key figures --- #}*/
 main { display: grid; gap: 24px; padding-bottom: 48px; }
 .key-figures, .overview { width: 100%; max-width: var(--page-width); margin: 0 auto; padding: 0 var(--gutter); }
 .key-figures ul {
@@ -142,14 +142,14 @@ main { display: grid; gap: 24px; padding-bottom: 48px; }
 .key-figure-label { color: var(--ink-soft); font-size: 0.9rem; }
 .figure { font-weight: 700; font-variant-numeric: tabular-nums; }
 
-/* --- Entries: a face, and a panel behind a native control --- */
+/*{# --- Entries: a face, and a panel behind a native control --- #}*/
 .overview {
   display: grid; align-items: start; gap: 16px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
 }
 .entry { position: relative; min-width: 0; display: grid; gap: 8px; align-content: start; }
 .entry[data-level="1"] { padding: 20px; background: var(--surface); border: 1px solid var(--line); }
-/* An open tile takes the row, so what it holds has room. */
+/*{# An open tile takes the row, so what it holds has room. #}*/
 .entry[data-level="1"]:has(> details[open]) { grid-column: 1 / -1; }
 .entry-highlights { display: grid; gap: 6px; }
 .highlight-text { font-weight: 700; }
@@ -164,16 +164,16 @@ main { display: grid; gap: 24px; padding-bottom: 48px; }
 summary::-webkit-details-marker { display: none; }
 .entry > details > summary::after { content: "\00A0+"; }
 .entry > details[open] > summary::after { content: "\00A0\2212"; }
-/* A closed entry opens from anywhere on its face: the control is stretched
+/*{# A closed entry opens from anywhere on its face: the control is stretched
    over it. An open one closes from the control alone, so its text can be
-   selected and its links followed. */
+   selected and its links followed. #}*/
 .entry > details:not([open]) > summary::before { content: ""; position: absolute; inset: 0; }
 .entry:has(> details:not([open]) > summary:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
 .entry-body { display: grid; gap: 16px; margin-top: 12px; min-width: 0; }
-/* While an entry changes size its content is cut at its edge, so the panel
-   reads as growing out of the face. */
+/*{# While an entry changes size its content is cut at its edge, so the panel
+   reads as growing out of the face. #}*/
 .entry[data-morphing] { overflow: hidden; }
-/* The entry an address or a link on the page pointed at. */
+/*{# The entry an address or a link on the page pointed at. #}*/
 [data-target] { outline: 2px solid var(--accent); outline-offset: 4px; }
 
 .roles, .projects { display: grid; gap: 12px; }
@@ -182,7 +182,7 @@ summary::-webkit-details-marker { display: none; }
 .outcomes li { padding-left: 14px; position: relative; }
 .outcomes li::before { content: "\2013"; position: absolute; left: 0; color: var(--ink-soft); }
 
-/* --- What a panel holds --- */
+/*{# --- What a panel holds --- #}*/
 .block { display: grid; gap: 8px; min-width: 0; }
 .spec { display: grid; gap: 8px; }
 .spec > div { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr); gap: 4px 16px; }
@@ -206,9 +206,9 @@ summary::-webkit-details-marker { display: none; }
   .spec > div { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* --- Motion preference ---
+/*{# --- Motion preference ---
    Where the system asks for less motion nothing animates, unless the address
-   asks for it with `?motion=on`, which the script in the head records. */
+   asks for it with `?motion=on`, which the script in the head records. #}*/
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion="on"]) { scroll-behavior: auto; }
   :root:not([data-motion="on"]) *,

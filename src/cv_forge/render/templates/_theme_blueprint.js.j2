@@ -1,18 +1,18 @@
-  /* --- Effects of "blueprint": Plan set ---
+  /*{# --- Effects of "blueprint": Plan set ---
      The stylesheet rules the construction lines; this module inks over them.
      Each role, project and degree gets its measure in time and each paper
      its measure in citations, from the places the markup states. The career
      line gets its scale, and a fact that leads into the page gets the marker
      of the detail it leads to. When a reader opens a detail, the measures it
      reveals draw themselves and its figures are underlined by hand.
-     Without the libraries the marks are drawn complete and nothing moves. */
+     Without the libraries the marks are drawn complete and nothing moves. #}*/
   (function () {
     var drawn = [];
     var watchers = [];
 
-    /* Parsed, not built by namespace, so the page's script names no address.
+    /*{# Parsed, not built by namespace, so the page's script names no address.
        A mark is born out of sight and the theme's stylesheet shows it, so
-       paper, which gets no theme, gets none of the marks either. */
+       paper, which gets no theme, gets none of the marks either. #}*/
     function draw(html, parent) {
       var holder = document.createElement('div');
       holder.innerHTML = html;
@@ -30,7 +30,7 @@
       return Array.prototype.slice.call(scope.querySelectorAll(selector));
     }
 
-    /* A place on a scale, 0 to 1, as the markup states it on `element`. */
+    /*{# A place on a scale, 0 to 1, as the markup states it on `element`. #}*/
     function place(element, name) {
       return (parseFloat(element.style.getPropertyValue(name)) * 100).toFixed(2) + '%';
     }
@@ -39,8 +39,8 @@
       return '<circle cx="' + at + '" cy="' + height + '" r="3"/>';
     }
 
-    /* A dimension line: a run between two dots, over the construction line.
-       Nothing is drawn where the markup states no place. */
+    /*{# A dimension line: a run between two dots, over the construction line.
+       Nothing is drawn where the markup states no place. #}*/
     function measure(label, from, to) {
       if (!label || /NaN/.test(from + to)) return;
       draw(drawing('bp-measure', '', '<line x1="' + from + '" y1="50%" x2="' + to + '" y2="50%"/>' +
@@ -57,8 +57,8 @@
       });
     }
 
-    /* The scale under the career line. Its divisions are years, counted from
-       the first and last dates the line itself carries. */
+    /*{# The scale under the career line. Its divisions are years, counted from
+       the first and last dates the line itself carries. #}*/
     function careerScale() {
       var line = document.querySelector('.career-line');
       var stops = line ? all(line, 'li') : [];
@@ -75,8 +75,8 @@
         '<text x="0" y="28">One division, one year</text>'), line.parentNode);
     }
 
-    /* The marker of the detail an in-page link leads to: its number over its
-       sheet, or the sheet alone when the link leads to a whole sheet. */
+    /*{# The marker of the detail an in-page link leads to: its number over its
+       sheet, or the sheet alone when the link leads to a whole sheet. #}*/
     function callout(link) {
       var target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
       var entry = target && target.closest('.entry');
@@ -87,13 +87,13 @@
       marker.lastChild.textContent = (entry === sheet ? '' : 'A-') + sheet.dataset.ref;
     }
 
-    /* --- Motion: strokes drawn with DrawSVG, dots that land --- */
+    /*{# --- Motion: strokes drawn with DrawSVG, dots that land --- #}*/
     function canDraw(context) {
       return !!(context.motion && context.gsap && window.DrawSVGPlugin);
     }
 
-    /* The dash DrawSVG leaves on a stroke is in pixels, so it is cleared at
-       the end and the stroke goes on following its box. */
+    /*{# The dash DrawSVG leaves on a stroke is in pixels, so it is cleared at
+       the end and the stroke goes on following its box. #}*/
     function trace(strokes, context, timing) {
       if (!canDraw(context) || !strokes.length) return;
       timing.ease = timing.ease || 'power2.out';
@@ -111,16 +111,16 @@
       });
     }
 
-    /* What a panel shows now: not what sits behind a level still closed. */
+    /*{# What a panel shows now: not what sits behind a level still closed. #}*/
     function shownIn(panel, selector) {
       return all(panel, selector).filter(function (node) {
         return !node.closest('details:not([open])');
       });
     }
 
-    /* The measures a panel reveals draw one after the other, all within the
+    /*{# The measures a panel reveals draw one after the other, all within the
        time the panel takes to open: the dot a run starts from, the run, then
-       the dot it ends in. */
+       the dot it ends in. #}*/
     function inkMeasures(panel, context) {
       var measures = shownIn(panel, '.bp-measure');
       var apart = Math.min(0.03, 0.1 / measures.length);
@@ -131,7 +131,7 @@
       });
     }
 
-    /* --- Chalk: a Rough.js stroke in the accent, as wide as what it marks --- */
+    /*{# --- Chalk: a Rough.js stroke in the accent, as wide as what it marks --- #}*/
     function chalked(name, host, height, context, strokeOn) {
       var width = Math.ceil(host.getBoundingClientRect().width);
       if (!context.rough || !width || host.querySelector('svg')) return [];
@@ -161,7 +161,7 @@
       });
     }
 
-    /* --- What draws once, the first time it is in view --- */
+    /*{# --- What draws once, the first time it is in view --- #}*/
     function onFirstView(element, context, show) {
       if (!element) return;
       if (!canDraw(context) || !window.IntersectionObserver) return show(false);
@@ -174,8 +174,8 @@
       watchers.push(watcher);
     }
 
-    /* The signature moment: the line runs from the first year to the
-       present and a dot lands on each employer as it passes. */
+    /*{# The signature moment: the line runs from the first year to the
+       present and a dot lands on each employer as it passes. #}*/
     function inkScale(scale, context) {
       if (!scale) return;
       var run = scale.querySelector('line');

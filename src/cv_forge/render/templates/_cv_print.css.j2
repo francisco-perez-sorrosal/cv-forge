@@ -1,8 +1,8 @@
-/* --- Print ---
+/*{# --- Print ---
    The page as the reader has it open, in ink on white, in one column. A
    closed panel prints its label, and a note under the name says so and gives
    the address of the typeset PDF. No theme reaches paper: these rules and
-   the base layer are all a printer gets. */
+   the base layer are all a printer gets. #}*/
 .print-only { display: none; }
 @media print {
   @page { size: A4; margin: 2cm; }
@@ -28,10 +28,10 @@
   .entry[data-level="1"] { margin-bottom: 16px; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line); }
   .entry:not(:has(> details[open])), .publication, .patent, .degree { break-inside: avoid; }
   h2, h3, h4, .entry-meta, .block-title, summary { break-after: avoid; }
-  /* Paper cannot open a panel, so its mark would only mislead, and the
-     control stretched over a closed entry has nothing to catch. */
+  /*{# Paper cannot open a panel, so its mark would only mislead, and the
+     control stretched over a closed entry has nothing to catch. #}*/
   .entry > details > summary::after, .entry > details > summary::before { content: none; }
-  /* Each link out is followed by its address, in the address's own case. */
+  /*{# Each link out is followed by its address, in the address's own case. #}*/
   a[href^="http"]::after {
     content: " (" attr(href) ")"; font-size: 0.8em;
     text-transform: none; letter-spacing: 0; overflow-wrap: anywhere;

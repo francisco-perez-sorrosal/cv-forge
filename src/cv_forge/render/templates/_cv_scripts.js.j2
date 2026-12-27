@@ -1,4 +1,4 @@
-/* ===================================================================
+/*{# ===================================================================
    The engine: what the page does beyond being read.
    The page reads in full without this script. With it, a panel opens with
    a layout morph, the trail says what is open, an address opens the entry
@@ -14,16 +14,16 @@
    nothing may move), `gsap` and `rough` (null when the file never came) and,
    for onOpen and onClose, `timeline`: the running morph, or null when the
    panel changed at once.
-   =================================================================== */
+   =================================================================== #}*/
 (function () {
   'use strict';
 
   var root = document.documentElement;
   var THEMES = {{ themes | tojson }};
-  /* Relative addresses: the page asks only the origin that served it. */
+  /*{# Relative addresses: the page asks only the origin that served it. #}*/
   var ASSETS = {{ script_assets | tojson }};
-  /* Seconds. A morph says where a panel came from and must not make a
-     reader wait for it. */
+  /*{# Seconds. A morph says where a panel came from and must not make a
+     reader wait for it. #}*/
   var MORPH = { open: 0.42, close: 0.3, ease: 'power2.inOut' };
 
   var themeModules = {};
@@ -34,9 +34,9 @@
       !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
-  /* === Files a theme asks for ===
+  /*{# === Files a theme asks for ===
      Each is fetched once, on first need, in the order asked. A file that
-     never arrives resolves to false and nothing waits for it again. */
+     never arrives resolves to false and nothing waits for it again. #}*/
   var requested = {};
   function loadScript(name) {
     if (!requested[name]) {
@@ -65,7 +65,7 @@
     });
   }
 
-  /* === Themes === */
+  /*{# === Themes === #}*/
   var active = null;
 
   function context(extra) {
@@ -79,7 +79,7 @@
     return base;
   }
 
-  /* A theme only decorates: when one of its hooks fails, the page goes on. */
+  /*{# A theme only decorates: when one of its hooks fails, the page goes on. #}*/
   function callHook(hook, args) {
     if (!active || !active.entered || typeof active.module[hook] !== 'function') return;
     try {
@@ -93,7 +93,7 @@
     var mine = { id: id, module: themeModules[id] || {}, entered: false };
     active = mine;
     return loadAll(mine.module.needs).then(function () {
-      if (active !== mine) return; /* the reader switched again meanwhile */
+      if (active !== mine) return; /*{# the reader switched again meanwhile #}*/
       registerPlugins();
       mine.entered = true;
       callHook('enter', [context()]);
@@ -121,9 +121,9 @@
     return THEMES[(ids.indexOf(root.getAttribute('data-theme')) + 1) % THEMES.length];
   }
 
-  /* === Entries ===
+  /*{# === Entries ===
      An entry is an element with `data-level`; the <details> among its
-     children, when it has one, is the panel it opens. */
+     children, when it has one, is the panel it opens. #}*/
   function entryOf(node) {
     return node && node.closest ? node.closest('.entry') : null;
   }
@@ -159,9 +159,9 @@
     });
   }
 
-  /* === Opening and closing === */
-  /* Panels changed by the page itself (an address, Open all), which must not
-     rewrite the address the way a reader's own click does. */
+  /*{# === Opening and closing === #}*/
+  /*{# Panels changed by the page itself (an address, Open all), which must not
+     rewrite the address the way a reader's own click does. #}*/
   var changedByPage = new WeakSet();
   var morphs = new WeakMap();
 
@@ -169,8 +169,8 @@
     return !!(window.gsap && window.Flip && motionAllowed());
   }
 
-  /* What moves when an entry changes size: the entry and its neighbours, at
-     its own level and at every level above it. */
+  /*{# What moves when an entry changes size: the entry and its neighbours, at
+     its own level and at every level above it. #}*/
   function morphTargets(entry) {
     var targets = [];
     lineage(entry).forEach(function (level) {
@@ -224,8 +224,8 @@
     panel.querySelector('summary').focus();
   }
 
-  /* A click on a summary, or Enter or Space on it, arrives here as a click.
-     Without the animation library the browser's own toggle is left alone. */
+  /*{# A click on a summary, or Enter or Space on it, arrives here as a click.
+     Without the animation library the browser's own toggle is left alone. #}*/
   document.addEventListener('click', function (event) {
     var summary = event.target.closest ? event.target.closest('summary') : null;
     if (!summary || !isPanel(summary.parentElement) || !canMorph()) return;
@@ -233,7 +233,7 @@
     setOpen(summary.parentElement, !summary.parentElement.open, true);
   });
 
-  /* Whatever opened or closed a panel, this is where the page hears of it. */
+  /*{# Whatever opened or closed a panel, this is where the page hears of it. #}*/
   var opened = [];
 
   function remember(entry, open) {
@@ -271,15 +271,15 @@
     callHook(panel.open ? 'onOpen' : 'onClose', [entry, context({ timeline: timeline })]);
   }, true);
 
-  /* === Addresses ===
+  /*{# === Addresses ===
      `#<id>` opens the entry it names and everything around it. Opening an
      entry writes its id to the address, so the address bar is always a link
-     to what the reader has open. */
+     to what the reader has open. #}*/
   function writeAddress(entry) {
     var address = location.pathname + location.search + (entry ? '#' + entry.id : '');
     try {
       history.replaceState(null, '', address);
-    } catch (refused) { /* some embeds forbid it; the page works the same */ }
+    } catch (refused) { /*{# some embeds forbid it; the page works the same #}*/ }
   }
 
   function reveal(id) {
@@ -297,19 +297,19 @@
   function revealAddress() {
     try {
       reveal(decodeURIComponent(location.hash.slice(1)));
-    } catch (malformed) { /* not an id of this page */ }
+    } catch (malformed) { /*{# not an id of this page #}*/ }
   }
 
   window.addEventListener('hashchange', revealAddress);
 
-  /* A link to the entry already in the address changes no hash, so the
-     click itself reveals its target. */
+  /*{# A link to the entry already in the address changes no hash, so the
+     click itself reveals its target. #}*/
   document.addEventListener('click', function (event) {
     var link = event.target.closest ? event.target.closest('a[href^="#"]') : null;
     if (link) reveal(decodeURIComponent(link.getAttribute('href').slice(1)));
   });
 
-  /* === Trail === */
+  /*{# === Trail === #}*/
   var tools = document.querySelector('.trail-tools');
   var path = tools.querySelector('.trail-path');
   var countLabel = tools.querySelector('.trail-count');
@@ -361,8 +361,8 @@
     if (button) actions[button.getAttribute('data-action')]();
   });
 
-  /* Escape closes the innermost open level around the focus, or else the
-     one opened last, and hands the focus back to its control. */
+  /*{# Escape closes the innermost open level around the focus, or else the
+     one opened last, and hands the focus back to its control. #}*/
   document.addEventListener('keydown', function (event) {
     if (event.key !== 'Escape') return;
     var around = lineage(entryOf(document.activeElement)).reverse().filter(function (entry) {
@@ -373,12 +373,12 @@
     if (entry) closeEntry(entry);
   });
 
-  /* === Effects, one module per theme === */
+  /*{# === Effects, one module per theme === #}*/
 {% for theme in themes %}
 {% include '_theme_' ~ theme.id ~ '.js.j2' %}
 {% endfor %}
 
-  /* === Start === */
+  /*{# === Start === #}*/
   tools.hidden = false;
   enterTheme(root.getAttribute('data-theme'));
   revealAddress();

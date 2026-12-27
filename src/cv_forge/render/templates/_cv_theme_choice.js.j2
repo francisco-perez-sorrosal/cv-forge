@@ -1,9 +1,9 @@
-/* Which look this visit gets, decided before the first paint.
+/*{# Which look this visit gets, decided before the first paint.
    `?theme=<id>` pins one. Otherwise the look is drawn from a bag kept in the
    browser, so a returning reader meets every look before one comes back.
    When the browser keeps nothing, as in private modes and sandboxed frames,
    every access to storage throws and the look is a plain random draw.
-   `?motion=on` asks for motion even where the system asks for less. */
+   `?motion=on` asks for motion even where the system asks for less. #}*/
 (function (root, themes, search) {
   var BAG_KEY = 'cv-theme-bag';
 
@@ -24,9 +24,9 @@
     return candidates[Math.floor(Math.random() * candidates.length)];
   }
 
-  /* The bag is stored as "<last shown>|<ids not shown yet>". An emptied bag
+  /*{# The bag is stored as "<last shown>|<ids not shown yet>". An emptied bag
      is refilled with every look, and its first draw skips the one shown
-     last, so no look comes twice in a row. */
+     last, so no look comes twice in a row. #}*/
   function drawFromBag(stored) {
     var parts = (stored || '').split('|');
     var last = parts[0];

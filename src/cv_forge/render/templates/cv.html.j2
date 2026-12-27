@@ -24,8 +24,8 @@
   <style>
 {% include '_cv_styles.css.j2' %}
 {% include '_cv_print.css.j2' %}
-/* Themes dress the screen only: paper gets the neutral print rules above,
-   whatever look the reader had on screen. */
+{# Themes dress the screen only: paper gets the neutral print rules above,
+   whatever look the reader had on screen. #}
 @media screen {
 {% for theme in themes %}
 {% include '_theme_' ~ theme.id ~ '.css.j2' %}
