@@ -168,6 +168,25 @@ CV_DATA_DIR= pixi run -e dev python -m pytest       # unset CV_DATA_DIR; integra
 
 Integration tests require the `cv-data/` directory at the project root (or at `CV_DATA_DIR`); they gracefully skip if it's absent.
 
+#### Browser tests
+
+`tests/browser/` checks in Chromium what reading the rendered page as text
+cannot: choosing a look, the page without script or without its assets, three
+levels of disclosure, addresses, the reader's place, the trail, the morph and
+its layout cost, print, sideways scroll and reading order, and axe's
+accessibility rules. It builds its page from fixture data, needs no `cv-data/`,
+and serves it on a local port.
+
+```bash
+pixi run -e dev playwright install chromium   # once, and after Playwright is updated
+pixi run -e dev test-browser                  # the whole suite, in parallel
+pixi run -e dev test-browser -k print --headed -n 0   # one part, in a window you can watch
+```
+
+The other commands above leave the suite out, so they need no browser: pytest
+collects `tests/browser/` only when the command line names it. When it does and
+Chromium is missing, the run stops with the install command.
+
 ## Wasmer Deployment
 
 ### Deployment Workflow
