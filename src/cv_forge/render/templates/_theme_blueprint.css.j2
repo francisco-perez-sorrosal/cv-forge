@@ -167,9 +167,11 @@
   background: var(--ground); border: 1px solid var(--line); border-width: 1px 0 0 1px; white-space: normal;
 }
 
-/*{# --- The cover --- #}*/
+/*{# --- The cover: its rows step down the first window, closer on a
+   short one, so the links at its foot are still in it --- #}*/
 :root[data-theme="blueprint"] .intro {
-  margin: 0; padding: var(--top) 0 0; grid-template-columns: auto minmax(0, 1fr); gap: 0 24px;
+  --step: clamp(18px, 3vh, 28px);
+  margin: 0; padding: var(--top) 0 0; grid-template-columns: auto minmax(0, 1fr); gap: var(--step) 24px;
 }
 :root[data-theme="blueprint"] .intro > * { grid-column: 1 / -1; }
 :root[data-theme="blueprint"] .intro-kicker::after {
@@ -178,17 +180,17 @@
 /*{# The name is lettered between guide lines, cap height and baseline of each
    of its two lines, run out to the border on the left. #}*/
 :root[data-theme="blueprint"] .intro-name {
-  margin: 26px 0 0 calc(var(--edge) - var(--pad)); padding-left: calc(var(--pad) - var(--edge));
-  font-size: min(122px, calc((100vw - var(--chrome)) * 0.135));
+  margin-left: calc(var(--edge) - var(--pad)); padding-left: calc(var(--pad) - var(--edge));
+  font-size: min(122px, (100vw - var(--chrome)) * 0.135, 13.6vh);
   font-weight: 800; line-height: 0.92; letter-spacing: -0.045em;
   background:
     var(--thin) 0 0.097em / 100% 1px no-repeat, var(--thin) 0 0.824em / 100% 1px no-repeat,
     var(--thin) 0 1.017em / 100% 1px no-repeat, var(--thin) 0 1.744em / 100% 1px no-repeat;
 }
 :root[data-theme="blueprint"] .intro-name span { display: block; margin-left: -0.035em; white-space: nowrap; }
-:root[data-theme="blueprint"] :is(.intro-title, .intro-specialties) { margin-top: 22px; align-self: center; }
+:root[data-theme="blueprint"] :is(.intro-title, .intro-specialties) { align-self: center; }
 :root[data-theme="blueprint"] .intro-title {
-  grid-column: 1; font-size: clamp(20px, 2.1vw, 28px); font-weight: 600; line-height: 1.15;
+  grid-column: 1; font-size: clamp(22px, 2.2vw, 34px); font-weight: 600; line-height: 1.15;
   letter-spacing: -0.015em;
 }
 :root[data-theme="blueprint"] .intro-specialties { grid-column: 2; gap: 8px; }
@@ -197,12 +199,12 @@
   font-size: 11.5px; line-height: 1.4; letter-spacing: 0.06em; color: var(--ink);
 }
 :root[data-theme="blueprint"] .intro-lede {
-  margin-top: 30px; max-width: 37em;
-  font-size: clamp(19px, 1.75vw, 24px); font-weight: 430; line-height: 1.4; letter-spacing: -0.006em;
+  max-width: 44em;
+  font-size: clamp(18px, 1.4vw, 20px); font-weight: 430; line-height: 1.4; letter-spacing: -0.006em;
   text-wrap: pretty;
 }
 :root[data-theme="blueprint"] .intro-facts {
-  margin-top: 30px; gap: 0 28px; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 28px; grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 :root[data-theme="blueprint"] .fact { padding: 10px 0 16px; border-top-color: var(--line); }
 :root[data-theme="blueprint"] .fact dd { position: relative; margin-top: 7px; }
@@ -219,7 +221,7 @@
   border: 1.25px solid; border-radius: 50%; background: var(--pen) 0 50% / 100% 1px no-repeat;
 }
 :root[data-theme="blueprint"] .intro-links {
-  margin-top: 26px; align-items: center; gap: 10px 20px; font: 15.5px/1.3 var(--font-body);
+  align-items: center; gap: 10px 20px; font: 15.5px/1.3 var(--font-body);
 }
 :root[data-theme="blueprint"] .intro-links .pdf-link {
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px;
@@ -227,7 +229,7 @@
 }
 :root[data-theme="blueprint"] .intro-links .pdf-link:hover { background: var(--ink); }
 :root[data-theme="blueprint"] .intro-quote {
-  margin-top: 44px; max-width: 30em;
+  margin-top: 16px; max-width: 30em;
   font-size: clamp(18px, 1.6vw, 21px); font-weight: 450; line-height: 1.4; text-wrap: balance;
 }
 :root[data-theme="blueprint"] .intro-quote figcaption { margin-top: 8px; }
@@ -237,7 +239,7 @@
    to the left of its flag (--late is 1), so it stays on the sheet. The flag
    poles run down to the line and are cut there. #}*/
 :root[data-theme="blueprint"] .career-line {
-  position: relative; display: block; overflow: hidden; margin-top: 40px; padding: 6px 0 0;
+  position: relative; display: block; overflow: hidden; margin-top: 12px; padding: 6px 0 0;
   border-top: 0; border-bottom: 1px solid var(--hair);
 }
 :root[data-theme="blueprint"] .career-line li {
@@ -579,7 +581,7 @@
   :root[data-theme="blueprint"] .trail-tools [data-action="open-all"] { border-left: 0; }
   :root[data-theme="blueprint"] :is(.intro, .intro-facts) { grid-template-columns: minmax(0, 1fr); }
   :root[data-theme="blueprint"] .intro-kicker::after { content: "\00A0\00A0/\00A0\00A0Sheet A-00"; }
-  :root[data-theme="blueprint"] .intro-specialties { grid-column: 1; margin-top: 12px; }
+  :root[data-theme="blueprint"] .intro-specialties { grid-column: 1; margin-top: calc(12px - var(--step)); }
   :root[data-theme="blueprint"] section.entry:nth-child(n) { grid-column: 1 / -1; }
   :root[data-theme="blueprint"] .entry[data-level="3"] { grid-template-columns: minmax(0, 1fr); }
   :root[data-theme="blueprint"] .entry[data-level="3"] > .entry-meta { margin-left: var(--header); }
