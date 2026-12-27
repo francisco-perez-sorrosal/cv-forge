@@ -99,13 +99,15 @@
   justify-content: start; gap: 0; height: 30px; overflow: hidden;
 }
 :root[data-theme="squares"] .trail-path li { gap: 2px; }
-/*{# With nothing open, how the page works. The count is of the links of the
-   index, one a tile. The empty alternative text keeps a screen reader from
-   reading the hint as an item of the list of what is open. #}*/
+/*{# With nothing open, how the page works, on one line: what does not fit is
+   left out, never cut through. The count is of the links of the index, one
+   a tile. The empty alternative text keeps a screen reader from reading the
+   hint as an item of the list of what is open. #}*/
 :root[data-theme="squares"] .trail-index { counter-reset: tiles; }
 :root[data-theme="squares"] .trail-index li { counter-increment: tiles; }
 :root[data-theme="squares"] .trail-path:empty::before {
-  content: counter(tiles) " sections. Every square opens; the squares inside open further." / "";
+  content: counter(tiles) " sections. Each square opens." / "";
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 :root[data-theme="squares"] .trail-tools:has(.trail-count:not(:empty)) .trail-path::before { content: none; }
 :root[data-theme="squares"] .trail-path li:last-child { font-weight: 700; }
@@ -486,7 +488,6 @@
   :root[data-theme="squares"] .trail-index { font-size: 13px; }
   :root[data-theme="squares"] .trail-tools { grid-column: 1 / -1; flex-wrap: wrap; gap: 4px 6px; }
   :root[data-theme="squares"] .trail-path { flex-basis: calc(100% - 8ch - 8px); height: 24px; }
-  :root[data-theme="squares"] .trail-path:empty::before { content: counter(tiles) " sections. Each square opens." / ""; }
   :root[data-theme="squares"] .trail-tools > button { flex: 1 1 auto; }
   :root[data-theme="squares"] .intro { padding-top: 18px; }
   :root[data-theme="squares"] .intro-lede { font-size: .9375rem; line-height: 1.4; }
@@ -554,6 +555,9 @@
 }
 @media (min-width: 1100px) {
   :root[data-theme="squares"] .trail-tools > button { padding: 0 12px; letter-spacing: inherit; }
+  :root[data-theme="squares"] .trail-path:empty::before {
+    content: counter(tiles) " sections. Every square opens; the squares inside open further." / "";
+  }
   :root[data-theme="squares"] .key-figures h2 { flex: none; padding: 0 12px 0 20px; }
   :root[data-theme="squares"] .key-figures ul { flex: 1; padding: 16px 20px; justify-content: space-between; }
   /*{# Rows of three, counted from the end so that the last row is whole.
