@@ -457,7 +457,11 @@
   animation: markup-grow .5s calc((1 - var(--share)) * .3s) cubic-bezier(.2, .8, .2, 1) backwards;
 }
 :root[data-theme="markup"] .publication-citations .figure { position: relative; min-width: 3ch; font-size: 13px; color: var(--ink); text-align: right; }
-:root[data-theme="markup"] :is(.publication-source, .degree-thesis) { justify-self: start; margin-top: 2px; font-size: 11.5px; text-decoration-color: var(--line); }
+/*{# Where a paper or a thesis came from is a quiet line under it. Its
+   link, which stays on this page, is ruled faintly, so the title above
+   is the loudest thing in the row. #}*/
+:root[data-theme="markup"] :is(.publication-source, .degree-thesis) { justify-self: start; margin-top: 2px; font-size: 11.5px; }
+:root[data-theme="markup"] :is(.publication-source a, .degree-thesis) { text-decoration-color: var(--line); }
 :root[data-theme="markup"] :is(.patent, .degree):first-child { border-top: 1px solid var(--ink); }
 /*{# A patent's status is a fact like its number and its year, and is set
    like them: no mark is made on it. The data writes it in lower case. #}*/
