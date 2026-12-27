@@ -57,7 +57,7 @@ async def get_cv(
     format='markdown' (default): LLM-readable text for analysis.
     format='pdf': original PDF binary for inline rendering.
     format='latex': full CV as LaTeX source (moderncv package) for typeset PDF generation.
-    format='html': self-contained interactive HTML with theme switching and expandable cards.
+    format='html': one self-contained page in three looks, its sections opening up to three levels deep.
     format='typst': full CV as Typst source (moderner-cv package) for typeset PDF generation.
     """
     store = get_store()
