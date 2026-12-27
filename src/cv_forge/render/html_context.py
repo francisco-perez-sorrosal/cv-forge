@@ -59,9 +59,6 @@ def html_page_context(
         "depths": depths,
         "span_styles": html_timeline.span_styles(resume, scale),
         "courses_by_date": html_overview.courses_by_date(resume),
-        "skill_levels": html_overview.skill_levels_shown(
-            resume, shared.get("skill_levels", {})
-        ),
         "publication_sources": (
             html_overview.publication_sources(store) if enrich else {}
         ),

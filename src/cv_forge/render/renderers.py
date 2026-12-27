@@ -149,7 +149,7 @@ def _template_context(store: ResumeStore, enrich: bool) -> dict:
 
     if enrich:
         project_links = _build_project_links(store)
-        skill_levels = _build_skill_levels(store)
+        skill_levels = _levels_for_every_line(resume, _build_skill_levels(store))
     else:
         project_links = {}
         skill_levels = {}
@@ -213,6 +213,18 @@ def _build_skill_levels(store: ResumeStore) -> dict[str, str]:
             for alias in topic.aliases:
                 skill_levels[alias.lower()] = sp.level.value.title()
     return skill_levels
+
+
+def _levels_for_every_line(resume: Resume, levels: dict[str, str]) -> dict[str, str]:
+    """The levels to print beside the skill lines: every line's, or none.
+
+    A level is recorded per topic, and a line gets one only when its name is a
+    topic's. Printed for some lines and not for others it reads as a ranking
+    the data does not make, so no format prints levels unless every line has
+    one.
+    """
+    names = [line.name.lower() for group in resume.skills for line in group.skills]
+    return levels if names and all(name in levels for name in names) else {}
 
 
 def _parse_sections(raw: str) -> OrderedDict[str, str]:

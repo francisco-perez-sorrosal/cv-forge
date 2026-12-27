@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import OrderedDict
 from types import SimpleNamespace
 
+from cv_forge.data.store import ResumeStore
 from cv_forge.models.resume import PatentStatus
 from cv_forge.models.tailoring import (
     EntryEmphasis,
@@ -167,6 +168,37 @@ class TestBuildSkillLevels:
     def test_maps_aliases(self, minimal_store):
         levels = _build_skill_levels(minimal_store)
         assert levels["ml"] == "Expert"
+
+
+class TestSkillLevelsInMarkdown:
+    """The fixture rates 'ML' expert and 'Systems Engineering' advanced."""
+
+    @staticmethod
+    def markdown_with_lines(resume, semantics, *names: str) -> str:
+        lines = [
+            line.model_copy(update={"name": name})
+            for name, line in zip(names, resume.skills[0].skills, strict=True)
+        ]
+        group = resume.skills[0].model_copy(update={"skills": lines})
+        resume = resume.model_copy(update={"skills": [group]})
+        return render_markdown(ResumeStore(resume, semantics))
+
+    def test_levels_are_printed_when_every_line_has_one(
+        self, minimal_resume, minimal_semantics
+    ):
+        markdown = self.markdown_with_lines(
+            minimal_resume, minimal_semantics, "ML", "Systems Engineering"
+        )
+        assert "**ML** [Expert]" in markdown
+        assert "**Systems Engineering** [Advanced]" in markdown
+
+    def test_no_level_is_printed_when_a_line_has_none(
+        self, minimal_resume, minimal_semantics
+    ):
+        markdown = self.markdown_with_lines(
+            minimal_resume, minimal_semantics, "ML", "Tools"
+        )
+        assert "[Expert]" not in markdown
 
 
 # --- _is_academic_work ---

@@ -219,16 +219,6 @@ def _sample(lines: list) -> list[str]:
     return in_turn[:KEYWORDS_PER_HIGHLIGHT]
 
 
-def skill_levels_shown(resume: Resume, levels: dict[str, str]) -> dict[str, str]:
-    """The levels to print beside the skill lines: every line's, or none.
-
-    A level on some lines and not on others reads as a ranking the data does
-    not make, so the page prints levels only when every line has one.
-    """
-    names = [line.name.lower() for group in resume.skills for line in group.skills]
-    return levels if names and all(name in levels for name in names) else {}
-
-
 def _patents(resume: Resume) -> Section | None:
     """Each patent by its title, in the data's order."""
     if not resume.patents:
