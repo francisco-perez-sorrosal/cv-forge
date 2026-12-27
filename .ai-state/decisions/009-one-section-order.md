@@ -1,5 +1,6 @@
 ---
-id: dec-draft-1764f6fd
+id: dec-009
+draft_id: dec-draft-1764f6fd
 title: One order of sections for every format, stated once, and one template per format
 status: accepted
 category: architectural
