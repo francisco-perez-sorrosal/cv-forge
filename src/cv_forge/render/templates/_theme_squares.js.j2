@@ -1,7 +1,9 @@
   /*{# --- Effects of "squares": Nested squares ---
      Each effect says where something came from or what a square holds.
        entrance  the name rises letter by letter while the squares of the
-                 facts nest inward, outermost first: once, about 0.85 s
+                 facts nest inward, outermost first: once, about 0.85 s,
+                 as the page arrives or the look changes. A page the reader
+                 already has in front of them stays as it was painted
        glyph     a tile's corner figure grows out of its corner when the
                  tile is first seen, and gathers itself again when the tile
                  closes (the stylesheet draws both, from `data-glyph`)
@@ -63,8 +65,10 @@
       keep(entrance);
     }
 
-    /*{# Each tile's corner figure waits, then grows when the tile is seen. #}*/
-    function watchGlyphs() {
+    /*{# Each tile's corner figure waits, then grows when the tile is seen. On
+       a page already being read (`arriving` false) only the tiles still
+       below the window wait. #}*/
+    function watchGlyphs(arriving) {
       if (!('IntersectionObserver' in window)) return;
       watcher = new IntersectionObserver(function (seen) {
         seen.forEach(function (sighting) {
@@ -74,6 +78,7 @@
         });
       }, { threshold: 0.6 });
       each(document.querySelectorAll('.overview > .entry'), function (tile) {
+        if (!arriving && tile.getBoundingClientRect().top < window.innerHeight) return;
         tile.setAttribute('data-glyph', 'wait');
         watcher.observe(tile);
       });
@@ -127,8 +132,8 @@
       needs: ['gsap', 'splittext'],
       enter: function (context) {
         if (!context.motion) return;
-        watchGlyphs();
-        if (context.gsap) playEntrance(context.gsap);
+        watchGlyphs(context.entrance);
+        if (context.gsap && context.entrance) playEntrance(context.gsap);
       },
       leave: function () {
         finishAll();
