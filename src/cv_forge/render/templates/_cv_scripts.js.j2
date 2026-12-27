@@ -650,13 +650,15 @@
   });
 
   /*{# The section lying across the line under the trail is the current one
-     in the index. #}*/
+     in the index: the first of them, where sections sit side by side. #}*/
   function markSection() {
     var line = roof() + 1;
+    var current = null;
     Array.prototype.forEach.call(index.querySelectorAll('a'), function (link) {
       var section = document.getElementById(link.getAttribute('href').slice(1));
       var box = section ? section.getBoundingClientRect() : null;
-      var here = !!box && box.top <= line && box.bottom > line;
+      var here = !current && !!box && box.top <= line && box.bottom > line;
+      if (here) current = link;
       if (here === link.hasAttribute('aria-current')) return;
       if (here) {
         link.setAttribute('aria-current', 'location');
