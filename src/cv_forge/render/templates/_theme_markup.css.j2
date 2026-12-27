@@ -518,6 +518,19 @@
   }
   :root[data-theme="markup"] .career-line li { padding: 8px 12px 0; border-left: 1px solid var(--line); }
   :root[data-theme="markup"] .career-line li:first-child { padding-left: 0; border-left: 0; }
+  /*{# A role reads across: what and where on the left, what was done on
+     the right. The columns fill downwards, so the order stays the page's
+     own. The right side spans one row more than the left side fills: that
+     empty row takes whatever height the right needs beyond the left, so
+     the title, the employer and the tags stay together. #}*/
+  :root[data-theme="markup"] .entry[data-level="2"] {
+    grid-template-columns: var(--margin-column) minmax(0, 5fr) minmax(0, 7fr); grid-auto-flow: column;
+  }
+  :root[data-theme="markup"] .entry[data-level="2"] > :is(.entry-prose, .outcomes) {
+    grid-column: 3; grid-row-end: span 4; margin: 3px 0 0 var(--column-gap);
+  }
+  :root[data-theme="markup"] .entry[data-level="2"] > details { grid-column: 2 / -1; margin-top: 14px; }
+  :root[data-theme="markup"] .entry[data-level="2"]:not(:has(> details)) { padding-bottom: 14px; }
 }
 
 /*{# --- Narrow --- #}*/
