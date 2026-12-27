@@ -70,6 +70,9 @@
     var(--rule) 50% 0 / 1px 9px no-repeat, var(--rule) 50% 100% / 1px 9px no-repeat,
     var(--rule) 0 50% / 9px 1px no-repeat, var(--rule) 100% 50% / 9px 1px no-repeat;
 }
+/*{# The way past the index comes up inside the border, clear of the margin
+   that masks whatever lies under it. #}*/
+:root[data-theme="blueprint"] .skip-link { left: calc(var(--side) + 8px); top: calc(var(--edge) + 8px); }
 :root[data-theme="blueprint"] a {
   color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px;
   text-decoration-color: var(--line);
