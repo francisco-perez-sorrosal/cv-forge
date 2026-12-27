@@ -367,9 +367,9 @@
   display: flex; flex-wrap: wrap; column-gap: 12px; overflow: hidden;
   margin-top: 1px; font-size: 14.5px; line-height: 1.5; color: var(--ink);
 }
-/*{# A separator hangs in the gap before its item. Where the item begins a
-   line that is outside the paragraph, whose edge cuts it off: no line
-   opens with a separator. #}*/
+/*{# A separator hangs in the gap before its item. When the item begins a
+   line, that gap lies outside the paragraph, whose edge cuts the
+   separator off: no line opens with one. #}*/
 :root[data-theme="markup"] .entry-meta > * + * { position: relative; }
 :root[data-theme="markup"] .entry-meta > * + *::before { content: "\00B7"; position: absolute; right: 100%; width: 12px; text-align: center; }
 :root[data-theme="markup"] .entry-place { color: var(--ink-soft); }
