@@ -201,6 +201,21 @@ class TestSkillLevelsInMarkdown:
         assert "[Expert]" not in markdown
 
 
+class TestEducationInMarkdown:
+    def test_degree_is_followed_by_its_field(self, minimal_store):
+        assert "- **Ph.D.**, Computer Science" in render_markdown(minimal_store)
+
+    def test_field_the_title_names_is_not_printed_again(
+        self, minimal_resume, minimal_semantics
+    ):
+        certificate = minimal_resume.education[0].model_copy(
+            update={"study_type": "Certificate in Education", "area": "Education"}
+        )
+        resume = minimal_resume.model_copy(update={"education": [certificate]})
+        markdown = render_markdown(ResumeStore(resume, minimal_semantics))
+        assert "- **Certificate in Education** — " in markdown
+
+
 # --- _is_academic_work ---
 
 

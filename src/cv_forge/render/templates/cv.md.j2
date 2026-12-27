@@ -90,7 +90,9 @@
 {% set inst = e.institution_id | inst_name %}
 {% set period = (e.start_date ~ "–" ~ e.end_date) if e.end_date else e.start_date %}
 {% set loc = (", " ~ e.location) if e.location else "" %}
-- **{{ e.study_type }}**, {{ e.area }} — {{ (e.department ~ " at ") if e.department else "" }}{{ inst }}{{ loc }} ({{ period }})
+{# The field is left out where the title already names it, as in the other formats. #}
+{% set field = (", " ~ e.area) if e.area and e.area not in e.study_type else "" %}
+- **{{ e.study_type }}**{{ field }} — {{ (e.department ~ " at ") if e.department else "" }}{{ inst }}{{ loc }} ({{ period }})
 {% endfor %}
 <!-- END_SECTION: Education -->
 {% elif section_name == "Leadership & Communication" and (resume.leadership) %}
