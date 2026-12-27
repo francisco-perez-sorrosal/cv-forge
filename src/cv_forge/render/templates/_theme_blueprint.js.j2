@@ -10,12 +10,16 @@
     var drawn = [];
     var watchers = [];
 
-    /* Parsed, not built by namespace, so the page's script names no address. */
+    /* Parsed, not built by namespace, so the page's script names no address.
+       A mark is born out of sight and the theme's stylesheet shows it, so
+       paper, which gets no theme, gets none of the marks either. */
     function draw(html, parent) {
       var holder = document.createElement('div');
       holder.innerHTML = html;
-      drawn.push(parent.appendChild(holder.firstChild));
-      return drawn[drawn.length - 1];
+      var mark = parent.appendChild(holder.firstChild);
+      mark.style.display = 'none';
+      drawn.push(mark);
+      return mark;
     }
 
     function drawing(name, attributes, marks) {
