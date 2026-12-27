@@ -2,8 +2,9 @@
 
 The rules every theme keeps are in test_html_themes.py. Here: one colour
 family with each level lighter than the one before it, an overview whose
-rows fill their twelve columns whatever the number of tiles, tiles that are
-spanned and never placed, and motion at the pace of an interface.
+rows fill their twelve columns whatever the number of tiles and whose first
+tiles are its widest, tiles that are spanned and never placed, and motion
+at the pace of an interface.
 
 The stylesheet is read as text. That shows what it declares, with the
 cascade worked out for the few selectors that size a tile. It cannot show
@@ -41,9 +42,11 @@ FAMILY_CHROMA = 0.15
 ROUNDING = 0.01
 HUE_ROUNDING = 2.0
 
-# Columns of the overview, and the widths at which its rows change shape.
+# Columns of the overview, the widths at which its rows change shape, and
+# the tiles a whole row holds at each.
 COLUMNS = 12
 WIDTHS = {"phone": 390, "tablet": 820, "desktop": 1440}
+TILES_A_ROW = {"phone": 1, "tablet": 2, "desktop": 3}
 # Twice the rhythm of its rows, so every place in it is tried as a last row.
 MOST_TILES = 18
 
@@ -171,7 +174,7 @@ class TestSections:
 
 _MEDIA = re.compile(r"@media\s*([^{]+)\{")
 _TILE = re.compile(rf'^:root\[data-theme="{THEME}"\] \.overview > (\S+)$')
-_NTH = re.compile(r":nth-child\(([^)]+)\)")
+_NTH = re.compile(r":nth-(last-)?child\(([^)]+)\)")
 
 
 @dataclass(frozen=True)
@@ -201,14 +204,15 @@ def _nth(formula: str, position: int) -> bool:
 
 
 def _holds(condition: str, position: int, count: int) -> bool:
+    """Whether the tile at *position* of *count* meets one condition of a rule."""
     if condition == ".entry":
         return True
+    if condition == ":first-child":
+        return position == 1
     if condition == ":last-child":
         return position == count
-    if condition == ":nth-last-child(2)":
-        return position == count - 1
-    (formula,) = _NTH.findall(condition)
-    return _nth(formula, position)
+    ((from_the_end, formula),) = _NTH.findall(condition)
+    return _nth(formula, count - position + 1 if from_the_end else position)
 
 
 def _applies(query: str, width: int) -> bool:
@@ -295,6 +299,11 @@ OVERVIEWS = [
     for name, width in WIDTHS.items()
     for count in range(1, MOST_TILES + 1)
 ]
+LAID_OUT = [
+    pytest.param(count, name, id=f"{count} tiles, {name}")
+    for name in WIDTHS
+    for count in range(1, MOST_TILES + 1)
+]
 
 
 class TestOverviewRows:
@@ -309,7 +318,21 @@ class TestOverviewRows:
 
     def test_eleven_tiles_fit_four_rows_on_a_desktop(self):
         # The whole CV at a glance: little more than one screen of tiles.
-        assert [len(row) for row in rows(11, WIDTHS["desktop"])] == [3, 3, 3, 2]
+        assert [len(row) for row in rows(11, WIDTHS["desktop"])] == [2, 3, 3, 3]
+
+    @pytest.mark.parametrize(("count", "view"), LAID_OUT)
+    def test_tiles_left_over_lead_the_overview(self, count, view):
+        # The sections come weightiest first. A row short of tiles has the
+        # widest ones, so it is the first row and never the last.
+        placed = rows(count, WIDTHS[view])
+        later = [len(row) for row in placed[1:]]
+        assert later == [TILES_A_ROW[view]] * len(later)
+
+    @pytest.mark.parametrize(("count", "view"), LAID_OUT)
+    def test_no_tile_is_wider_than_the_widest_of_the_first_row(self, count, view):
+        first, *later = rows(count, WIDTHS[view])
+        widest = max(tile["span"] for tile in first)
+        assert [t for row in later for t in row if t["span"] > widest] == []
 
     def test_tiles_are_spanned_and_never_placed(self):
         # A tile takes the next free columns, or a row of its own: it is never

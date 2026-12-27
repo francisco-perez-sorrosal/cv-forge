@@ -508,14 +508,15 @@
   :root[data-theme="squares"] #conferences .rows { columns: 3 14rem; column-gap: 28px; }
   :root[data-theme="squares"] #profile .entry-prose { columns: 2 24rem; column-gap: 36px; }
 }
-/*{# Rows of two. When a tile opens, its neighbour in the row takes the whole
-   row. #}*/
+/*{# Rows of two, counted from the end so that the last row is whole: of an
+   odd number of tiles the first, the weightiest section, has a row to
+   itself. When a tile opens, its neighbour in the row takes the whole row. #}*/
 @media (min-width: 680px) and (max-width: 1099px) {
   :root[data-theme="squares"] .overview > .entry { --span: 6; --to-start: 6; }
-  :root[data-theme="squares"] .overview > :nth-child(even) { --to-start: 12; }
-  :root[data-theme="squares"] .overview > :nth-child(odd):last-child { --span: 12; --to-start: 12; }
-  :root[data-theme="squares"] .overview > .entry:where(:nth-child(odd)):where(:has(+ .entry > details[open])) { grid-column: span var(--to-end); }
-  :root[data-theme="squares"] .overview > .entry:where(:nth-child(odd)):where(:has(> details[open])) + .entry { grid-column: span var(--to-start); }
+  :root[data-theme="squares"] .overview > :nth-last-child(odd) { --to-start: 12; }
+  :root[data-theme="squares"] .overview > :first-child:nth-last-child(odd) { --span: 12; }
+  :root[data-theme="squares"] .overview > .entry:where(:nth-last-child(even)):where(:has(+ .entry > details[open])) { grid-column: span var(--to-end); }
+  :root[data-theme="squares"] .overview > .entry:where(:nth-last-child(even)):where(:has(> details[open])) + .entry { grid-column: span var(--to-start); }
 }
 @media (min-width: 900px) {
   :root[data-theme="squares"] :is(.roles, .projects) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -542,28 +543,30 @@
   :root[data-theme="squares"] .trail-tools > button { padding: 0 12px; letter-spacing: inherit; }
   :root[data-theme="squares"] .key-figures h2 { flex: none; padding: 0 12px 0 20px; }
   :root[data-theme="squares"] .key-figures ul { flex: 1; padding: 16px 20px; justify-content: space-between; }
-  /*{# Rows of three. Twelve columns: 4 3 5, then 3 5 4, then 4 4 4, and again.
-     --to-end is a tile's span when it runs on to the end of its row,
-     --to-start when it runs back to the start. A last row of two or of one
-     still fills the twelve. #}*/
-  :root[data-theme="squares"] .overview > :nth-child(9n+1) { --span: 4; --to-end: 12; --to-start: 4; }
-  :root[data-theme="squares"] .overview > :nth-child(9n+2) { --span: 3; --to-end: 8; --to-start: 7; }
-  :root[data-theme="squares"] .overview > :nth-child(9n+3) { --span: 5; --to-end: 5; --to-start: 12; }
-  :root[data-theme="squares"] .overview > :nth-child(9n+4) { --span: 3; --to-end: 12; --to-start: 3; }
-  :root[data-theme="squares"] .overview > :nth-child(9n+5) { --span: 5; --to-end: 9; --to-start: 8; }
-  :root[data-theme="squares"] .overview > :nth-child(9n+6) { --span: 4; --to-end: 4; --to-start: 12; }
-  :root[data-theme="squares"] .overview > :nth-child(9n+7) { --span: 4; --to-end: 12; --to-start: 4; }
-  :root[data-theme="squares"] .overview > :nth-child(9n+8) { --span: 4; --to-end: 8; --to-start: 8; }
-  :root[data-theme="squares"] .overview > :nth-child(9n) { --span: 4; --to-end: 4; --to-start: 12; }
-  :root[data-theme="squares"] .overview > :nth-child(3n+1):nth-last-child(2) { --span: 4; --to-start: 4; }
-  :root[data-theme="squares"] .overview > :nth-child(3n+2):last-child { --span: 8; --to-start: 12; }
-  :root[data-theme="squares"] .overview > :nth-child(3n+1):last-child { --span: 12; --to-start: 12; }
+  /*{# Rows of three, counted from the end so that the last row is whole.
+     Twelve columns: 5 3 4, then 4 3 5, then 5 4 3, and again. The tiles
+     left over lead the overview, one over the whole row or two sharing it
+     4 to 8: the sections come weightiest first, and so the widest tiles
+     are theirs. --to-end is a tile's span when it runs on to the end of its
+     row, --to-start when it runs back to the start. #}*/
+  :root[data-theme="squares"] .overview > :nth-last-child(9n) { --span: 5; --to-end: 12; --to-start: 5; }
+  :root[data-theme="squares"] .overview > :nth-last-child(9n+8) { --span: 3; --to-end: 7; --to-start: 8; }
+  :root[data-theme="squares"] .overview > :nth-last-child(9n+7) { --span: 4; --to-end: 4; --to-start: 12; }
+  :root[data-theme="squares"] .overview > :nth-last-child(9n+6) { --span: 4; --to-end: 12; --to-start: 4; }
+  :root[data-theme="squares"] .overview > :nth-last-child(9n+5) { --span: 3; --to-end: 8; --to-start: 7; }
+  :root[data-theme="squares"] .overview > :nth-last-child(9n+4) { --span: 5; --to-end: 5; --to-start: 12; }
+  :root[data-theme="squares"] .overview > :nth-last-child(9n+3) { --span: 5; --to-end: 12; --to-start: 5; }
+  :root[data-theme="squares"] .overview > :nth-last-child(9n+2) { --span: 4; --to-end: 7; --to-start: 9; }
+  :root[data-theme="squares"] .overview > :nth-last-child(9n+1) { --span: 3; --to-end: 3; --to-start: 12; }
+  :root[data-theme="squares"] .overview > :first-child:nth-last-child(3n+2) { --span: 4; --to-end: 12; --to-start: 4; }
+  :root[data-theme="squares"] .overview > :nth-child(2):nth-last-child(3n+1) { --span: 8; --to-end: 8; --to-start: 12; }
+  :root[data-theme="squares"] .overview > :first-child:nth-last-child(3n+1) { --span: 12; --to-end: 12; --to-start: 12; }
   /*{# Beside an open tile. An open tile takes a row of its own. The tiles it
      leaves stay where they were: the one before it runs on to the end of
      the row, the one after it runs back to the start, and one between two
      open tiles takes a row too. #}*/
-  :root[data-theme="squares"] .overview > .entry:where(:not(:nth-child(3n))):where(:has(+ .entry > details[open])) { grid-column: span var(--to-end); }
-  :root[data-theme="squares"] .overview > .entry:where(:not(:nth-child(3n))):where(:has(> details[open])) + .entry { grid-column: span var(--to-start); }
-  :root[data-theme="squares"] .overview > .entry:where(:not(:nth-child(3n))):where(:has(> details[open])) + .entry:where(:not(:nth-child(3n))):where(:has(+ .entry > details[open])) { grid-column: 1 / -1; }
+  :root[data-theme="squares"] .overview > .entry:where(:not(:nth-last-child(3n+1))):where(:has(+ .entry > details[open])) { grid-column: span var(--to-end); }
+  :root[data-theme="squares"] .overview > .entry:where(:not(:nth-last-child(3n+1))):where(:has(> details[open])) + .entry { grid-column: span var(--to-start); }
+  :root[data-theme="squares"] .overview > .entry:where(:not(:nth-last-child(3n+1))):where(:has(> details[open])) + .entry:where(:not(:nth-last-child(3n+1))):where(:has(+ .entry > details[open])) { grid-column: 1 / -1; }
 }
 :root[data-theme="squares"] .overview > .entry:has(> details[open]) { grid-column: 1 / -1; }
