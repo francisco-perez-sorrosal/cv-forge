@@ -39,7 +39,7 @@
   --font-body: var(--font-display);
   --page-width: 1440px;
   --gutter: clamp(10px, 2.5vw, 24px);
-  --trail-height: 50px;
+  --trail-height: 78px;
   --gap: 10px;
   /*{# From the edge of the page to its content. #}*/
   --edge: max(var(--gutter), calc((100% - var(--page-width)) / 2 + var(--gutter)));
@@ -65,23 +65,49 @@
 }
 
 /*{# --- Trail ---
-   The name and the index scroll away with the page (the negative `top`); the
-   row of tools stays, so what is open and how to close it are at hand. #}*/
+   Two rows that stay: the way to every section, then what is open here and
+   the tools. Neither row changes height whatever it holds, so the page
+   under it never moves. #}*/
 :root[data-theme="squares"] .trail {
-  top: -30px; gap: 6px 20px; min-height: 0; padding: 8px var(--edge);
+  gap: 6px 12px; min-height: 0; padding: 8px var(--edge);
   border-bottom: 2px solid var(--ink);
 }
 :root[data-theme="squares"] .trail a { color: var(--ink); }
 :root[data-theme="squares"] .trail .trail-home { font: 700 1.0625rem/24px var(--font-display); }
-:root[data-theme="squares"] .trail-index { gap: 16px; font: 500 clamp(11.5px, .92vw, 13px)/24px var(--font-display); }
+/*{# The typeset CV, as the pill it is on the first screen. #}*/
+:root[data-theme="squares"] .trail .trail-pdf {
+  padding: 0 10px; border-radius: 12px; box-shadow: inset 0 0 0 2px var(--ink);
+  background: var(--field-ink); color: var(--on-field-ink); text-decoration: none;
+}
+:root[data-theme="squares"] .trail .trail-pdf:hover { background: none; color: var(--ink); }
+/*{# The index cuts off what leaves its one line, so a link draws its ring
+   inside itself. The section under the trail stands on the page's field. #}*/
+:root[data-theme="squares"] .trail-index { gap: 2px; font: 500 clamp(11.5px, .92vw, 13px)/24px var(--font-display); }
+:root[data-theme="squares"] .trail-index a { padding: 0 7px; outline-offset: -3px; }
+:root[data-theme="squares"] .trail-index a[aria-current] { background: var(--surface); text-decoration: none; }
 :root[data-theme="squares"] .trail-tools {
-  flex: 1 1 100%; flex-wrap: nowrap; justify-content: flex-end; gap: 8px; min-height: 32px;
+  flex: 1 1 100%; flex-wrap: nowrap; justify-content: flex-end; gap: 8px;
   font: 500 11px/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: .06em;
 }
-:root[data-theme="squares"] .trail-path { flex: 1 1 0; flex-wrap: nowrap; gap: 0; }
-:root[data-theme="squares"] .trail-path li { flex: 0 4 auto; gap: 2px; min-width: 76px; }
-:root[data-theme="squares"] .trail-path li + li { min-width: 98px; }
-:root[data-theme="squares"] .trail-path li:last-child { flex-shrink: 1; font-weight: 700; }
+/*{# The path has what the count and the buttons leave. Its names share that
+   room evenly, a short one whole and the long ones cut, so nothing in the
+   row can lie over anything else. A name cut short is whole in its link's
+   title. #}*/
+:root[data-theme="squares"] .trail-path {
+  flex: 1 1 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(72px, max-content);
+  justify-content: start; gap: 0; height: 30px; overflow: hidden;
+}
+:root[data-theme="squares"] .trail-path li { gap: 2px; }
+/*{# With nothing open, how the page works. The count is of the links of the
+   index, one a tile. The empty alternative text keeps a screen reader from
+   reading the hint as an item of the list of what is open. #}*/
+:root[data-theme="squares"] .trail-index { counter-reset: tiles; }
+:root[data-theme="squares"] .trail-index li { counter-increment: tiles; }
+:root[data-theme="squares"] .trail-path:empty::before {
+  content: counter(tiles) " sections. Every square opens; the squares inside open further." / "";
+}
+:root[data-theme="squares"] .trail-tools:has(.trail-count:not(:empty)) .trail-path::before { content: none; }
+:root[data-theme="squares"] .trail-path li:last-child { font-weight: 700; }
 :root[data-theme="squares"] .trail-path li + li::before {
   content: ""; flex: none; width: 6px; height: 6px; margin: 0 8px; background: var(--ink);
 }
@@ -89,12 +115,18 @@
 :root[data-theme="squares"] .trail-path button {
   flex: none; width: 24px; height: 24px; border-radius: 50%; color: var(--ink); font-size: 15px; outline-offset: -3px;
 }
-:root[data-theme="squares"] .trail-tools > button {
-  flex: none; min-height: 30px; padding: 0 12px; border: 1.5px solid var(--ink); border-radius: 999px;
-}
 :root[data-theme="squares"] .trail button { text-transform: inherit; letter-spacing: inherit; }
+:root[data-theme="squares"] .trail-tools > button {
+  flex: none; min-height: 30px; padding: 0 9px; border: 1.5px solid var(--ink); border-radius: 999px; letter-spacing: .02em;
+}
 :root[data-theme="squares"] .trail button:hover { background: var(--field-ink); color: var(--on-field-ink); }
-:root[data-theme="squares"] :is(.trail-count, .trail-status) { flex: none; color: var(--ink); }
+/*{# The count keeps its room when it has nothing to say, and what just
+   happened is said under the trail: neither moves a button. #}*/
+:root[data-theme="squares"] .trail-count { flex: none; min-width: 8ch; color: var(--ink); text-align: right; }
+:root[data-theme="squares"] .trail-status {
+  position: absolute; top: 100%; right: var(--edge); margin-top: 2px; pointer-events: none;
+}
+:root[data-theme="squares"] .trail-status:not(:empty) { padding: 5px 10px; background: var(--field-ink); color: var(--on-field-ink); }
 
 /*{# --- First screen ---
    One field, the name in capitals. #}*/
@@ -429,11 +461,21 @@
 /*{# --- Narrow ---
    One column, thin frames. #}*/
 @media (max-width: 679px) {
-  :root[data-theme="squares"]:has(.trail-path li) { --trail-height: 76px; }
+  /*{# Four rows. The name leaves with the page; the index, with a row to
+     itself, the path and the tools stay, 98px of them. The page reads the
+     height on its root, where the theme's tokens have a rule to
+     themselves. #}*/
+  :root[data-theme="squares"]:has(.trail) { --trail-height: 98px; }
   :root[data-theme="squares"] body { --gap: 6px; }
-  :root[data-theme="squares"] .trail-tools { flex-wrap: wrap; gap: 4px 6px; }
-  :root[data-theme="squares"] .trail-tools > button { padding: 0 9px; letter-spacing: .02em; }
-  :root[data-theme="squares"] .trail-path:not(:empty) { flex-basis: 100%; min-height: 24px; }
+  :root[data-theme="squares"] .trail {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; top: -30px; padding-block: 6px;
+  }
+  :root[data-theme="squares"] .trail .trail-home { grid-column: 1 / -1; justify-self: start; }
+  :root[data-theme="squares"] .trail-index { font-size: 13px; }
+  :root[data-theme="squares"] .trail-tools { grid-column: 1 / -1; flex-wrap: wrap; gap: 4px 6px; }
+  :root[data-theme="squares"] .trail-path { flex-basis: calc(100% - 8ch - 8px); height: 24px; }
+  :root[data-theme="squares"] .trail-path:empty::before { content: counter(tiles) " sections. Each square opens." / ""; }
+  :root[data-theme="squares"] .trail-tools > button { flex: 1 1 auto; }
   :root[data-theme="squares"] .intro { padding-top: 18px; }
   :root[data-theme="squares"] .intro-lede { font-size: .9375rem; line-height: 1.4; }
   :root[data-theme="squares"] .intro-links a { min-height: 40px; padding: 0 15px; }
@@ -447,17 +489,16 @@
   :root[data-theme="squares"] .publication-title::before { width: calc(5px + 28px * sqrt(var(--share, 0))); }
 }
 
+/*{# A window too short to spare the trail a quarter of itself has it in the
+   page, at the top. #}*/
+@media (height < 360px) {
+  :root[data-theme="squares"]:has(.trail) { --trail-height: 0px; }
+  :root[data-theme="squares"] .trail { position: static; }
+}
+
 /*{# --- Tablet and up ---
    Rows of tiles. #}*/
 @media (min-width: 680px) {
-  /*{# With nothing open, how the page works. The count is of the links of the
-     index, one a tile. The empty alternative text keeps a screen reader
-     from reading the hint as an item of the list of what is open. #}*/
-  :root[data-theme="squares"] .trail-index { counter-reset: tiles; }
-  :root[data-theme="squares"] .trail-index li { counter-increment: tiles; }
-  :root[data-theme="squares"] .trail-path:empty::before {
-    content: counter(tiles) " sections. Every square opens; the squares inside open further." / "";
-  }
   :root[data-theme="squares"] .spec > div:has(> dd > .entry-tags) { grid-template-columns: 5.5rem minmax(0, 1fr); }
   :root[data-theme="squares"] .entry-body > .spec:not(.courses) > div { grid-template-columns: 8.5rem minmax(0, 1fr); }
   :root[data-theme="squares"] .entry-body > .courses > div { grid-template-columns: 4.5rem minmax(0, 1fr); }
@@ -501,6 +542,7 @@
   :root[data-theme="squares"] .career-line { clear: both; }
 }
 @media (min-width: 1100px) {
+  :root[data-theme="squares"] .trail-tools > button { padding: 0 12px; letter-spacing: inherit; }
   :root[data-theme="squares"] .key-figures h2 { flex: none; padding: 0 12px 0 20px; }
   :root[data-theme="squares"] .key-figures ul { flex: 1; padding: 16px 20px; justify-content: space-between; }
   /*{# Rows of three. Twelve columns: 4 3 5, then 3 5 4, then 4 4 4, and again.
