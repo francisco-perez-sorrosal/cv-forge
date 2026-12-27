@@ -43,6 +43,12 @@ def _resolve_data_dir() -> Path | None:
 DATA_DIR = _resolve_data_dir()
 
 
+# The browser suite needs a Chromium download, so a run of `tests/` leaves it
+# out. Naming the directory, or a file in it, on the command line runs it:
+# pytest never ignores a path it was asked for.
+collect_ignore = ["browser"]
+
+
 # --- Tier 1: Synthetic fixtures (no disk I/O) ---
 
 
