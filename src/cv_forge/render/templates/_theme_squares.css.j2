@@ -502,7 +502,7 @@
 
 /*{# A window too short to spare the trail a quarter of itself has it in the
    page, at the top. #}*/
-@media (height < 360px) {
+@media (max-height: 359px) {
   :root[data-theme="squares"]:has(.trail) { --trail-height: 0px; }
   :root[data-theme="squares"] .trail { position: static; }
 }
