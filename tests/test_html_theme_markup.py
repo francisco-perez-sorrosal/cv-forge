@@ -1,0 +1,117 @@
+"""Tests for what the "markup" theme alone must keep.
+
+The theme's red pen exists twice. Its effects draw each mark with Rough.js,
+and its styles carry a picture of the same mark for a page whose script draws
+none. These tests hold the two files to each other and to the shared markup,
+as text: the state each side names, the shapes that have a place to be drawn
+in, the color of the pictures, the classes the effects look for.
+
+That a mark is drawn, follows the layout and is removed when the theme leaves
+needs a browser, and is not shown here.
+"""
+
+from __future__ import annotations
+
+import re
+
+from cv_forge.render.renderers import TEMPLATES_DIR
+from tests.support.html_page import not_among
+from tests.support.html_styles import theme_tokens
+
+THEME_ID = "markup"
+STYLES = (TEMPLATES_DIR / f"_theme_{THEME_ID}.css.j2").read_text()
+EFFECTS = (TEMPLATES_DIR / f"_theme_{THEME_ID}.js.j2").read_text()
+
+# Words a theme may write on the page by itself: they name controls and
+# states, never the person.
+INTERFACE_WORDS = [
+    "open",
+    "close",
+    "pull out",
+    "put back",
+    "start here",
+    "Nothing open yet",
+]
+
+
+def pen_states_set_by_effects() -> list[str]:
+    """Every value the effects give `data-pen` on the root."""
+    (assignment,) = re.findall(r"setAttribute\('data-pen',([^)]*)\)", EFFECTS)
+    return sorted(re.findall(r"'(\w+)'", assignment))
+
+
+def pen_states_read_by_styles() -> list[str]:
+    return sorted(set(re.findall(r'\[data-pen="(\w+)"\]', STYLES)))
+
+
+def shapes_drawn_by_effects() -> list[str]:
+    """The names under which the effects know how to draw a mark."""
+    return re.findall(r"^\s+(\w+): function \(pen, w, h, look\)", EFFECTS, re.MULTILINE)
+
+
+def shapes_placed_by_styles() -> list[str]:
+    return re.findall(r'\[data-pen-mark="(\w+)"\]', STYLES)
+
+
+def pen_pictures() -> dict[str, str]:
+    """Token name -> picture, for every pen mark the styles carry."""
+    return dict(re.findall(r'--(pen-\w+): url\("([^"]+)"\)', STYLES))
+
+
+def classes_effects_look_for() -> list[str]:
+    """Every class named in a selector the effects hand to the page."""
+    literals = re.findall(r"'([^']*)'", EFFECTS)
+    named = re.findall(r"(?:^|[\s,>+~(])\.([a-z][a-z-]*)", "\n".join(literals))
+    return sorted(set(named))
+
+
+def classes_the_page_can_carry() -> list[str]:
+    """Every class the shared templates can put on an element."""
+    markup = "".join(path.read_text() for path in TEMPLATES_DIR.glob("*.html.j2"))
+    return [
+        name
+        for group in re.findall(r'class="([^"]*)"', markup)
+        for name in group.split()
+    ]
+
+
+def words_written_by_styles() -> list[str]:
+    """Generated content that reads as words, not as a separator or a blank."""
+    written = re.findall(r'content:\s*"([^"]*)"', STYLES)
+    return [text for text in written if re.search(r"[A-Za-z]{2,}", text)]
+
+
+class TestPenDrawnTwice:
+    def test_effects_and_styles_name_the_same_pen_states(self):
+        assert pen_states_set_by_effects() == pen_states_read_by_styles()
+
+    def test_every_shape_the_effects_draw_has_a_place_in_the_styles(self):
+        drawn = shapes_drawn_by_effects()
+        assert drawn, "expected the effects to name the shapes they draw"
+        assert not_among(drawn, shapes_placed_by_styles()) == []
+
+    def test_pictures_are_drawn_in_the_color_of_the_pen(self):
+        pen = theme_tokens(STYLES, THEME_ID)["pen"].lstrip("#")
+        pictures = pen_pictures()
+        assert sorted(pictures) == ["pen-bracket", "pen-circle", "pen-line"]
+        strokes = {
+            name: re.findall(r"stroke='%23([0-9a-f]{6})'", picture)
+            for name, picture in pictures.items()
+        }
+        assert strokes == dict.fromkeys(pictures, [pen])
+
+    def test_pictures_give_way_once_the_effects_have_entered(self):
+        switched_off = re.findall(r'\[data-pen="drawn"\] \{([^}]*)\}', STYLES)
+        assert switched_off, "expected a rule for the drawn state"
+        cleared = set(re.findall(r"--(pen-\w+): none", switched_off[0]))
+        assert cleared == set(pen_pictures())
+
+
+class TestSharedMarkup:
+    def test_effects_look_only_for_classes_the_page_can_carry(self):
+        looked_for = classes_effects_look_for()
+        assert looked_for, "expected the effects to query the page by class"
+        assert not_among(looked_for, classes_the_page_can_carry()) == []
+
+    def test_styles_write_only_interface_words(self):
+        assert not_among(words_written_by_styles(), INTERFACE_WORDS) == []
