@@ -1,57 +1,537 @@
-/* ===================================================================
-   Theme "squares": Nested squares.
-   Flat color fields, each level a lighter square inside the one before it.
-   No borders, no shadows. Every selector starts with
-   :root[data-theme="squares"].
-   Text tokens (--ink*, --accent) keep 4.5:1 on --ground and every
-   --surface*, and --on-field-ink on --field-ink: tests compute it from
-   these values.
-   =================================================================== */
+/*{# Theme "squares": Nested squares, after Albers.
+   Every section is a flat field and every level of detail a lighter
+   square inside the one before it. Nothing is blurred or blended: a
+   `box-shadow` here is a hard inset band, one side of a square.
+   Every selector starts with :root[data-theme="squares"].
+
+   Colour is one family: OKLCH lightness 0.74, chroma 0.15, hue 26 to 90,
+   written as the sRGB it converts to. A field is --surface-<hue>-<step>:
+   1 the section, 2 its panel, 3 the squares in the panel, 4 to 6 the same
+   again one level down. Text is --ink or --ink-soft on a --surface*, or
+   --on-field-ink on --field-ink: tests compute those ratios from here. #}*/
 @font-face {
   font-family: "Jost"; font-style: normal; font-weight: 100 900; font-display: swap;
   src: url("assets/fonts/jost-5.3.1/jost-latin-wght-normal.woff2") format("woff2");
 }
 
 :root[data-theme="squares"] {
-  --ground: #f9f5ec;
-  --surface: #f6894f;
-  --surface-raised: #fbd9bf;
-  --surface-inner: #fdf0e4;
-  --ink: #171a2e;
-  --ink-soft: #2a2e47;
-  --accent: #171a2e;
-  --line: #171a2e;
-  --field-ink: #171a2e;
-  --on-field-ink: #f9f5ec;
-  --font-display: "Jost", "Century Gothic", "URW Gothic", "Avenir Next", system-ui, sans-serif;
+  --ground: #faf6ee;
+  --ink: #16192b;
+  --ink-soft: #282c42;
+  --accent: #16192b;
+  --line: #16192b;
+  --field-ink: #16192b;
+  --on-field-ink: #faf6ee;
+  /*{# First screen, and the squares of its figure. #}*/
+  --surface: #f58b4b;
+  --surface-sq1: #d9a00f;
+  --surface-sq2: #e7bf57;
+  --surface-sq3: #f1de99;
+  --surface-sq4: #f8f3d8;
+  --surface-26-1: #fb8278; --surface-26-2: #ffe0da; --surface-26-3: #fead99;
+  --surface-42-1: #f8875a; --surface-42-2: #fde1d5; --surface-42-3: #f9b189;
+  --surface-42-4: #fdece3; --surface-42-5: #fbcfb2; --surface-42-6: #fef7f2;
+  --surface-58-1: #f0903c; --surface-58-2: #fae3d1; --surface-58-3: #f1b77d;
+  --surface-74-1: #e29a1d; --surface-74-2: #f5e6ce; --surface-74-3: #e5be77;
+  --surface-74-4: #f7efe0; --surface-74-5: #ead7aa; --surface-74-6: #fbf8f1;
+  --surface-90-1: #cfa508; --surface-90-2: #efe8ce; --surface-90-3: #d5c577;
+  --font-display: "Jost", Futura, "Century Gothic", "URW Gothic", "Avenir Next", system-ui, sans-serif;
+  --font-body: var(--font-display);
+  --page-width: 1440px;
+  --gutter: clamp(10px, 2.5vw, 24px);
+  --trail-height: 50px;
+  --gap: 10px;
+  /*{# From the edge of the page to its content. #}*/
+  --edge: max(var(--gutter), calc((100% - var(--page-width)) / 2 + var(--gutter)));
 }
 
-/* The first screen is one field; the name fills it in capitals. */
+/*{# --- Page --- #}*/
+:root[data-theme="squares"] body { font-size: 1.0625rem; line-height: 1.5; }
+:root[data-theme="squares"] :is(.intro-lede, .entry-prose, .outcomes, .spec dd) { text-wrap: pretty; }
+:root[data-theme="squares"] a { text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+:root[data-theme="squares"] a:hover { text-decoration-thickness: 3px; }
+:root[data-theme="squares"] :is(:focus-visible, [data-target]) { outline: 3px solid var(--ink); }
+:root[data-theme="squares"] .skip-link { background: var(--field-ink); color: var(--on-field-ink); }
+/*{# Mid-morph the page holds still. The browser would otherwise scroll after
+   a tile the morph is still carrying, and the reader would lose their
+   place. #}*/
+:root[data-theme="squares"]:has([data-morphing]) body { overflow-anchor: none; }
+/*{# Small labels. One voice everywhere, at no specificity, so a field can
+   recolour its own. #}*/
+:root[data-theme="squares"] :where(.intro-kicker, .intro-facts dt, .key-figures h2, .highlight-label, .spec dt,
+    .entry-meta, .entry > details > summary, .intro-quote figcaption, .career-line, .colophon) {
+  font: 500 .75rem/1.35 var(--font-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink);
+}
+:root[data-theme="squares"] :is(.entry-tags, .intro-specialties) { gap: 6px; }
+:root[data-theme="squares"] :is(.entry-tags, .intro-specialties) li {
+  padding: 5px 10px 4px; border: 1.5px solid var(--ink); border-radius: 1em;
+  font: 500 .75rem/1.15 var(--font-mono);
+}
+
+/*{# --- Trail ---
+   The name and the index scroll away with the page (the negative `top`); the
+   row of tools stays, so what is open and how to close it are at hand. #}*/
+:root[data-theme="squares"] .trail {
+  top: -30px; gap: 6px 20px; min-height: 0; padding: 8px var(--edge);
+  border-bottom: 2px solid var(--ink);
+}
+:root[data-theme="squares"] .trail a { color: var(--ink); }
+:root[data-theme="squares"] .trail .trail-home { font: 700 1.0625rem/24px var(--font-display); }
+:root[data-theme="squares"] .trail-index { gap: 16px; font: 500 clamp(11.5px, .92vw, 13px)/24px var(--font-display); }
+:root[data-theme="squares"] .trail-tools {
+  flex: 1 1 100%; flex-wrap: nowrap; justify-content: flex-end; gap: 8px; min-height: 32px;
+  font: 500 11px/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: .06em;
+}
+:root[data-theme="squares"] .trail-path { flex: 1 1 0; flex-wrap: nowrap; gap: 0; }
+:root[data-theme="squares"] .trail-path li { flex: 0 4 auto; gap: 2px; min-width: 76px; }
+:root[data-theme="squares"] .trail-path li + li { min-width: 98px; }
+:root[data-theme="squares"] .trail-path li:last-child { flex-shrink: 1; font-weight: 700; }
+:root[data-theme="squares"] .trail-path li + li::before {
+  content: ""; flex: none; width: 6px; height: 6px; margin: 0 8px; background: var(--ink);
+}
+:root[data-theme="squares"] .trail-path a { max-width: none; padding: 0 4px; outline-offset: -3px; }
+:root[data-theme="squares"] .trail-path button {
+  flex: none; width: 24px; height: 24px; border-radius: 50%; color: var(--ink); font-size: 15px; outline-offset: -3px;
+}
+:root[data-theme="squares"] .trail-tools > button {
+  flex: none; min-height: 30px; padding: 0 12px; border: 1.5px solid var(--ink); border-radius: 999px;
+}
+:root[data-theme="squares"] .trail button { text-transform: inherit; letter-spacing: inherit; }
+:root[data-theme="squares"] .trail button:hover { background: var(--field-ink); color: var(--on-field-ink); }
+:root[data-theme="squares"] :is(.trail-count, .trail-status) { flex: none; color: var(--ink); }
+
+/*{# --- First screen ---
+   One field, the name in capitals. #}*/
 :root[data-theme="squares"] .intro {
-  max-width: none; background: var(--surface);
-  padding-left: max(var(--gutter), calc((100% - var(--page-width)) / 2 + var(--gutter)));
-  padding-right: max(var(--gutter), calc((100% - var(--page-width)) / 2 + var(--gutter)));
+  display: flow-root; max-width: none; margin: 0; padding: 26px var(--edge) 28px;
+  background: var(--surface);
 }
-:root[data-theme="squares"] .intro-name { font-weight: 800; text-transform: uppercase; letter-spacing: -0.02em; }
-:root[data-theme="squares"] .intro-title { font-weight: 500; }
-:root[data-theme="squares"] .intro-links .pdf-link {
-  padding: 8px 18px; border-radius: 99px; background: var(--field-ink);
-  color: var(--on-field-ink); text-decoration: none; font-family: var(--font-display); font-weight: 700;
+:root[data-theme="squares"] .intro-kicker { margin-bottom: 12px; }
+:root[data-theme="squares"] .intro-name {
+  margin-bottom: .18em; font: 800 clamp(2.75rem, 14.4vw, 7rem)/.86 var(--font-display);
+  letter-spacing: -.03em; text-transform: uppercase;
 }
-:root[data-theme="squares"] .fact { border-top: 0; padding: 12px; background: var(--surface-raised); }
-:root[data-theme="squares"] .key-figures a { border-top: 0; padding: 16px; background: var(--field-ink); color: var(--on-field-ink); }
-:root[data-theme="squares"] .key-figures .key-figure-label { color: var(--on-field-ink); }
-:root[data-theme="squares"] .key-figure-value { font-weight: 800; }
-:root[data-theme="squares"] .trail { border-bottom: 2px solid var(--ink); }
+:root[data-theme="squares"] .intro-name span { display: block; }
+:root[data-theme="squares"] .intro-title {
+  margin-bottom: 14px; font: 500 clamp(1.25rem, 2.2vw, 2rem)/1.1 var(--font-display);
+}
+:root[data-theme="squares"] .intro-specialties { margin-bottom: 14px; }
+:root[data-theme="squares"] .intro-lede { max-width: 34rem; margin-bottom: 20px; font-size: 1.0625rem; line-height: 1.45; }
 
-/* The overview: a wall of fields. Each level sits inside the one before it,
-   one step lighter. */
-:root[data-theme="squares"] .overview { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 10px; }
-:root[data-theme="squares"] .entry[data-level="1"] { border: 0; padding: 24px; min-height: 240px; }
-:root[data-theme="squares"] .entry[data-level="1"]:has(> details[open]) { min-height: 0; }
-:root[data-theme="squares"] .entry[data-level="1"] > .entry-title { font-size: 2.2rem; font-weight: 800; letter-spacing: -0.02em; }
-:root[data-theme="squares"] .entry[data-level="2"] { border: 0; padding: 20px; background: var(--surface-raised); }
-:root[data-theme="squares"] .entry[data-level="3"] { border: 0; padding: 16px; background: var(--surface-inner); }
-:root[data-theme="squares"] .entry > details > summary { text-transform: uppercase; letter-spacing: 0.08em; }
-:root[data-theme="squares"] .entry-tags li,
-:root[data-theme="squares"] .intro-specialties li { border-color: var(--ink); }
+/*{# The facts, as a homage to the square. The facts are siblings, so each
+   draws the squares around it itself: its own colour in the middle and
+   one hard inset band a side for every square it sits in (--k of them; a
+   band beyond --k collapses under the one before it). The last fact also
+   closes the squares underneath. Each band starts one pixel under the
+   one above, so no seam shows between two. #}*/
+:root[data-theme="squares"] .intro-facts {
+  --m: 12px; --rise: .5; --fact-pad: 14px;
+  display: flex; flex-direction: column; gap: 0; margin-bottom: 20px; background: var(--surface-sq1);
+}
+:root[data-theme="squares"] .fact {
+  --k: 0; --own: var(--surface-sq1); --end: 0;
+  --o1: calc(min(1, var(--k)) * var(--m)); --o2: calc(min(2, var(--k)) * var(--m));
+  --o3: calc(min(3, var(--k)) * var(--m)); --o4: calc(min(4, var(--k)) * var(--m));
+  --u: calc(var(--end) * var(--rise) * -1);
+  display: flex; flex-direction: column; justify-content: center; gap: 2px;
+  padding: 9px calc(var(--k) * var(--m) + var(--fact-pad)); border: 0; background: var(--own);
+  box-shadow:
+    inset var(--o1) 0 var(--surface-sq1), inset calc(var(--o1) * -1) 0 var(--surface-sq1), inset 0 calc(var(--o1) * var(--u)) var(--surface-sq1),
+    inset var(--o2) 0 var(--surface-sq2), inset calc(var(--o2) * -1) 0 var(--surface-sq2), inset 0 calc(var(--o2) * var(--u)) var(--surface-sq2),
+    inset var(--o3) 0 var(--surface-sq3), inset calc(var(--o3) * -1) 0 var(--surface-sq3), inset 0 calc(var(--o3) * var(--u)) var(--surface-sq3),
+    inset var(--o4) 0 var(--surface-sq4), inset calc(var(--o4) * -1) 0 var(--surface-sq4), inset 0 calc(var(--o4) * var(--u)) var(--surface-sq4);
+}
+:root[data-theme="squares"] .fact:nth-child(2) { --k: 1; --own: var(--surface-sq2); }
+:root[data-theme="squares"] .fact:nth-child(3) { --k: 2; --own: var(--surface-sq3); }
+:root[data-theme="squares"] .fact:nth-child(4) { --k: 3; --own: var(--surface-sq4); }
+:root[data-theme="squares"] .fact:nth-child(n+5) { --k: 4; }
+:root[data-theme="squares"] .fact + .fact { margin-top: -1px; padding-top: 10px; }
+:root[data-theme="squares"] .fact:last-child {
+  --end: 1; --own: var(--field-ink); flex: 1; justify-content: flex-start;
+  padding-top: 14px; padding-bottom: calc(var(--k) * var(--m) * var(--rise) + 14px);
+}
+:root[data-theme="squares"] .fact:last-child :is(dt, .fact-text, .fact-detail) { color: var(--on-field-ink); }
+:root[data-theme="squares"] .fact:last-child :focus-visible { outline-color: var(--on-field-ink); }
+:root[data-theme="squares"] .fact-text { font: 500 1.0625rem/1.15 var(--font-display); }
+:root[data-theme="squares"] .fact-detail { color: var(--ink); font-size: .875rem; line-height: 1.3; }
+:root[data-theme="squares"] .fact:is(:first-child, :last-child) .fact-text {
+  font-weight: 700; font-size: clamp(1.25rem, 2vw, 1.625rem); line-height: 1.05; letter-spacing: -.01em;
+}
+
+:root[data-theme="squares"] .intro-links {
+  gap: 8px; margin-bottom: 20px; font: 700 .9375rem/1 var(--font-display); letter-spacing: .02em;
+}
+:root[data-theme="squares"] .intro-links a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px;
+  border: 2px solid var(--ink); border-radius: 999px; color: var(--ink); text-decoration: none;
+}
+:root[data-theme="squares"] .intro-links :is(.pdf-link, a:hover) { background: var(--field-ink); color: var(--on-field-ink); }
+:root[data-theme="squares"] .intro-links .pdf-link:hover { background: none; color: var(--ink); }
+:root[data-theme="squares"] .intro-quote { max-width: 34rem; margin-bottom: 20px; font-style: normal; }
+:root[data-theme="squares"] .intro-quote blockquote { font: 500 1.25rem/1.2 var(--font-display); text-wrap: balance; }
+:root[data-theme="squares"] .intro-quote figcaption { margin-top: 6px; }
+:root[data-theme="squares"] .career-line { gap: 4px 22px; padding-top: 12px; border-top: 2px solid var(--ink); }
+:root[data-theme="squares"] .career-line li { display: flex; align-items: baseline; gap: 8px; }
+:root[data-theme="squares"] .career-line li::before { content: ""; flex: none; width: 7px; height: 7px; background: var(--ink); }
+:root[data-theme="squares"] .career-line time { flex: none; }
+:root[data-theme="squares"] .career-line a { color: var(--ink); text-decoration: none; }
+
+/*{# --- Key figures ---
+   The one ink field of the overview. #}*/
+:root[data-theme="squares"] main { gap: var(--gap); padding: var(--gap) 0 56px; }
+:root[data-theme="squares"] :is(.key-figures, .overview) { padding: 0 var(--gutter); }
+:root[data-theme="squares"] .key-figures {
+  display: flex; flex-wrap: wrap; align-items: center;
+  background: var(--field-ink) content-box; color: var(--on-field-ink);
+}
+:root[data-theme="squares"] .key-figures h2 { padding: 16px 20px 0; flex: 1 1 100%; color: var(--on-field-ink); }
+:root[data-theme="squares"] .key-figures ul { display: flex; flex-wrap: wrap; gap: 6px 44px; margin: 0; padding: 6px 20px 18px; }
+:root[data-theme="squares"] .key-figures a {
+  display: flex; align-items: baseline; gap: 10px; padding: 0; border: 0; color: var(--on-field-ink);
+}
+:root[data-theme="squares"] .key-figures a:hover .key-figure-label { text-decoration: underline; }
+:root[data-theme="squares"] .key-figures :focus-visible { outline-color: var(--on-field-ink); }
+:root[data-theme="squares"] .key-figure-value { font: 800 clamp(2.25rem, 4.4vw, 3.5rem)/1 var(--font-display); letter-spacing: -.02em; }
+:root[data-theme="squares"] .key-figure-label { color: var(--on-field-ink); font-size: .9375rem; line-height: 1.2; }
+
+/*{# --- Tiles ---
+   The overview, the roles of a section and the projects of a role are each a
+   list of tiles. A tile keeps its text at its home width (--home, read off
+   the list in container units), so when a neighbour opens and this tile's
+   field takes the columns it left, nothing inside it moves or wraps again. #}*/
+:root[data-theme="squares"] :is(.overview, .roles, .projects) {
+  container-type: inline-size; align-items: stretch; gap: var(--gap);
+}
+:root[data-theme="squares"] .overview { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+:root[data-theme="squares"] .overview > .entry {
+  --span: 12; --to-end: 12; --to-start: 12;
+  --home: calc((100cqw + var(--gap)) * var(--span) / 12 - var(--gap));
+  grid-column: span var(--span);
+}
+:root[data-theme="squares"] :is(.roles, .projects) > li { --home: 100cqw; display: grid; min-width: 0; }
+
+:root[data-theme="squares"] .entry {
+  --face: calc(var(--home) - 2 * var(--pad));
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  padding: var(--pad); border: 0; background: var(--field);
+}
+:root[data-theme="squares"] .entry > * { width: min(100%, var(--face)); }
+/*{# A closed tile keeps its control at the bottom. Only a closed one: an open
+   tile must not rearrange itself while the morph changes its height. #}*/
+:root[data-theme="squares"] .entry > details:not([open]) { margin-top: auto; }
+
+/*{# Levels. For each: its field, the panel it opens, the squares inside that
+   panel. #}*/
+:root[data-theme="squares"] .entry[data-level="1"] {
+  --pad: 20px; --inset: 20px; --g: 56px;
+  --f1: var(--surface-58-1); --p1: var(--surface-58-2); --f2: var(--surface-58-3);
+  --field: var(--f1); --panel: var(--p1); --inner: var(--f2); --core: var(--p2, var(--p1));
+}
+:root[data-theme="squares"] .entry[data-level="2"] {
+  --pad: 18px; --inset: 16px; --g: 40px;
+  --field: var(--f2); --panel: var(--p2, var(--p1)); --inner: var(--f3, var(--f2)); --core: var(--p3, var(--p1));
+}
+:root[data-theme="squares"] .entry[data-level="3"] {
+  --pad: 16px; --inset: 14px; --g: 28px;
+  --field: var(--f3, var(--f2)); --panel: var(--p3, var(--p1));
+}
+:root[data-theme="squares"] :is(#skills, #interests) { --f1: var(--surface-26-1); --p1: var(--surface-26-2); --f2: var(--surface-26-3); }
+:root[data-theme="squares"] :is(#experience, #education, #languages) {
+  --f1: var(--surface-42-1); --p1: var(--surface-42-2); --f2: var(--surface-42-3);
+  --p2: var(--surface-42-4); --f3: var(--surface-42-5); --p3: var(--surface-42-6);
+}
+:root[data-theme="squares"] :is(#research, #courses) {
+  --f1: var(--surface-74-1); --p1: var(--surface-74-2); --f2: var(--surface-74-3);
+  --p2: var(--surface-74-4); --f3: var(--surface-74-5); --p3: var(--surface-74-6);
+}
+:root[data-theme="squares"] :is(#profile, #activities) { --f1: var(--surface-90-1); --p1: var(--surface-90-2); --f2: var(--surface-90-3); }
+
+/*{# Face. #}*/
+:root[data-theme="squares"] .entry[data-level="1"] > .entry-title {
+  display: flow-root; min-height: 36px;
+  font: 800 clamp(1.75rem, 2.4vw, 2.125rem)/1 var(--font-display); letter-spacing: -.02em;
+}
+:root[data-theme="squares"] .entry:has(> details:not([open]) > summary:hover) > .entry-title {
+  text-decoration: underline .09em; text-underline-offset: .12em;
+}
+/*{# Emblems. Circles, squares and triangles, in ink and paper. #}*/
+:root[data-theme="squares"] .entry[data-level="1"] > .entry-title::before {
+  content: ""; float: right; width: 36px; height: 36px; margin: 0 0 -8px 12px;
+  background: var(--emblem) center / contain no-repeat;
+}
+:root[data-theme="squares"] #profile { --emblem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='%2316192b'%3E%3Ccircle cx='24' cy='13' r='11'/%3E%3Cpath fill='%23faf6ee' d='M2 46a22 22 0 0 1 44 0z'/%3E%3C/svg%3E"); }
+:root[data-theme="squares"] #experience { --emblem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='%2316192b'%3E%3Cpath d='M2 32h14v14H2zM17 17h14v14H17z'/%3E%3Cpath fill='%23faf6ee' d='M32 2h14v14H32z'/%3E%3C/svg%3E"); }
+:root[data-theme="squares"] #research { --emblem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='%2316192b'%3E%3Ccircle cx='24' cy='24' r='22'/%3E%3Cpath fill='%23faf6ee' d='M24 9 38 34H10z'/%3E%3C/svg%3E"); }
+:root[data-theme="squares"] #patents { --emblem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='%2316192b'%3E%3Cpath d='M2 2h32v32H2z'/%3E%3Ccircle fill='%23faf6ee' cx='32' cy='32' r='14'/%3E%3Cpath d='M32 23l8 14H24z'/%3E%3C/svg%3E"); }
+:root[data-theme="squares"] #skills { --emblem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='%2316192b'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M26 46V26a20 20 0 0 1 20 20z'/%3E%3Cpath fill='%23faf6ee' d='M26 2h20v20H26zM2 46l10-20 10 20z'/%3E%3C/svg%3E"); }
+:root[data-theme="squares"] #education { --emblem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='%2316192b'%3E%3Cpath d='M24 2 46 22H2zM8 26h32v20H8z'/%3E%3Ccircle fill='%23faf6ee' cx='24' cy='36' r='6'/%3E%3C/svg%3E"); }
+:root[data-theme="squares"] #courses { --emblem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='%2316192b'%3E%3Ccircle cx='24' cy='17' r='15'/%3E%3Cpath d='M13 30h22L24 46z'/%3E%3Cpath fill='%23faf6ee' d='M18 11h12v12H18z'/%3E%3C/svg%3E"); }
+:root[data-theme="squares"] #leadership { --emblem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='%2316192b'%3E%3Cpath d='M28 4 46 24 28 44z'/%3E%3Cg fill='%23faf6ee'%3E%3Ccircle cx='16' cy='24' r='6'/%3E%3Ccircle cx='7' cy='10' r='5'/%3E%3Ccircle cx='7' cy='38' r='5'/%3E%3C/g%3E%3C/svg%3E"); }
+:root[data-theme="squares"] #activities { --emblem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='%2316192b'%3E%3Ccircle cx='15' cy='10' r='8'/%3E%3Cpath d='M15 20 28 46H2z'/%3E%3Cpath fill='%23faf6ee' d='M26 26h20v20H26z'/%3E%3C/svg%3E"); }
+:root[data-theme="squares"] #languages { --emblem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='%2316192b'%3E%3Ccircle cx='17' cy='17' r='15'/%3E%3Cpath d='M6 26 2 42l16-11z'/%3E%3Cg fill='%23faf6ee'%3E%3Ccircle cx='33' cy='31' r='13'/%3E%3Cpath d='M42 38l4 8-13-3z'/%3E%3C/g%3E%3C/svg%3E"); }
+:root[data-theme="squares"] #interests { --emblem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='%2316192b'%3E%3Cpath d='M2 46 19 14l17 32z'/%3E%3Cg fill='%23faf6ee'%3E%3Cpath d='M22 46l12-22 12 22z'/%3E%3Ccircle cx='38' cy='10' r='8'/%3E%3C/g%3E%3C/svg%3E"); }
+
+:root[data-theme="squares"] .entry[data-level="2"] > .entry-title { font: 700 1.3125rem/1.12 var(--font-display); letter-spacing: -.01em; }
+:root[data-theme="squares"] .entry[data-level="3"] > .entry-title { font: 700 1.0625rem/1.18 var(--font-display); }
+:root[data-theme="squares"] .entry-org { font: 600 .9375rem/1.3 var(--font-display); text-transform: none; letter-spacing: 0; }
+:root[data-theme="squares"] :is(.entry-highlights, .outcomes) { gap: 6px; font-size: .9375rem; line-height: 1.35; }
+:root[data-theme="squares"] :is(.entry-highlights, .outcomes) li { position: relative; padding-left: 16px; }
+:root[data-theme="squares"] :is(.entry-highlights, .outcomes) li::before {
+  content: ""; position: absolute; left: 0; top: .42em; width: 7px; height: 7px; background: var(--ink);
+}
+:root[data-theme="squares"] .highlight-label { margin-right: 2px; font-size: .6875rem; }
+:root[data-theme="squares"] .highlight-text { font-weight: 600; }
+:root[data-theme="squares"] .highlight-detail { color: var(--ink); font-size: inherit; }
+:root[data-theme="squares"] .entry-prose { max-width: 46rem; font-size: .9375rem; line-height: 1.4; }
+/*{# Figures in text. A number inside a sentence stands on the colour of its
+   section. #}*/
+:root[data-theme="squares"] .entry .figure { padding: 0 .22em; background: var(--f1); }
+
+/*{# The control and the corner figure. Closed, the control carries the figure
+   of the corner: one square for each level the tile can open, the sign
+   in the innermost. The inner square swells under the pointer or the
+   focus: it is the part that will grow. The focus frame of a closed tile
+   is drawn inside its field, where it shows on any colour. #}*/
+:root[data-theme="squares"] .entry > details > summary {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: var(--g);
+}
+:root[data-theme="squares"] .entry > details > summary::after {
+  --r: 1; --r1: calc(var(--g) * .1 * var(--r)); --r2: calc(var(--g) * .16 * var(--r));
+  content: "+"; flex: none; display: grid; place-items: center;
+  width: var(--g); height: var(--g); background: var(--panel); color: var(--ink);
+  font: 700 14px/1 var(--font-mono); letter-spacing: 0;
+  transform-origin: 100% 100%;
+  transition: box-shadow .18s cubic-bezier(.2, .7, .2, 1), padding .18s cubic-bezier(.2, .7, .2, 1);
+}
+:root[data-theme="squares"] .entry[data-depth="2"] > details > summary::after {
+  padding: calc(var(--r1) * 3) calc(var(--r1) * 2) var(--r1); background: var(--inner);
+  box-shadow: inset 0 var(--r1) 0 calc(var(--r1) * 2) var(--panel);
+}
+:root[data-theme="squares"] .entry[data-depth="3"] > details > summary::after {
+  padding: calc(var(--r2) * 3) calc(var(--r2) * 2) var(--r2); background: var(--core);
+  box-shadow: inset 0 var(--r1) 0 calc(var(--r1) * 2) var(--panel), inset 0 var(--r2) 0 calc(var(--r2) * 2) var(--inner);
+}
+:root[data-theme="squares"] .entry > details:not([open]) > summary:is(:hover, :focus-visible)::after { --r: .72; }
+:root[data-theme="squares"] .entry:has(> details:not([open]) > summary:focus-visible) { outline: 3px solid var(--ink); outline-offset: -8px; }
+:root[data-theme="squares"] .entry > details:not([open]) > summary:focus-visible { outline: none; }
+
+/*{# The figure arrives and gathers. It grows out of the corner when its tile
+   is first seen and gathers itself again when the tile closes. The
+   effects module sets `data-glyph`; without it the figure simply stands
+   there. #}*/
+:root[data-theme="squares"] .entry[data-glyph="wait"] > details:not([open]) > summary::after { transform: scale(0); }
+:root[data-theme="squares"] .entry[data-glyph="in"] > details:not([open]) > summary::after { animation: squares-glyph-in .4s cubic-bezier(.2, .7, .2, 1) backwards; }
+:root[data-theme="squares"] .entry[data-glyph="back"] > details:not([open]) > summary::after { animation: squares-glyph-back .3s cubic-bezier(.2, .7, .2, 1) backwards; }
+@keyframes squares-glyph-in { from { transform: scale(0); } }
+@keyframes squares-glyph-back { from { transform: scale(2.4); } }
+
+/*{# --- Open tile ---
+   The row is its own, and the panel is the next square in. #}*/
+:root[data-theme="squares"] .entry[data-level]:has(> details[open]) { align-items: stretch; padding-inline: var(--inset); }
+:root[data-theme="squares"] .entry:has(> details[open]) > * { width: auto; }
+:root[data-theme="squares"] .entry:has(> details[open]) > :not(details),
+:root[data-theme="squares"] .entry > details[open] > summary { margin-inline: calc(var(--pad) - var(--inset)); }
+:root[data-theme="squares"] .entry[data-level="1"]:has(> details[open]) > .entry-highlights {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 6px 32px;
+}
+:root[data-theme="squares"] .entry > details[open] > summary {
+  display: inline-flex; align-items: center; width: fit-content; min-height: 32px;
+  padding: 4px 6px 4px 12px; border: 1.5px solid var(--ink); border-radius: 16px;
+}
+:root[data-theme="squares"] .entry > details[open] > summary::after {
+  content: "\00D7"; width: 22px; height: 22px; padding: 0; background: none; box-shadow: none; color: inherit;
+  font: 400 1.125rem/1 var(--font-body);
+}
+:root[data-theme="squares"] .entry > details[open] > summary:hover { background: var(--field-ink); color: var(--on-field-ink); }
+:root[data-theme="squares"] .entry-body {
+  display: flex; flex-wrap: wrap; gap: var(--gap); margin-top: 12px; padding: var(--pad); background: var(--panel);
+}
+:root[data-theme="squares"] .entry-body > * { flex: 1 1 100%; min-width: 0; }
+:root[data-theme="squares"] .entry-body > .block { flex-basis: 21rem; }
+:root[data-theme="squares"] .entry-body > :is(#publications, #reviewer, #conferences) { flex-basis: 100%; }
+
+/*{# --- Panels --- #}*/
+/*{# Squares of a role's step. A titled group, a patent, a degree, a language. #}*/
+:root[data-theme="squares"] :is(.block, .patent, .degree, .languages > li) {
+  display: grid; align-content: start; gap: 10px; padding: 18px; background: var(--inner);
+}
+:root[data-theme="squares"] :is(.patents, .degrees, .languages) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: var(--gap);
+}
+:root[data-theme="squares"] :is(.patent, .degree, .languages > li) { gap: 4px; }
+:root[data-theme="squares"] :is(.block-title, .patent-title, .degree-name) {
+  font: 700 1.3125rem/1.12 var(--font-display); letter-spacing: -.01em;
+}
+:root[data-theme="squares"] :is(.patent-title, .degree-name) { font-size: 1.125rem; line-height: 1.2; }
+:root[data-theme="squares"] :where(.publication, .patent, .degree, .course) > :where(:not(.publication-title, .patent-title, .degree-name, .course-name)),
+:root[data-theme="squares"] :where(.row-detail, .row-link) { color: var(--ink); font-size: .875rem; line-height: 1.35; }
+:root[data-theme="squares"] :is(.patent-number, .patent-date, .degree-period, .publication-venue, .publication-date, .publication-citations, .languages .row-detail) {
+  font: 500 .75rem/1.35 var(--font-mono); text-transform: uppercase; letter-spacing: .06em;
+}
+:root[data-theme="squares"] :is(.patent-status, .row-mark, .skill-level) {
+  display: inline-block; width: fit-content; padding: 4px 9px 3px; border-radius: 1em;
+  background: var(--field-ink); color: var(--on-field-ink);
+  font: 500 .6875rem/1.15 var(--font-mono); text-transform: uppercase; letter-spacing: .06em;
+}
+:root[data-theme="squares"] .patent-status { margin-top: 6px; }
+
+:root[data-theme="squares"] .spec { gap: 12px; }
+:root[data-theme="squares"] .spec > div { grid-template-columns: minmax(0, 1fr); gap: 4px 16px; }
+:root[data-theme="squares"] .spec dt { padding-top: .3em; }
+:root[data-theme="squares"] .skill-level { display: block; margin-top: 4px; }
+:root[data-theme="squares"] .spec dd { font-size: .9375rem; line-height: 1.45; max-width: 52rem; }
+
+/*{# Rows. A rule above each, the title in the display face. #}*/
+:root[data-theme="squares"] .rows:not(.languages) { display: block; }
+:root[data-theme="squares"] .rows:not(.languages) > li,
+:root[data-theme="squares"] .publication,
+:root[data-theme="squares"] .courses > div { padding: 9px 0; border-top: 1px solid var(--ink); break-inside: avoid; }
+:root[data-theme="squares"] .row-title { font: 600 1rem/1.25 var(--font-display); }
+:root[data-theme="squares"] .languages .row-title { font: 700 1.3125rem/1.12 var(--font-display); letter-spacing: -.01em; }
+:root[data-theme="squares"] .row-detail { display: block; }
+:root[data-theme="squares"] .rows > li:has(> .row-mark) .row-detail { display: inline; }
+:root[data-theme="squares"] .row-mark { margin-left: 6px; vertical-align: 1px; }
+:root[data-theme="squares"] .row-link { display: block; width: fit-content; font-family: var(--font-mono); font-size: .75rem; }
+
+/*{# Publications. The square beside each has the area of its citations. #}*/
+:root[data-theme="squares"] .publications { gap: 0; }
+:root[data-theme="squares"] .publication {
+  position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; padding-left: 60px;
+}
+:root[data-theme="squares"] .publication-title::before {
+  content: ""; position: absolute; left: 0; top: 13px; aspect-ratio: 1; background: var(--ink);
+  width: calc(8px + 36px * var(--share, 0));
+  width: calc(6px + 40px * sqrt(var(--share, 0)));
+}
+:root[data-theme="squares"] .publication-title { flex: 1 1 100%; font: 600 1.0625rem/1.25 var(--font-display); }
+:root[data-theme="squares"] .publication-citations { margin-left: auto; }
+:root[data-theme="squares"] .publication-citations .figure { padding: 0; background: none; font: 700 1.375rem/1 var(--font-display); letter-spacing: 0; }
+:root[data-theme="squares"] .publication-source { flex: 1 1 100%; }
+:root[data-theme="squares"] .publication-source::before { content: "\2192\00A0"; display: inline-block; }
+
+/*{# Courses. #}*/
+:root[data-theme="squares"] .courses { gap: 0; }
+:root[data-theme="squares"] .courses dt { padding: 0; font: 700 1.25rem/1.2 var(--font-display); letter-spacing: 0; }
+:root[data-theme="squares"] .courses dd { max-width: none; }
+:root[data-theme="squares"] .courses ul { display: block; }
+:root[data-theme="squares"] .course { padding: 3px 0; break-inside: avoid; }
+:root[data-theme="squares"] .course-name { font-weight: 600; }
+:root[data-theme="squares"] .course > :not(.course-name) { margin-left: 4px; font-family: var(--font-mono); font-size: .75rem; }
+:root[data-theme="squares"] .course > :not(.course-name) + :not(.course-name)::before,
+:root[data-theme="squares"] .publication-date::before { content: "\00B7\00A0"; }
+:root[data-theme="squares"] #profile .entry-prose { max-width: 74rem; font: 500 1.125rem/1.42 var(--font-display); }
+
+/*{# --- Footer --- #}*/
+:root[data-theme="squares"] .colophon {
+  max-width: none; padding: 26px var(--edge) 36px; border: 0;
+  background: var(--field-ink); color: var(--on-field-ink);
+}
+:root[data-theme="squares"] .colophon a { color: var(--on-field-ink); }
+:root[data-theme="squares"] .colophon :focus-visible { outline-color: var(--on-field-ink); }
+
+/*{# --- Narrow ---
+   One column, thin frames. #}*/
+@media (max-width: 679px) {
+  :root[data-theme="squares"]:has(.trail-path li) { --trail-height: 76px; }
+  :root[data-theme="squares"] body { --gap: 6px; }
+  :root[data-theme="squares"] .trail-tools { flex-wrap: wrap; gap: 4px 6px; }
+  :root[data-theme="squares"] .trail-tools > button { padding: 0 9px; letter-spacing: .02em; }
+  :root[data-theme="squares"] .trail-path:not(:empty) { flex-basis: 100%; min-height: 24px; }
+  :root[data-theme="squares"] .intro { padding-top: 18px; }
+  :root[data-theme="squares"] .intro-lede { font-size: .9375rem; line-height: 1.4; }
+  :root[data-theme="squares"] .intro-links a { min-height: 40px; padding: 0 15px; }
+  :root[data-theme="squares"] .key-figures ul { gap: 6px 28px; }
+  :root[data-theme="squares"] .entry[data-level="1"] { --pad: 14px; --inset: 6px; --g: 48px; }
+  :root[data-theme="squares"] .entry[data-level="2"] { --pad: 12px; --inset: 6px; --g: 36px; }
+  :root[data-theme="squares"] .entry[data-level="3"] { --pad: 11px; --inset: 6px; --g: 26px; }
+  :root[data-theme="squares"] .entry-body { padding: 9px; }
+  :root[data-theme="squares"] :is(.block, .patent, .degree, .languages > li) { padding: 12px; }
+  :root[data-theme="squares"] .publication { padding-left: 44px; }
+  :root[data-theme="squares"] .publication-title::before { width: calc(5px + 28px * sqrt(var(--share, 0))); }
+}
+
+/*{# --- Tablet and up ---
+   Rows of tiles. #}*/
+@media (min-width: 680px) {
+  /*{# With nothing open, how the page works. The count is of the links of the
+     index, one a tile. The empty alternative text keeps a screen reader
+     from reading the hint as an item of the list of what is open. #}*/
+  :root[data-theme="squares"] .trail-index { counter-reset: tiles; }
+  :root[data-theme="squares"] .trail-index li { counter-increment: tiles; }
+  :root[data-theme="squares"] .trail-path:empty::before {
+    content: counter(tiles) " sections. Every square opens; the squares inside open further." / "";
+  }
+  :root[data-theme="squares"] .spec > div:has(> dd > .entry-tags) { grid-template-columns: 5.5rem minmax(0, 1fr); }
+  :root[data-theme="squares"] .entry-body > .spec:not(.courses) > div { grid-template-columns: 8.5rem minmax(0, 1fr); }
+  :root[data-theme="squares"] .entry-body > .courses > div { grid-template-columns: 4.5rem minmax(0, 1fr); }
+  :root[data-theme="squares"] .courses ul { columns: 2 19rem; column-gap: 28px; }
+  :root[data-theme="squares"] #reviewer .rows { columns: 2 21rem; column-gap: 28px; }
+  :root[data-theme="squares"] #conferences .rows { columns: 3 14rem; column-gap: 28px; }
+  :root[data-theme="squares"] #profile .entry-prose { columns: 2 24rem; column-gap: 36px; }
+}
+/*{# Rows of two. When a tile opens, its neighbour in the row takes the whole
+   row and keeps its text where it was: on the left, or on the right. #}*/
+@media (min-width: 680px) and (max-width: 1099px) {
+  :root[data-theme="squares"] .overview > .entry { --span: 6; --to-start: 6; }
+  :root[data-theme="squares"] .overview > :nth-child(even) { --to-start: 12; }
+  :root[data-theme="squares"] .overview > :nth-child(odd):last-child { --span: 12; --to-start: 12; }
+  :root[data-theme="squares"] .overview > .entry:where(:nth-child(odd)):where(:has(+ .entry > details[open])) { grid-column: span var(--to-end); }
+  :root[data-theme="squares"] .overview > .entry:where(:nth-child(odd)):where(:has(> details[open])) + .entry { grid-column: span var(--to-start); align-items: flex-end; }
+}
+@media (min-width: 900px) {
+  :root[data-theme="squares"] :is(.roles, .projects) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root[data-theme="squares"] :is(.roles, .projects) > li { --home: calc(50cqw - var(--gap) / 2); }
+  :root[data-theme="squares"] :is(.roles, .projects) > li:nth-child(odd):last-child { --home: 100cqw; }
+  :root[data-theme="squares"] :is(.roles, .projects) > li:is(:nth-child(odd):last-child, :has(> .entry > details[open]), :nth-child(odd):has(+ li > .entry > details[open])),
+  :root[data-theme="squares"] :is(.roles, .projects) > li:nth-child(odd):has(> .entry > details[open]) + li { grid-column: 1 / -1; }
+  :root[data-theme="squares"] :is(.roles, .projects) > li:nth-child(odd):has(> .entry > details[open]) + li > .entry:not(:has(> details[open])) { align-items: flex-end; }
+}
+
+/*{# --- Wide ---
+   The name beside the figure, three tiles to a row. #}*/
+@media (min-width: 1000px) {
+  :root[data-theme="squares"] .intro { --fig: min(34rem, 38vw); }
+  :root[data-theme="squares"] .intro > :is(.intro-kicker, .intro-name, .intro-title, .intro-specialties, .intro-lede, .intro-links) {
+    float: left; clear: left; width: calc(100% - var(--fig) - 40px);
+  }
+  :root[data-theme="squares"] .intro-name { font-size: clamp(3rem, 8.2vw, 7.75rem); }
+  :root[data-theme="squares"] .intro-facts {
+    --m: calc(var(--fig) / 12); --rise: .3; --fact-pad: calc(var(--m) * .38);
+    width: var(--fig); min-height: var(--fig); margin: 30px 0 24px auto;
+  }
+  :root[data-theme="squares"] .fact { min-height: calc(var(--m) * 1.7); }
+  :root[data-theme="squares"] .intro-quote { width: var(--fig); margin-left: auto; }
+  :root[data-theme="squares"] .career-line { clear: both; }
+}
+@media (min-width: 1100px) {
+  :root[data-theme="squares"] .key-figures h2 { flex: none; padding: 0 12px 0 20px; }
+  :root[data-theme="squares"] .key-figures ul { flex: 1; padding: 16px 20px; justify-content: space-between; }
+  /*{# Rows of three. Twelve columns: 4 3 5, then 3 5 4, then 4 4 4, and again.
+     --to-end is a tile's span when it runs on to the end of its row,
+     --to-start when it runs back to the start. A last row of two or of one
+     still fills the twelve. #}*/
+  :root[data-theme="squares"] .overview > :nth-child(9n+1) { --span: 4; --to-end: 12; --to-start: 4; }
+  :root[data-theme="squares"] .overview > :nth-child(9n+2) { --span: 3; --to-end: 8; --to-start: 7; }
+  :root[data-theme="squares"] .overview > :nth-child(9n+3) { --span: 5; --to-end: 5; --to-start: 12; }
+  :root[data-theme="squares"] .overview > :nth-child(9n+4) { --span: 3; --to-end: 12; --to-start: 3; }
+  :root[data-theme="squares"] .overview > :nth-child(9n+5) { --span: 5; --to-end: 9; --to-start: 8; }
+  :root[data-theme="squares"] .overview > :nth-child(9n+6) { --span: 4; --to-end: 4; --to-start: 12; }
+  :root[data-theme="squares"] .overview > :nth-child(9n+7) { --span: 4; --to-end: 12; --to-start: 4; }
+  :root[data-theme="squares"] .overview > :nth-child(9n+8) { --span: 4; --to-end: 8; --to-start: 8; }
+  :root[data-theme="squares"] .overview > :nth-child(9n) { --span: 4; --to-end: 4; --to-start: 12; }
+  :root[data-theme="squares"] .overview > :nth-child(3n+1):nth-last-child(2) { --span: 4; --to-start: 4; }
+  :root[data-theme="squares"] .overview > :nth-child(3n+2):last-child { --span: 8; --to-start: 12; }
+  :root[data-theme="squares"] .overview > :nth-child(3n+1):last-child { --span: 12; --to-start: 12; }
+  /*{# Beside an open tile. An open tile takes a row of its own. The tiles it
+     leaves stay where they were: the one before it runs on to the end of
+     the row, the one after it runs back to the start, and each keeps its
+     text in its own columns. #}*/
+  :root[data-theme="squares"] .overview > .entry:where(:not(:nth-child(3n))):where(:has(+ .entry > details[open])) { grid-column: span var(--to-end); }
+  :root[data-theme="squares"] .overview > .entry:where(:not(:nth-child(3n))):where(:has(> details[open])) + .entry { grid-column: span var(--to-start); align-items: flex-end; }
+  :root[data-theme="squares"] .overview > .entry:where(:not(:nth-child(3n))):where(:has(> details[open])) + .entry:where(:not(:nth-child(3n))):where(:has(+ .entry > details[open])) {
+    grid-column: 1 / -1; align-items: flex-start;
+    padding-left: calc(var(--pad) + (100cqw + var(--gap)) * (var(--to-start) - var(--span)) / 12);
+  }
+}
+:root[data-theme="squares"] .overview > .entry:has(> details[open]) { grid-column: 1 / -1; }
