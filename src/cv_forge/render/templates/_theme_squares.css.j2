@@ -47,7 +47,7 @@
 
 /*{# --- Page --- #}*/
 :root[data-theme="squares"] body { font-size: 1.0625rem; line-height: 1.5; }
-:root[data-theme="squares"] :is(.intro-lede, .entry-prose, .outcomes, .spec dd) { text-wrap: pretty; }
+:root[data-theme="squares"] :is(.intro-lede, .fact-detail, .entry-prose, .outcomes, .spec dd) { text-wrap: pretty; }
 :root[data-theme="squares"] a { text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 :root[data-theme="squares"] a:hover { text-decoration-thickness: 3px; }
 :root[data-theme="squares"] :is(:focus-visible, [data-target]) { outline: 3px solid var(--ink); }
@@ -129,22 +129,29 @@
 :root[data-theme="squares"] .trail-status:not(:empty) { padding: 5px 10px; background: var(--field-ink); color: var(--on-field-ink); }
 
 /*{# --- First screen ---
-   One field, the name in capitals. #}*/
+   One field, the name in capitals. --col is the width of the column the
+   name stands in, read off the field itself. #}*/
 :root[data-theme="squares"] .intro {
-  display: flow-root; max-width: none; margin: 0; padding: 26px var(--edge) 28px;
+  --col: 100cqw;
+  container-type: inline-size; display: flow-root; max-width: none; margin: 0; padding: 26px var(--edge) 28px;
   background: var(--surface);
 }
 :root[data-theme="squares"] .intro-kicker { margin-bottom: 12px; }
+/*{# The name is cut to its column. The family name is the longer line: 8.6
+   times the size of its letters in this face, and up to 9 in the faces that
+   may stand in for it, so a ninth of the column keeps it on one line. Under
+   a reader's own letter spacing it breaks after its hyphen, never inside a
+   word. #}*/
 :root[data-theme="squares"] .intro-name {
-  margin-bottom: .18em; font: 800 clamp(2.75rem, 14.4vw, 7rem)/.86 var(--font-display);
+  margin-bottom: .18em; font: 800 calc(var(--col) / 9)/.86 var(--font-display);
   letter-spacing: -.03em; text-transform: uppercase;
 }
 :root[data-theme="squares"] .intro-name span { display: block; }
 :root[data-theme="squares"] .intro-title {
-  margin-bottom: 14px; font: 500 clamp(1.25rem, 2.2vw, 2rem)/1.1 var(--font-display);
+  margin-bottom: 14px; font: 500 clamp(1.25rem, 2.6vw, 2.5rem)/1.1 var(--font-display);
 }
 :root[data-theme="squares"] .intro-specialties { margin-bottom: 14px; }
-:root[data-theme="squares"] .intro-lede { max-width: 34rem; margin-bottom: 20px; font-size: 1.0625rem; line-height: 1.45; }
+:root[data-theme="squares"] .intro-lede { max-width: 34rem; margin-bottom: 20px; font-size: clamp(1.0625rem, 1.4vw, 1.25rem); line-height: 1.45; }
 
 /*{# The facts, as a homage to the square. The facts are siblings, so each
    draws the squares around it itself: its own colour in the middle and
@@ -219,7 +226,7 @@
 }
 :root[data-theme="squares"] .key-figures a:hover .key-figure-label { text-decoration: underline; }
 :root[data-theme="squares"] .key-figures :focus-visible { outline-color: var(--on-field-ink); }
-:root[data-theme="squares"] .key-figure-value { font: 800 clamp(2.25rem, 4.4vw, 3.5rem)/1 var(--font-display); letter-spacing: -.02em; }
+:root[data-theme="squares"] .key-figure-value { flex: none; font: 800 clamp(2.25rem, 4.4vw, 3.5rem)/1 var(--font-display); letter-spacing: -.02em; }
 :root[data-theme="squares"] .key-figure-label { color: var(--on-field-ink); font-size: .9375rem; line-height: 1.2; }
 
 /*{# --- Tiles ---
@@ -528,11 +535,10 @@
 /*{# --- Wide ---
    The name beside the figure, three tiles to a row. #}*/
 @media (min-width: 1000px) {
-  :root[data-theme="squares"] .intro { --fig: min(34rem, 38vw); }
+  :root[data-theme="squares"] .intro { --fig: min(32rem, 38vw); --col: calc(100cqw - var(--fig) - 40px); }
   :root[data-theme="squares"] .intro > :is(.intro-kicker, .intro-name, .intro-title, .intro-specialties, .intro-lede, .intro-links) {
-    float: left; clear: left; width: calc(100% - var(--fig) - 40px);
+    float: left; clear: left; width: var(--col);
   }
-  :root[data-theme="squares"] .intro-name { font-size: clamp(3rem, 8.2vw, 7.75rem); }
   :root[data-theme="squares"] .intro-facts {
     --m: calc(var(--fig) / 12); --rise: .3; --fact-pad: calc(var(--m) * .38);
     width: var(--fig); min-height: var(--fig); margin: 30px 0 24px auto;
