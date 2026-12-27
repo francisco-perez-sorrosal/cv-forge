@@ -23,10 +23,6 @@
   --ink: #f4f7fc; --ink-soft: #c6d3ea; --accent: #ffd23f; --line: #9dafcd;
   --mark: #ffd23f; --on-mark: #0b2550;
   --hair: rgba(244, 247, 252, 0.27); --faint: rgba(244, 247, 252, 0.14);
-  /*{# A ruled line, a construction line, a line in the color of its text. #}*/
-  --rule: linear-gradient(var(--line), var(--line));
-  --thin: linear-gradient(var(--hair), var(--hair));
-  --pen: linear-gradient(currentColor, currentColor);
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --page-width: 1240px; --gutter: 0px;
@@ -47,6 +43,11 @@
   --edge: 14px; --pad: 46px; --rail: 268px; --chrome: 372px; --tile: 18px;
   --top: clamp(16px, 100vh - 720px, 44px);
   --side: max(var(--edge), 50vw - var(--page-width) / 2 - var(--chrome) / 2 + var(--edge));
+  /*{# A ruled line, a construction line, a line in the color of its text:
+     mixed here, where the colors may be the system's own. #}*/
+  --rule: linear-gradient(var(--line), var(--line));
+  --thin: linear-gradient(var(--hair), var(--hair));
+  --pen: linear-gradient(currentColor, currentColor);
   margin: 0 calc(var(--side) - var(--edge));
   --marker: 44px; --gap: 16px; --header: calc(var(--marker) + var(--gap));
   --indent: var(--header); --leader: 22px; --measure: 300px; --dates: 104px;
@@ -282,6 +283,7 @@
 }
 :root[data-theme="blueprint"] .bp-scale circle:last-of-type { fill: var(--accent); }
 :root[data-theme="blueprint"] .bp-scale text { fill: var(--ink-soft); }
+:root[data-theme="blueprint"] :is(.bp-chalk, .bp-ring) { color: var(--accent); }
 :root[data-theme="blueprint"] .bp-chalk { position: absolute; left: -3px; bottom: -4px; width: calc(100% + 6px); height: 8px; }
 :root[data-theme="blueprint"] .bp-ring {
   position: absolute; left: -18px; top: -9px; width: calc(100% + 36px); height: calc(100% + 18px);
@@ -624,4 +626,19 @@
    nothing is fixed, and the strip heads the sheet --- #}*/
 @media not all and (min-height: 560px) {
   :root[data-theme="blueprint"] .trail { position: relative; inset: 0; margin: 44px calc(var(--edge) - var(--pad)) 0; }
+}
+
+/*{# --- Where the system sets the colors, the drawing keeps its lines, its
+   marks and the fill that says a detail is open, in the system's own. A
+   color named here is one the system leaves as it is, so a link is given
+   back its own. --- #}*/
+@media (forced-colors: active) {
+  :root[data-theme="blueprint"] body {
+    --ground: Canvas; --ink: CanvasText; --ink-soft: CanvasText; --line: CanvasText; --hair: CanvasText; --faint: CanvasText;
+    --accent: Highlight; --mark: Highlight; --on-mark: HighlightText;
+  }
+  :root[data-theme="blueprint"] a { color: LinkText; }
+  :root[data-theme="blueprint"] ::before,
+  :root[data-theme="blueprint"] ::after,
+  :root[data-theme="blueprint"] .bp-mk { forced-color-adjust: none; }
 }

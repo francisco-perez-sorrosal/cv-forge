@@ -133,13 +133,14 @@
       });
     }
 
-    /*{# --- Chalk: a Rough.js stroke in the accent, as wide as what it marks --- #}*/
+    /*{# --- Chalk: a Rough.js stroke as wide as what it marks, in the color the
+       stylesheet gives the mark --- #}*/
     function chalked(name, host, height, context, strokeOn) {
       var width = Math.ceil(host.getBoundingClientRect().width);
       if (!context.rough || !width || host.querySelector('svg')) return [];
       var svg = draw(drawing(name, 'preserveAspectRatio="none" viewBox="0 0 ' + width + ' ' + height + '"', ''), host);
       svg.appendChild(strokeOn(context.rough.svg(svg), width, {
-        stroke: getComputedStyle(context.root).getPropertyValue('--accent').trim(),
+        stroke: 'currentColor',
         strokeWidth: 1.9, roughness: 1.3, bowing: 1.4, disableMultiStroke: true, seed: drawn.length
       }));
       return all(svg, 'path');
