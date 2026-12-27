@@ -371,7 +371,9 @@
 :root[data-theme="markup"] dd > .entry-tags { margin-top: 0; }
 :root[data-theme="markup"] .entry-prose { max-width: 74ch; line-height: 1.58; }
 :root[data-theme="markup"] .entry[data-level="2"] > :is(.entry-prose, .outcomes) { margin-top: 9px; font-size: 14.5px; line-height: 1.46; }
-:root[data-theme="markup"] .outcomes { gap: 3px; max-width: 76ch; }
+/*{# A list or a table set beside a taller column keeps its own rhythm:
+   its rows start at the top and are not spread over the height. #}*/
+:root[data-theme="markup"] .outcomes { gap: 3px; max-width: 76ch; align-content: start; }
 
 /*{# --- The control: says what the panel holds, and opens or closes it --- #}*/
 :root[data-theme="markup"] .entry > details { align-self: end; margin-top: 10px; }
@@ -402,7 +404,7 @@
 :root[data-theme="markup"] .block { gap: 0; align-content: start; }
 :root[data-theme="markup"] .block-title { padding-bottom: 8px; border-bottom: 1px solid var(--ink); font-size: 21px; line-height: 1.2; letter-spacing: -.02em; }
 :root[data-theme="markup"] .block > :is(.entry-prose, .entry-tags) { margin-top: 12px; }
-:root[data-theme="markup"] .spec { gap: 0; }
+:root[data-theme="markup"] .spec { gap: 0; align-content: start; }
 :root[data-theme="markup"] .spec > div { grid-template-columns: 124px minmax(0, 1fr); column-gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); }
 :root[data-theme="markup"] .spec > div:first-child { border-top: 0; }
 :root[data-theme="markup"] .entry[data-level="3"] .spec > div { grid-template-columns: 92px minmax(0, 1fr); }
@@ -429,7 +431,10 @@
 }
 :root[data-theme="markup"] .course { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 240px); column-gap: 14px; align-items: baseline; font-size: 14.5px; }
 :root[data-theme="markup"] .course-name { justify-self: start; }
-:root[data-theme="markup"] .courses > div { grid-template-columns: 64px minmax(0, 1fr); }
+/*{# A year stands on the line of its first course, and the rule that
+   closes the year is the only one under its last. #}*/
+:root[data-theme="markup"] .courses > div { grid-template-columns: 64px minmax(0, 1fr); align-items: baseline; }
+:root[data-theme="markup"] .course:last-child { border-bottom: 0; }
 :root[data-theme="markup"] .courses dt { font-size: 12px; letter-spacing: 0; color: var(--ink); }
 :root[data-theme="markup"] .courses dd { max-width: none; }
 :root[data-theme="markup"] .publication { column-gap: 18px; align-items: baseline; }

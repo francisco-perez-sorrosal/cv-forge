@@ -146,6 +146,13 @@ class TestPanels:
         ]
         assert closed == []
 
+    def test_rows_beside_a_taller_column_are_not_spread_over_its_height(self):
+        assert declared(" .spec", "align-content") == ["start"]
+        assert declared(" .outcomes", "align-content") == ["start"]
+
+    def test_year_of_a_course_stands_on_the_line_of_its_first_course(self):
+        assert declared(" .courses > div", "align-items") == ["baseline"]
+
 
 class TestPenKeepsPaceWithThePage:
     """The engine opens a panel in under half a second: the pen is part of it."""
