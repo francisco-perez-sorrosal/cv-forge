@@ -383,6 +383,7 @@
 :root[data-theme="markup"] .spec > div { grid-template-columns: 124px minmax(0, 1fr); column-gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); }
 :root[data-theme="markup"] .spec > div:first-child { border-top: 0; }
 :root[data-theme="markup"] .entry[data-level="3"] .spec > div { grid-template-columns: 92px minmax(0, 1fr); }
+:root[data-theme="markup"] .entry[data-level="3"] .spec > div:first-child { padding-top: 3px; }
 :root[data-theme="markup"] .spec dt { font-weight: 700; font-size: 11px; line-height: 2.1; letter-spacing: .1em; }
 :root[data-theme="markup"] .spec dd { max-width: 74ch; font-size: 15px; line-height: 1.52; }
 :root[data-theme="markup"] .skill-level {
@@ -531,6 +532,12 @@
   }
   :root[data-theme="markup"] .entry[data-level="2"] > details { grid-column: 2 / -1; margin-top: 14px; }
   :root[data-theme="markup"] .entry[data-level="2"]:not(:has(> details)) { padding-bottom: 14px; }
+  /*{# A project does the same inside its panel: the account of it on the
+     left, its goal, outcomes and stack on the right. #}*/
+  :root[data-theme="markup"] .entry[data-level="3"] > details > .entry-body {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--column-gap);
+  }
+  :root[data-theme="markup"] .entry[data-level="3"] .entry-body > .spec:first-child { grid-column: 1 / -1; }
 }
 
 /*{# --- Narrow --- #}*/
