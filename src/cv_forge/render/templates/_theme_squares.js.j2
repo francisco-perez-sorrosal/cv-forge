@@ -4,9 +4,9 @@
                  facts nest inward, outermost first: once, about 0.85 s,
                  as the page arrives or the look changes. A page the reader
                  already has in front of them stays as it was painted
-       glyph     a tile's corner figure grows out of its corner when the
-                 tile is first seen, and gathers itself again when the tile
-                 closes (the stylesheet draws both, from `data-glyph`)
+       glyph     a tile's corner figure grows out of its corner when that
+                 corner is first seen, and gathers itself again when the
+                 tile closes (the stylesheet draws both, from `data-glyph`)
        panel     an opening tile's lighter square grows out of the corner
                  the figure stood in; what it holds arrives last, unscaled
        blink     when the page opens or closes many panels at once there is
@@ -65,22 +65,25 @@
       keep(entrance);
     }
 
-    /*{# Each tile's corner figure waits, then grows when the tile is seen. On
-       a page already being read (`arriving` false) only the tiles still
-       below the window wait. #}*/
+    function tileOf(control) { return control.parentElement.parentElement; }
+
+    /*{# Each tile's corner figure waits, then grows when it is seen. What is
+       watched is the control that carries the figure, which fits a window of
+       any height; a whole tile may never be in one. On a page already being
+       read (`arriving` false) only the figures still below the window wait. #}*/
     function watchGlyphs(arriving) {
       if (!('IntersectionObserver' in window)) return;
       watcher = new IntersectionObserver(function (seen) {
         seen.forEach(function (sighting) {
           if (!sighting.isIntersecting) return;
           watcher.unobserve(sighting.target);
-          sighting.target.setAttribute('data-glyph', 'in');
+          tileOf(sighting.target).setAttribute('data-glyph', 'in');
         });
       }, { threshold: 0.6 });
-      each(document.querySelectorAll('.overview > .entry'), function (tile) {
-        if (!arriving && tile.getBoundingClientRect().top < window.innerHeight) return;
-        tile.setAttribute('data-glyph', 'wait');
-        watcher.observe(tile);
+      each(document.querySelectorAll('.overview > .entry > details > summary'), function (control) {
+        if (!arriving && control.getBoundingClientRect().top < window.innerHeight) return;
+        tileOf(control).setAttribute('data-glyph', 'wait');
+        watcher.observe(control);
       });
     }
 
