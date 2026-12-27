@@ -11,7 +11,6 @@
      styles: the page does not carry its bytes. #}*/
   (function () {
     var DRAW = 0.45; /*{# seconds a mark takes #}*/
-    var FLAG = 3500; /*{# milliseconds an announcement stays up #}*/
     var CIRCLED = '.skill-level, .publication .figure, ' +
       '.entry[data-level="3"] .outcomes li:first-child > .figure:first-of-type';
     var UNDERLINED = '.row-mark';
@@ -32,8 +31,6 @@
     var marks = [];    /*{# { owner, svg }: owner is an entry, TARGET or null #}*/
     var watchers = []; /*{# observers to disconnect when the theme leaves #}*/
     var TARGET = {};
-    var status = document.querySelector('.trail-status');
-    var flagTimer = 0;
     var boxTimer = 0;
 
     /*{# Parsed, not built by namespace, so the page's script names no address. #}*/
@@ -148,13 +145,6 @@
       }, 250);
     }
 
-    /*{# An announcement shows for a moment, then leaves the page to the reader. #}*/
-    function raiseFlag() {
-      clearTimeout(flagTimer);
-      status.style.opacity = '';
-      if (status.textContent) flagTimer = setTimeout(function () { status.style.opacity = '0'; }, FLAG);
-    }
-
     function watch(element, options, act) {
       var watcher = new MutationObserver(act);
       watcher.observe(element, options);
@@ -165,8 +155,6 @@
       needs: ['gsap', 'drawsvg', 'rough'],
       enter: function (context) {
         context.root.setAttribute('data-pen', context.rough ? 'drawn' : 'static');
-        watch(status, { childList: true, characterData: true, subtree: true }, raiseFlag);
-        raiseFlag();
         if (!context.rough) return;
         /*{# The signature: the highlighter has gone over the title, then the pen circles. #}*/
         whenSeen(document.querySelector('.intro-specialties li'), function () {
@@ -182,9 +170,7 @@
       leave: function (context) {
         watchers.forEach(function (watcher) { watcher.disconnect(); });
         watchers = [];
-        clearTimeout(flagTimer);
         clearTimeout(boxTimer);
-        status.style.opacity = '';
         erase(function () { return true; });
         context.root.removeAttribute('data-pen');
       },

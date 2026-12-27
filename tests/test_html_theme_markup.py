@@ -169,6 +169,10 @@ class TestTrail:
     def test_message_is_laid_out_of_the_row_of_controls(self):
         assert declared(" .trail-status", "position") == ["absolute"]
 
+    def test_message_is_taken_down_by_the_page_alone(self):
+        assert "trail-status" not in EFFECTS
+        assert declared(" .trail-status", "transition") == []
+
     def test_no_level_of_the_path_is_cut_at_a_fixed_length(self):
         assert declared(" .trail-path a", "max-width") == ["none"]
 
