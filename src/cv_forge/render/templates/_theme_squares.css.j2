@@ -444,8 +444,10 @@
 :root[data-theme="squares"] .publication-title { flex: 1 1 100%; font: 600 1.0625rem/1.25 var(--font-display); }
 :root[data-theme="squares"] .publication-citations { margin-left: auto; }
 :root[data-theme="squares"] .publication-citations .figure { padding: 0; background: none; font: 700 1.375rem/1 var(--font-display); letter-spacing: 0; }
-:root[data-theme="squares"] .publication-source { flex: 1 1 100%; }
-:root[data-theme="squares"] .publication-source::before { content: "\2192\00A0"; display: inline-block; }
+/*{# Where a paper came from is a quiet line under it: smaller than the rest,
+   its link drawn thin until the pointer is on it. #}*/
+:root[data-theme="squares"] .publication-source { flex: 1 1 100%; font-size: .8125rem; }
+:root[data-theme="squares"] :where(.publication-source) a { text-decoration-thickness: 1px; }
 
 /*{# Courses. #}*/
 :root[data-theme="squares"] .courses { gap: 0; }
