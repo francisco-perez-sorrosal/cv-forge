@@ -6,6 +6,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.browser.reader import (
+    change_look,
     click_control,
     come_to_rest,
     marked,
@@ -62,6 +63,17 @@ def test_closing_writes_what_the_trail_then_shows(visit, look, closed, fragment)
     assert address_fragment(page) == fragment
     links = page.locator(".trail-path a")
     expect(links).to_have_count(3 - len(closed))
+
+
+@every_look
+def test_changing_the_look_leaves_the_address_and_what_is_open_alone(visit, look):
+    page = visit(look)
+    open_entries(page, *LEVELS)
+
+    change_look(page)
+
+    assert address_fragment(page) == f"#{LONG_PROJECT}"
+    assert open_states(page, *LEVELS) == [True, True, True]
 
 
 @every_window
