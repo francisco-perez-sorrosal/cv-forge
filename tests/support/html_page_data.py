@@ -13,6 +13,7 @@ from cv_forge.models.resume import (
     Location,
     Profile,
     Project,
+    Publication,
     Resume,
     WorkEntry,
 )
@@ -22,6 +23,7 @@ from cv_forge.models.semantics import (
     SemanticOverlay,
 )
 from cv_forge.render.renderers import render_html
+from tests.support import minimal_data
 from tests.support.html_page import Page, parse_page
 from tests.support.typeset import fully_populated, with_text_in_every_field
 
@@ -138,6 +140,101 @@ def with_thesis_supervision(semantics: SemanticOverlay) -> SemanticOverlay:
 
 def work_projects(store: ResumeStore) -> list[Project]:
     return [project for work in store.resume.work for project in work.projects]
+
+
+# --- The long showcase ---
+
+# Long enough to crowd the trail at any width, three levels deep.
+LONG_ROLE = "work-acme-2024"
+LONG_PROJECT = "proj-reconciliation"
+
+_EARLIER_DEPARTMENTS = ("Catalog Quality", "Query Understanding", "Data Platform")
+
+
+def with_a_long_career(resume: Resume) -> Resume:
+    """*resume* plus enough roles, projects and papers to scroll through.
+
+    What a reader does to a page (keeping their place, following the trail)
+    only shows on one that is several windows long, and a short title never
+    crowds anything.
+    """
+    latest = WorkEntry(
+        id=EntryId(LONG_ROLE),
+        institution_id=EntryId("inst-acme"),
+        department="Search Quality and Ranking Infrastructure",
+        position="Principal Machine Learning Engineer",
+        start_date="2024",
+        summary="Technical lead for reconciliation.",
+        roles=["Tech Lead", "Architect"],
+        highlights=["Led three teams across two sites.", "Set the technical plan."],
+        projects=[
+            _numbered_project(
+                LONG_PROJECT,
+                "Cross-Lingual Widget Reconciliation and Training Pipeline",
+            ),
+            _numbered_project("proj-ingestion", "Streaming Widget Ingestion"),
+            _numbered_project("proj-evaluation", "Offline Evaluation Harness"),
+        ],
+    )
+    earlier = [
+        WorkEntry(
+            id=EntryId(f"work-acme-{year}"),
+            institution_id=EntryId("inst-acme"),
+            department=department,
+            position="Senior Engineer",
+            start_date=str(year),
+            end_date=str(year + 1),
+            highlights=["Ran the on-call rotation.", "Cut the backlog in half."],
+            projects=[
+                _numbered_project(f"proj-{year}-{part}", f"{department} {part.title()}")
+                for part in ("index", "serving", "tooling")
+            ],
+        )
+        for year, department in zip((2010, 2008, 2006), _EARLIER_DEPARTMENTS)
+    ]
+    papers = [
+        Publication(
+            id=EntryId(f"pub-widgets-{number}"),
+            name=f"Scaling Widget Reconciliation, Part {number}",
+            publisher="Widget Workshop",
+            release_date=str(2010 + number),
+            authors=["A. Test", "B. Author"],
+            citations=10 * number,
+        )
+        for number in range(1, 7)
+    ]
+    return resume.model_copy(
+        update={
+            "work": [latest, *resume.work, *earlier],
+            "publications": [*resume.publications, *papers],
+        }
+    )
+
+
+def _numbered_project(project_id: str, name: str) -> Project:
+    return Project(
+        id=EntryId(project_id),
+        name=name,
+        start_date="2024",
+        goal="Match every widget with the record that describes it.",
+        description="Scores candidate pairs, then resolves what the scores disagree on.",
+        description_label="Approach",
+        achievements=[
+            "Raised match precision by 12%.",
+            "Halved the training time.",
+            "Served 3 million widgets a day.",
+        ],
+        highlights=["Rolled out in two stages."],
+        keywords=["python", "ranking", "embeddings"],
+    )
+
+
+def long_showcase_store() -> ResumeStore:
+    """Every section, over a career long enough to scroll: the browser's page."""
+    return ResumeStore(
+        with_a_long_career(with_every_section(minimal_data.resume())),
+        with_thesis_supervision(minimal_data.semantics()),
+    )
 
 
 # --- One text in every field ---
