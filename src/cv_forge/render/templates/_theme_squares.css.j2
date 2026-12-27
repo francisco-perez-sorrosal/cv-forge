@@ -52,10 +52,6 @@
 :root[data-theme="squares"] a:hover { text-decoration-thickness: 3px; }
 :root[data-theme="squares"] :is(:focus-visible, [data-target]) { outline: 3px solid var(--ink); }
 :root[data-theme="squares"] .skip-link { background: var(--field-ink); color: var(--on-field-ink); }
-/*{# Mid-morph the page holds still. The browser would otherwise scroll after
-   a tile the morph is still carrying, and the reader would lose their
-   place. #}*/
-:root[data-theme="squares"]:has([data-morphing]) body { overflow-anchor: none; }
 /*{# Small labels. One voice everywhere, at no specificity, so a field can
    recolour its own. #}*/
 :root[data-theme="squares"] :where(.intro-kicker, .intro-facts dt, .key-figures h2, .highlight-label, .spec dt,

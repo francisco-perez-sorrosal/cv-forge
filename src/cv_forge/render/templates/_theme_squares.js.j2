@@ -12,14 +12,10 @@
      With motion off none of these runs and the page is drawn complete. #}*/
   (function () {
     var PANEL = { grow: 0.3, arrive: 0.16, ease: 'power2.out' };
-    /*{# Milliseconds within which closings count as one act (Close all). #}*/
-    var ONE_ACT = 40;
     var split = null;
     var running = [];
     var watcher = null;
     var blinking = false;
-    var closed = [];
-    var settling = 0;
 
     function each(list, visit) { Array.prototype.forEach.call(list, visit); }
 
@@ -127,28 +123,6 @@
       }));
     }
 
-    /*{# In this layout a tile that closes goes back to its place in a row, which
-       may be above the window: the page follows it there. #}*/
-    function keepInView(entry, root) {
-      if (!entry.getClientRects().length) return;
-      var top = entry.getBoundingClientRect().top;
-      var roof = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
-      if (top < roof || top > window.innerHeight * 0.7) entry.scrollIntoView();
-    }
-
-    /*{# One tile closed by the reader is followed once its morph is over. Many
-       closing together are the page's own doing, and it stays where it is. #}*/
-    function followClosed(entry, context) {
-      var wait = context.timeline ? context.timeline.duration() * 1000 + ONE_ACT : ONE_ACT;
-      closed.push(entry);
-      clearTimeout(settling);
-      settling = setTimeout(function () {
-        var alone = closed.length === 1 ? closed[0] : null;
-        closed = [];
-        if (alone) keepInView(alone, context.root);
-      }, wait);
-    }
-
     registerTheme('squares', {
       needs: ['gsap', 'flip', 'splittext'],
       enter: function (context) {
@@ -157,8 +131,6 @@
         if (context.gsap) playEntrance(context.gsap);
       },
       leave: function () {
-        clearTimeout(settling);
-        closed = [];
         finishAll();
         restoreName();
         forgetGlyphs();
@@ -170,7 +142,6 @@
         else blink(context.gsap);
       },
       onClose: function (entry, context) {
-        followClosed(entry, context);
         if (!context.motion) return;
         if (context.timeline) entry.setAttribute('data-glyph', 'back');
         else if (context.gsap) blink(context.gsap);

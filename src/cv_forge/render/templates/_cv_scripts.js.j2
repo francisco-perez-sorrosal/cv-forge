@@ -181,6 +181,18 @@
     return targets;
   }
 
+  /*{# After a reader opens or closes an entry it must still be in sight, below
+     whatever sticks to the top: a closing tile may go back to a row above
+     the window. #}*/
+  function keepInView(entry) {
+    if (!entry.getClientRects().length) return;
+    var top = entry.getBoundingClientRect().top;
+    var roof = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
+    if (top < roof || top > window.innerHeight * 0.7) entry.scrollIntoView();
+  }
+
+  /*{# While `data-morphing` is set the page does not follow its scroll anchor
+     (see the stylesheet), so what the morph measured stays true. #}*/
   function morph(panel, open) {
     var entry = panel.parentElement;
     var state = window.Flip.getState(morphTargets(entry));
@@ -192,7 +204,10 @@
       nested: true,
       prune: true,
       simple: true,
-      onComplete: function () { entry.removeAttribute('data-morphing'); },
+      onComplete: function () {
+        entry.removeAttribute('data-morphing');
+        keepInView(entry);
+      },
       onInterrupt: function () { entry.removeAttribute('data-morphing'); }
     });
     morphs.set(panel, timeline);
@@ -248,11 +263,6 @@
     return null;
   }
 
-  function keepInView(entry) {
-    var top = entry.getBoundingClientRect().top;
-    if (top < 0 || top > window.innerHeight * 0.7) entry.scrollIntoView();
-  }
-
   document.addEventListener('toggle', function (event) {
     var panel = event.target;
     if (!isPanel(panel)) return;
@@ -265,8 +275,8 @@
     renderTrail();
     if (byReader) {
       writeAddress(panel.open ? entry : parentEntry(entry));
-      if (panel.open && timeline) timeline.then(function () { keepInView(entry); });
-      else if (panel.open) keepInView(entry);
+      /*{# A morph keeps the entry in sight itself, once it is over. #}*/
+      if (!timeline) keepInView(entry);
     }
     callHook(panel.open ? 'onOpen' : 'onClose', [entry, context({ timeline: timeline })]);
   }, true);

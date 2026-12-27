@@ -173,6 +173,10 @@ summary::-webkit-details-marker { display: none; }
 /*{# While an entry changes size its content is cut at its edge, so the panel
    reads as growing out of the face. #}*/
 .entry[data-morphing] { overflow: hidden; }
+/*{# Meanwhile the page holds still. The browser would otherwise scroll after
+   an entry the morph is still carrying, and the reader would lose their
+   place; the engine brings the entry back in sight when the morph ends. #}*/
+:root:has([data-morphing]) body { overflow-anchor: none; }
 /*{# The entry an address or a link on the page pointed at. #}*/
 [data-target] { outline: 2px solid var(--accent); outline-offset: 4px; }
 
