@@ -141,7 +141,11 @@ def _main_employer_highlight(
     if count < 2:
         return None
     span = employer_span(store, employer)
-    return Highlight(label=span.period, text=span.name, detail=counted(count, "role"))
+    return Highlight(
+        label=span.period,
+        text=span.name,
+        detail=_joined(span.titles, counted(count, "role")),
+    )
 
 
 # --- Research and publications ---
@@ -185,7 +189,7 @@ def _research(
 
 
 def _skills(resume: Resume) -> Section | None:
-    """Each area with the first words of its first line, in the data's order."""
+    """Each area with a word from each of its lines, in the data's order."""
     if not resume.skills:
         return None
     return Section(
@@ -193,17 +197,36 @@ def _skills(resume: Resume) -> Section | None:
         title="Skills",
         counts=counted(len(resume.skills), "area"),
         highlights=tuple(
-            Highlight(
-                text=group.name,
-                detail=", ".join(
-                    group.skills[0].keywords[:KEYWORDS_PER_HIGHLIGHT]
-                    if group.skills
-                    else []
-                ),
-            )
+            Highlight(text=group.name, detail=", ".join(_sample(group.skills)))
             for group in resume.skills[:HIGHLIGHTS_PER_TILE]
         ),
     )
+
+
+def _sample(lines: list) -> list[str]:
+    """The first keyword of each line, then the second of each, up to the limit.
+
+    An area lists its lines by kind (tools, languages, cloud): the first words
+    of the first line alone would show one kind and hide the others.
+    """
+    deepest = max((len(line.keywords) for line in lines), default=0)
+    in_turn = [
+        line.keywords[rank]
+        for rank in range(deepest)
+        for line in lines
+        if rank < len(line.keywords)
+    ]
+    return in_turn[:KEYWORDS_PER_HIGHLIGHT]
+
+
+def skill_levels_shown(resume: Resume, levels: dict[str, str]) -> dict[str, str]:
+    """The levels to print beside the skill lines: every line's, or none.
+
+    A level on some lines and not on others reads as a ranking the data does
+    not make, so the page prints levels only when every line has one.
+    """
+    names = [line.name.lower() for group in resume.skills for line in group.skills]
+    return levels if names and all(name in levels for name in names) else {}
 
 
 def _patents(resume: Resume) -> Section | None:
@@ -229,16 +252,24 @@ def _education(store: ResumeStore) -> Section | None:
     return Section(
         id="education",
         title="Education",
-        counts=counted(len(resume.education), "degree"),
+        counts=counted(len(resume.education), "qualification"),
         highlights=tuple(
             Highlight(
                 label=html_period(degree),
-                text=", ".join(p for p in (degree.study_type, degree.area) if p),
+                text=degree_name(degree),
                 detail=store.institution_name(degree.institution_id),
             )
             for degree in resume.education[:HIGHLIGHTS_PER_TILE]
         ),
     )
+
+
+def degree_name(degree) -> str:
+    """'Ph.D., Computer Science'; the field is left out where the title names it."""
+    title, field = degree.study_type, degree.area
+    if not field or field.lower() in title.lower():
+        return title
+    return ", ".join(part for part in (title, field) if part)
 
 
 def _courses(store: ResumeStore) -> Section | None:
@@ -360,17 +391,35 @@ def _languages(resume: Resume) -> Section | None:
 
 
 def _profile(resume: Resume) -> Section | None:
-    """The sentence that follows the ones the page opens with."""
-    summary = resume.personal_info.summary
-    if not summary:
+    """A sentence of the summary the page has not opened with: see `_follow_up`."""
+    info = resume.personal_info
+    if not info.summary:
         return None
-    following = sentences_of(summary)[LEDE_SENTENCES : LEDE_SENTENCES + 1]
+    following = sentences_of(info.summary)[LEDE_SENTENCES:]
     return Section(
         id="profile",
         title="Profile and goals",
         counts="Full profile",
-        highlights=tuple(Highlight(text=sentence) for sentence in following),
+        highlights=tuple(
+            Highlight(text=sentence) for sentence in _follow_up(following, info.label)
+        ),
     )
+
+
+def _follow_up(sentences: list[str], headline: str) -> list[str]:
+    """The first sentence that names the role in the headline, or else the first.
+
+    The headline may be longer than the way the summary puts the role
+    ('Principal Research Engineer' against 'As a Research Engineer'), so its
+    last words are tried, from all of them down to the last two.
+    """
+    words = (headline or "").split()
+    endings = [" ".join(words[start:]).lower() for start in range(len(words) - 1)]
+    for ending in endings:
+        naming = [sentence for sentence in sentences if ending in sentence.lower()]
+        if naming:
+            return naming[:1]
+    return sentences[:1]
 
 
 # --- What sits under the tiles ---

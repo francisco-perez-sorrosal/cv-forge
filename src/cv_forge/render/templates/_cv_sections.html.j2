@@ -52,8 +52,9 @@
       {% if p.citations %}
       <span class="publication-citations"><span class="figure">{{ p.citations }}</span> citations</span>
       {% endif %}
+      {# The project of this CV the paper came out of: not the paper itself. #}
       {% for source in publication_sources.get(p.id, []) %}
-      <a class="publication-source" href="#{{ source.id }}">{{ source.name }}</a>
+      <span class="publication-source">From <a href="#{{ source.id }}">{{ source.name }}</a></span>
       {% endfor %}
     </li>
     {% endfor %}
@@ -96,7 +97,7 @@
 <ul class="degrees">
   {% for e in resume.education %}
   <li class="degree" id="{{ e.id }}"{% if span_styles.get(e.id) %} style="{{ span_styles[e.id] }}"{% endif %}>
-    <span class="degree-name">{{ e.study_type }}{% if e.area %}, {{ e.area }}{% endif %}</span>
+    <span class="degree-name">{{ e | degree_name }}</span>
     <span class="degree-school">{{ e.institution_id | inst_name }}</span>
     <span class="degree-period">{{ e | html_period }}</span>
     {% for thesis in theses.get(e.id, []) %}

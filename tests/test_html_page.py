@@ -411,7 +411,7 @@ class TestTiles:
             pytest.param(
                 "experience",
                 f"Experience Latest Senior Engineer Acme Corp · Jun{EN_DASH}Dec 2022 "
-                f"2019{EN_DASH}2022 Acme Corp 2 roles",
+                f"2019{EN_DASH}2022 Acme Corp Engineer to Senior Engineer · 2 roles",
                 id="latest role, then the employer with most roles",
             ),
             pytest.param(
@@ -444,7 +444,7 @@ class TestTiles:
             ("experience", f"2 roles · 2019{EN_DASH}2022"),
             ("research", "1 role · 1 publication · 42 citations"),
             ("patents", "1 patent granted"),
-            ("education", "1 degree"),
+            ("education", "1 qualification"),
             ("languages", "1 language"),
             ("profile", "Full profile"),
         ],
@@ -463,6 +463,105 @@ class TestTiles:
     )
     def test_tile_says_how_many_levels_open_under_it(self, page, tile, levels):
         assert entry_with_id(page, tile).attributes["data-depth"] == levels
+
+
+# --- The rules that pick what a tile and a row say ---
+
+
+def page_of(resume, semantics) -> Page:
+    return parse_page(render_html(ResumeStore(resume, semantics)))
+
+
+class TestTileRules:
+    def test_skills_tile_takes_a_word_from_each_line_of_an_area(self, page):
+        assert "Programming Python, PyTorch, Java, TensorFlow" in face_text(
+            page, entry_with_id(page, "skills")
+        )
+
+    def test_profile_tile_leads_with_the_sentence_naming_the_headline_role(
+        self, minimal_resume, minimal_semantics
+    ):
+        summary = (
+            "I build widgets. I also parse them. As a tester, I test them. "
+            "As a Senior Engineer, I lead the team."
+        )
+        info = minimal_resume.personal_info.model_copy(update={"summary": summary})
+        page = page_of(
+            minimal_resume.model_copy(update={"personal_info": info}), minimal_semantics
+        )
+        assert face_text(page, entry_with_id(page, "profile")) == (
+            "Profile and goals As a Senior Engineer, I lead the team."
+        )
+
+    def test_profile_tile_falls_back_to_the_sentence_after_the_opening(
+        self, minimal_resume, minimal_semantics
+    ):
+        summary = "I build widgets. I also parse them. As a tester, I test them."
+        info = minimal_resume.personal_info.model_copy(update={"summary": summary})
+        page = page_of(
+            minimal_resume.model_copy(update={"personal_info": info}), minimal_semantics
+        )
+        assert face_text(page, entry_with_id(page, "profile")) == (
+            "Profile and goals As a tester, I test them."
+        )
+
+    def test_degree_does_not_repeat_a_field_its_title_names(
+        self, minimal_resume, minimal_semantics
+    ):
+        certificate = minimal_resume.education[0].model_copy(
+            update={"study_type": "Certificate in Education", "area": "Education"}
+        )
+        page = page_of(
+            minimal_resume.model_copy(update={"education": [certificate]}),
+            minimal_semantics,
+        )
+        assert texts_within(page, ".degree-name") == ["Certificate in Education"]
+
+    def test_degree_begun_before_the_first_role_says_its_start_is_cut(
+        self, minimal_resume, minimal_semantics
+    ):
+        early = minimal_resume.education[0].model_copy(update={"start_date": "1990"})
+        page = page_of(
+            minimal_resume.model_copy(update={"education": [early]}), minimal_semantics
+        )
+        (degree,) = matching(page, ".degree")
+        assert degree.attributes["style"].endswith(";--cut-start:1")
+
+
+class TestSkillLevels:
+    """The fixture rates 'ML' expert and 'Systems Engineering' advanced."""
+
+    @staticmethod
+    def page_with_lines(resume, semantics, *names: str) -> Page:
+        lines = [
+            line.model_copy(update={"name": name})
+            for name, line in zip(names, resume.skills[0].skills, strict=True)
+        ]
+        group = resume.skills[0].model_copy(update={"skills": lines})
+        return page_of(resume.model_copy(update={"skills": [group]}), semantics)
+
+    def test_levels_are_printed_when_every_line_has_one(
+        self, minimal_resume, minimal_semantics
+    ):
+        page = self.page_with_lines(
+            minimal_resume, minimal_semantics, "ML", "Systems Engineering"
+        )
+        assert texts_within(page, ".skill-level") == ["Expert", "Advanced"]
+
+    def test_no_level_is_printed_when_a_line_has_none(
+        self, minimal_resume, minimal_semantics
+    ):
+        page = self.page_with_lines(minimal_resume, minimal_semantics, "ML", "Tools")
+        assert texts_within(page, ".skill-level") == []
+
+
+class TestTrailLinks:
+    def test_trail_carries_the_typeset_pdf(self, page):
+        (pdf,) = matching(page, ".trail-pdf")
+        assert pdf.attributes["href"] == "https://example.com/cv.pdf"
+
+    def test_trail_has_no_pdf_link_when_the_data_names_none(self, minimal_store):
+        assert matching(parse_page(render_html(minimal_store)), ".trail-pdf") == []
 
 
 # --- The page on the wire ---
@@ -534,7 +633,7 @@ class TestRoleEntries:
 
     def test_unlabelled_description_leads_its_project_panel(self, page):
         panel = panel_of(page, entry_with_id(page, "proj-farm"))
-        assert text_of(page, panel) == "method Runs every build."
+        assert text_of(page, panel) == "description Runs every build."
 
     def test_summary_stands_in_only_for_a_role_without_outcomes(self, page):
         text = visible_text(page)
@@ -544,9 +643,9 @@ class TestRoleEntries:
     @pytest.mark.parametrize(
         "label",
         [
-            "2 projects: 2 more outcomes, goals, methods, stack",
-            "1 project: methods",
-            "1 project: goals, methods",
+            "2 projects: 2 more outcomes, goals, descriptions, stack",
+            "1 project: descriptions",
+            "1 project: goals, descriptions",
         ],
     )
     def test_role_panel_label_says_what_it_holds_and_how_much(self, page, label):
@@ -555,10 +654,10 @@ class TestRoleEntries:
     @pytest.mark.parametrize(
         ("project", "label"),
         [
-            ("proj-widget", "goal, method, 1 outcome, notes, stack"),
+            ("proj-widget", "goal, approach, 1 outcome, notes, stack"),
             ("proj-ranker", "goal, 1 outcome, stack"),
-            ("proj-farm", "method"),
-            ("proj-thesis", "goal, method"),
+            ("proj-farm", "description"),
+            ("proj-thesis", "goal, description"),
         ],
     )
     def test_project_panel_label_says_what_it_holds(self, page, project, label):
@@ -628,7 +727,7 @@ class TestPublicationList:
 
     def test_publication_shows_venue_citations_and_source(self, page):
         assert (
-            "Deep NLP for Widgets ACL 2019 42 citations Widget Builder"
+            "Deep NLP for Widgets ACL 2019 42 citations From Widget Builder"
             in texts_within(page, ".publication")
         )
 
@@ -647,7 +746,8 @@ class TestPublicationList:
 
     def test_publication_links_to_the_project_it_came_from(self, page):
         sources = [
-            link.attributes["href"] for link in matching(page, ".publication-source")
+            link.attributes["href"]
+            for link in links_within(page, ".publication-source")
         ]
         assert sources == ["#proj-widget"]
 

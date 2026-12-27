@@ -75,19 +75,19 @@ class TestRolePanelLabel:
             pytest.param(
                 [DESCRIBED_PROJECT, BARE_PROJECT],
                 0,
-                "2 projects: goals, methods, stack",
+                "2 projects: goals, descriptions, stack",
                 id="no outcome inside",
             ),
             pytest.param(
                 [DESCRIBED_PROJECT, BARE_PROJECT],
                 1,
-                "2 projects: 1 more outcome, goals, methods, stack",
+                "2 projects: 1 more outcome, goals, descriptions, stack",
                 id="one outcome inside",
             ),
             pytest.param(
                 [DESCRIBED_PROJECT, BARE_PROJECT],
                 4,
-                "2 projects: 4 more outcomes, goals, methods, stack",
+                "2 projects: 4 more outcomes, goals, descriptions, stack",
                 id="several outcomes inside",
             ),
             pytest.param(
@@ -107,12 +107,17 @@ class TestProjectPanelLabel:
         ("project", "outcomes_inside", "expected"),
         [
             pytest.param(
-                DESCRIBED_PROJECT, 2, "goal, method, 2 outcomes, stack", id="all"
+                DESCRIBED_PROJECT, 2, "goal, description, 2 outcomes, stack", id="all"
             ),
             pytest.param(
-                DESCRIBED_PROJECT, 1, "goal, method, 1 outcome, stack", id="one outcome"
+                DESCRIBED_PROJECT,
+                1,
+                "goal, description, 1 outcome, stack",
+                id="one outcome",
             ),
-            pytest.param(DESCRIBED_PROJECT, 0, "goal, method, stack", id="no outcome"),
+            pytest.param(
+                DESCRIBED_PROJECT, 0, "goal, description, stack", id="no outcome"
+            ),
             pytest.param(BARE_PROJECT, 1, "1 outcome", id="outcome only"),
             pytest.param(BARE_PROJECT, 0, "", id="nothing to open"),
         ],

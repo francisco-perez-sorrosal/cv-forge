@@ -3,6 +3,10 @@
    until the script that runs them takes the `hidden` attribute off. #}
 <nav class="trail" aria-label="Sections">
   <a class="trail-home" href="#top">{{ resume.personal_info.name }}</a>
+  {# The typeset CV, one click away wherever the reader is. #}
+  {% if pdf_link %}
+  <a class="trail-pdf" href="{{ pdf_link }}" target="_blank" rel="noopener" aria-label="CV as PDF">PDF</a>
+  {% endif %}
   <ol class="trail-index">
     {% for section in sections %}
     <li><a href="#{{ section.id }}" data-ref="{{ section.ref }}">{{ section.title }}</a></li>

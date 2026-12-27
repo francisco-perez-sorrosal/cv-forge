@@ -16,7 +16,7 @@ from jinja2 import Environment, FileSystemLoader
 from cv_forge.data.store import ResumeStore
 from cv_forge.models.resume import InstitutionType, Location, Resume, WorkEntry
 from cv_forge.models.tailoring import TailoringSpec
-from cv_forge.render import html_text
+from cv_forge.render import html_overview, html_text
 from cv_forge.render.dates import MONTH_NAMES as _MONTH_NAMES
 from cv_forge.render.dates import parse_date as _parse_date
 from cv_forge.render.escaping import (
@@ -527,6 +527,7 @@ def _create_html_env(store: ResumeStore) -> Environment:
     env.filters["panel_label"] = html_text.panel_label
     env.filters["project_label"] = html_text.project_label
     env.filters["mark_figures"] = html_text.mark_figures
+    env.filters["degree_name"] = html_overview.degree_name
     env.filters["patent_status"] = _patent_status_filter
     env.filters["conf_period"] = _conf_period_filter
     return env

@@ -101,14 +101,18 @@ class CareerScale:
         """An entry's place on the scale as custom properties, '' when undated.
 
         '--from:0.2500;--to:0.5000' reads as: starts a quarter of the way
-        along and ends halfway. An open end runs to the end of the scale.
+        along and ends halfway. An open end runs to the end of the scale, and
+        '--cut-start:1' marks an entry that began before the scale does.
         """
         start = moment(getattr(entry, "start_date", ""))
         if start is None:
             return ""
         end = moment(getattr(entry, "end_date", ""), closing=True)
         placed = (self.position(start), self.position(self.end if end is None else end))
-        return "--from:{:.4f};--to:{:.4f}".format(*placed)
+        style = "--from:{:.4f};--to:{:.4f}".format(*placed)
+        # The scale starts at the first role: what began earlier (a first
+        # degree) is cut at its start, and says so for whoever draws it.
+        return style + ";--cut-start:1" if start < self.start else style
 
 
 def career_scale(resume: Resume, release_tag: str | None) -> CareerScale | None:

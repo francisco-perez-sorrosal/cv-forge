@@ -17,7 +17,11 @@ EN_DASH = "\u2013"
 PRESENT = "Present"
 _SENTENCE_ENDINGS = (".", "!", "?")
 # What a role's panel can hold: the word a reader sees, the project field behind it.
-_PANEL_CONTENTS = (("goals", "goal"), ("methods", "description"), ("stack", "keywords"))
+_PANEL_CONTENTS = (
+    ("goals", "goal"),
+    ("descriptions", "description"),
+    ("stack", "keywords"),
+)
 
 
 # --- Periods and counts ---
@@ -95,12 +99,14 @@ def panel_label(projects: list[Project], outcomes_inside: int) -> str:
 def project_label(project: Project, outcomes_inside: int) -> str:
     """Label a project's own panel by what it holds, or '' when it holds nothing.
 
-    'goal, method, 2 outcomes, notes, stack' names only what the project fills
-    in, and counts the outcomes its role does not already show.
+    'goal, description, 2 outcomes, notes, stack' names only what the project
+    fills in, and counts the outcomes its role does not already show. The
+    description goes by the label the data gives it ('method'), as its panel
+    prints it.
     """
     contents = (
         ("goal", project.goal),
-        ("method", project.description),
+        ((project.description_label or "description").lower(), project.description),
         (counted(outcomes_inside, "outcome"), outcomes_inside),
         ("notes", project.highlights),
         ("stack", project.keywords),
