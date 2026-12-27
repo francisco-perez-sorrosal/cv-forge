@@ -26,7 +26,7 @@ CONTACT_NETWORK = "LinkedIn"
 LEDE_SENTENCES = 2
 
 _SENTENCE = re.compile(r".*?[.!?](?=\s|$)", re.DOTALL)
-_SPECIALTIES = re.compile(r"\bspeciali[sz]ing in ([^.;]+)")
+_SPECIALTIES = re.compile(r"\bspeciali[sz]ing in ([^.;]+)", re.IGNORECASE)
 _LIST_SEPARATOR = re.compile(r",\s*(?:and\s+)?|\s+and\s+")
 _QUOTE_ATTRIBUTION = " -- "
 
