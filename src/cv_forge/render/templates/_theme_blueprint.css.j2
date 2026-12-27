@@ -141,10 +141,8 @@
 :root[data-theme="blueprint"] .trail-path li + li { padding-left: 10px; }
 :root[data-theme="blueprint"] .trail-path li + li + li { padding-left: 20px; }
 :root[data-theme="blueprint"] .trail-path li + li::before { content: none; }
-:root[data-theme="blueprint"] .trail-path a { max-width: none; }
-:root[data-theme="blueprint"] .trail-path li:last-child a {
-  padding: 3px 0; line-height: 18px; white-space: normal; font-weight: 600;
-}
+:root[data-theme="blueprint"] .trail-path a { max-width: none; padding: 3px 0; line-height: 18px; white-space: normal; }
+:root[data-theme="blueprint"] .trail-path li:last-child a { font-weight: 600; }
 :root[data-theme="blueprint"] .trail-path button {
   width: 24px; height: 24px; font: 500 15px/1 var(--font-mono); letter-spacing: 0; color: var(--ink);
 }
@@ -525,9 +523,11 @@
     font: 500 11px/1.45 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase;
   }
   :root[data-theme="blueprint"] .trail::before { content: none; }
-  /*{# One line, faded at both ends where it is cut. #}*/
-  :root[data-theme="blueprint"] .trail-index {
-    display: flex; flex: 1 1 0; padding: 4px 16px 4px 4px; white-space: nowrap;
+  /*{# The index and what is showing are each one line that scrolls
+     sideways, faded at both ends where it is cut, so every name is whole
+     and the strip keeps its height. #}*/
+  :root[data-theme="blueprint"] :is(.trail-index, .trail-path) {
+    display: flex; flex: 1 1 0; padding: 2px 16px 2px 4px; white-space: nowrap;
     mask-image: linear-gradient(90deg, #0000, #000 16px calc(100% - 16px), #0000);
   }
   :root[data-theme="blueprint"] .trail :where(.trail-home, .trail-pdf, .trail-index a) {
@@ -540,12 +540,12 @@
   }
   :root[data-theme="blueprint"] .trail-tools::before { content: none; }
   :root[data-theme="blueprint"] .trail-path {
-    display: flex; flex: 1 1 0; min-width: 0; min-height: 0; padding: 4px 8px 4px 12px;
+    flex-wrap: nowrap; min-height: 0; padding-left: 16px; overflow-x: auto; scrollbar-width: none;
     font: 13.5px/1.3 var(--font-body); letter-spacing: 0; text-transform: none;
   }
-  :root[data-theme="blueprint"] .trail-path li:nth-child(n) { display: flex; padding: 0; }
+  :root[data-theme="blueprint"] .trail-path li:nth-child(n) { display: flex; flex: none; align-items: center; padding: 0; }
   :root[data-theme="blueprint"] .trail-path li + li::before { content: "\203A"; }
-  :root[data-theme="blueprint"] .trail-path li:nth-child(n) a { max-width: 22ch; padding: 0; line-height: 24px; white-space: nowrap; }
+  :root[data-theme="blueprint"] .trail-path a { padding: 0; line-height: 24px; white-space: nowrap; }
   :root[data-theme="blueprint"] .trail-count:not(:empty) { padding: 0 12px; }
   :root[data-theme="blueprint"] .trail-tools button[data-action] {
     min-height: 40px; padding: 0 14px; border-top: 0; border-left: 1px solid var(--line);
