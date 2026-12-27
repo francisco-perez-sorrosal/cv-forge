@@ -120,16 +120,20 @@
   flex: 1 0 100%; display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, auto); grid-auto-rows: 28px;
   gap: 2px 8px; align-content: center; height: var(--tools-height); border-top: 1px solid var(--line);
 }
+/*{# A path longer than its row gives way in turn: first the level between
+   the section and the one open now, then the one open now, and the
+   section last. Each keeps a few letters and its control. The turns are
+   shrink factors so far apart that a level waiting for its turn loses
+   not even the fraction of a pixel that would cut its name. #}*/
 :root[data-theme="markup"] .trail-path { flex-wrap: nowrap; gap: 0; white-space: nowrap; }
 :root[data-theme="markup"] .trail-path:empty:has(+ .trail-count:empty)::before { content: "Nothing open yet"; color: var(--ink-soft); }
-/*{# A long path gives way at the level open now; the levels above it keep
-   a short name each. #}*/
-:root[data-theme="markup"] .trail-path li { flex: none; }
-:root[data-theme="markup"] .trail-path li:last-child { flex: 0 1 auto; }
+:root[data-theme="markup"] .trail-path li { flex: 0 1e12 auto; min-width: calc(4ch + 44px); }
+:root[data-theme="markup"] .trail-path li:first-child { flex-shrink: 1; }
+:root[data-theme="markup"] .trail-path li:last-child { flex-shrink: 1e6; min-width: calc(12ch + 50px); }
 :root[data-theme="markup"] .trail-path li + li::before { margin: 0 4px; }
-:root[data-theme="markup"] .trail-path a { flex: 0 1 auto; min-width: 0; max-width: 9ch; color: var(--ink); line-height: 24px; }
+:root[data-theme="markup"] .trail-path a { flex: 0 1 auto; min-width: 0; max-width: none; color: var(--ink); line-height: 24px; }
 :root[data-theme="markup"] .trail-path li:last-child a {
-  max-width: none; padding: 0 6px; background: var(--mark); color: var(--on-mark); font-weight: 700;
+  padding: 0 6px; background: var(--mark); color: var(--on-mark); font-weight: 700;
 }
 :root[data-theme="markup"] .trail-path button { flex: none; width: 24px; line-height: 22px; font-weight: 600; }
 :root[data-theme="markup"] .trail-path li:last-child button {
@@ -529,7 +533,6 @@
 
 /*{# --- Wide: the intro is two columns of the twelve --- #}*/
 @media (min-width: 1100px) {
-  :root[data-theme="markup"] .trail-path a { max-width: 24ch; }
   :root[data-theme="markup"] :is(.intro-title, .intro-lede, .intro-links) { grid-column: 1 / span 7; }
   :root[data-theme="markup"] .intro-specialties { grid-column: 8 / span 5; align-self: start; margin-top: 30px; }
   :root[data-theme="markup"] .intro-facts { grid-column: 8 / span 5; grid-row-end: span 2; margin-top: 18px; }

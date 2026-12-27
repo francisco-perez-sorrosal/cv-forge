@@ -168,3 +168,11 @@ class TestTrail:
 
     def test_message_is_laid_out_of_the_row_of_controls(self):
         assert declared(" .trail-status", "position") == ["absolute"]
+
+    def test_no_level_of_the_path_is_cut_at_a_fixed_length(self):
+        assert declared(" .trail-path a", "max-width") == ["none"]
+
+    def test_level_open_now_is_not_the_first_of_a_long_path_to_give_way(self):
+        (between,) = declared(" .trail-path li", "flex")
+        (open_now,) = declared(" .trail-path li:last-child", "flex-shrink")
+        assert float(between.split()[1]) > float(open_now)
