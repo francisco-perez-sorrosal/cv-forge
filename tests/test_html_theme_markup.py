@@ -32,8 +32,6 @@ EFFECTS = (TEMPLATES_DIR / f"_theme_{THEME_ID}.js.j2").read_text()
 INTERFACE_WORDS = [
     "open",
     "close",
-    "pull out",
-    "put back",
     "start here",
     "Nothing open yet",
 ]
@@ -186,6 +184,14 @@ class TestSharedMarkup:
 
     def test_styles_write_only_interface_words(self):
         assert not_among(words_written_by_styles(), INTERFACE_WORDS) == []
+
+    def test_every_level_names_the_same_action_by_the_same_word(self):
+        on_controls = {
+            rule["content"].split('"')[1]
+            for _, rule in rules_for("summary::after")
+            if "content" in rule
+        }
+        assert on_controls == {"open", "close"}
 
 
 class TestTrail:
