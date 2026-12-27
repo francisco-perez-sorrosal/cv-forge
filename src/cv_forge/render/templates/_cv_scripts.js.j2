@@ -185,8 +185,15 @@
      look), what the reader had in front of them stays where it was. The page
      does this itself: while it works the browser's own scroll anchoring is
      off (see the stylesheet), so the two never correct each other. #}*/
+  /*{# What a theme keeps for itself at the top and at the foot of the window
+     it says in the root's scroll padding: the reader has what lies between
+     `roof()` and `ground()`. #}*/
   function roof() {
     return parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
+  }
+
+  function ground() {
+    return window.innerHeight - (parseFloat(getComputedStyle(root).scrollPaddingBottom) || 0);
   }
 
   function isRendered(node) {
@@ -222,7 +229,7 @@
     return (onControl ? [control, entry] : [entry, control]).map(function (node) {
       return { node: node, top: node.getBoundingClientRect().top };
     }).filter(function (held) {
-      return held.top >= 0 && held.top < window.innerHeight;
+      return held.top >= 0 && held.top < ground();
     })[0] || null;
   }
 
@@ -297,7 +304,7 @@
     var panel = panelOf(entry);
     if (!panel || !isRendered(entry)) return;
     var top = panel.querySelector(':scope > summary').getBoundingClientRect().top;
-    var lowest = window.innerHeight * (panel.open ? 0.7 : 1) - 24;
+    var lowest = roof() + (ground() - roof()) * (panel.open ? 0.7 : 1) - 24;
     if (top < roof() || top > lowest) entry.scrollIntoView();
   }
 
@@ -434,6 +441,7 @@
         entry.removeAttribute('data-morphing');
         if (timeline) timeline.progress(1);
         if (!point) keepInView(entry);
+        followReader();
       }
     };
     if (animations.length) animations[0].onfinish = mine.finish;
@@ -681,17 +689,22 @@
     });
   }
 
-  /*{# The trail follows the reader down the page, a few times a second. #}*/
+  /*{# The trail follows the reader: down the page, a few times a second, and
+     to wherever a morph has left them. #}*/
   var FOLLOW_MS = 100;
   var following = false;
+
+  function followReader() {
+    if (currentEntry() !== onTrail) renderTrail();
+    markSection();
+  }
 
   window.addEventListener('scroll', function () {
     if (following) return;
     following = true;
     window.setTimeout(function () {
       following = false;
-      if (currentEntry() !== onTrail) renderTrail();
-      markSection();
+      followReader();
     }, FOLLOW_MS);
   }, { passive: true });
 
