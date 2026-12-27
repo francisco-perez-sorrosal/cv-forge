@@ -216,12 +216,14 @@
 :root[data-theme="blueprint"] .fact { padding: 10px 0 16px; border-top-color: var(--line); }
 :root[data-theme="blueprint"] .fact dd { position: relative; margin-top: 7px; }
 :root[data-theme="blueprint"] .fact-text {
-  font-size: 17.5px; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; text-decoration: none;
+  font-size: 17.5px; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em;
 }
 :root[data-theme="blueprint"] .fact-detail { margin-top: 3px; font-size: 14px; line-height: 1.35; }
 /*{# A fact that leads into the page carries the marker of its detail,
-   numbered by the effects; the whole fact is the way in. #}*/
+   numbered by the effects; the whole fact is the way in. One that leaves
+   the page keeps a link's underline. #}*/
 :root[data-theme="blueprint"] .fact dd:has(> [href^="#"]) { min-height: var(--marker); padding-left: var(--header); }
+:root[data-theme="blueprint"] .fact [href^="#"] { text-decoration: none; }
 :root[data-theme="blueprint"] .fact [href^="#"]::after { content: ""; position: absolute; inset: 0; }
 :root[data-theme="blueprint"] .fact dd:has(> [href^="#"]):not(:has(> .bp-mk))::before {
   content: ""; position: absolute; left: 0; top: 0; width: var(--marker); height: var(--marker);
