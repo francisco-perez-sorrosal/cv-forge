@@ -137,13 +137,21 @@ _HEX_TOKEN = re.compile(r"--([\w-]+)\s*:\s*(#[0-9a-fA-F]{6})\b")
 
 
 def theme_tokens(css: str, theme_id: str) -> dict[str, str]:
-    """Custom property name -> hex color, as the theme sets them on the root."""
-    (root,) = [
+    """Custom property name -> hex color, as the theme sets them on the root.
+
+    A theme declares its palette once. A later rule on the root (inside a
+    media block, to resize something for a narrow or short window) may set
+    lengths, never a color: a second palette would go unmeasured.
+    """
+    palette, *later = [
         body
         for selector, body in screen_rules(css)
         if selector == theme_scope(theme_id)
     ]
-    return dict(_HEX_TOKEN.findall(root))
+    recoloured = [body for body in later if _HEX_TOKEN.findall(body)]
+    if recoloured:
+        raise ValueError(f"{theme_id} sets colors on its root more than once")
+    return dict(_HEX_TOKEN.findall(palette))
 
 
 def text_on_surface_pairs(tokens: dict[str, str]) -> list[tuple[str, str]]:

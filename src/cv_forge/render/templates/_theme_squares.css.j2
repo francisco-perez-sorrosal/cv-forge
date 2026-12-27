@@ -476,10 +476,8 @@
    One column, thin frames. #}*/
 @media (max-width: 679px) {
   /*{# Four rows. The name leaves with the page; the index, with a row to
-     itself, the path and the tools stay, 98px of them. The page reads the
-     height on its root, where the theme's tokens have a rule to
-     themselves. #}*/
-  :root[data-theme="squares"]:has(.trail) { --trail-height: 98px; }
+     itself, the path and the tools stay, 98px of them. #}*/
+  :root[data-theme="squares"] { --trail-height: 98px; }
   :root[data-theme="squares"] body { --gap: 6px; }
   :root[data-theme="squares"] .trail {
     display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; top: -30px; padding-block: 6px;
@@ -505,7 +503,7 @@
 /*{# A window too short to spare the trail a quarter of itself has it in the
    page, at the top. #}*/
 @media (max-height: 359px) {
-  :root[data-theme="squares"]:has(.trail) { --trail-height: 0px; }
+  :root[data-theme="squares"] { --trail-height: 0px; }
   :root[data-theme="squares"] .trail { position: static; }
 }
 
