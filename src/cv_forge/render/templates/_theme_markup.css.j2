@@ -429,7 +429,9 @@
   position: relative; display: inline-block;
   font: 700 11px/1.5 var(--font-mono); letter-spacing: .08em; text-transform: uppercase;
 }
-:root[data-theme="markup"] .course { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 240px); column-gap: 14px; align-items: baseline; font-size: 14.5px; }
+/*{# The issuers stand in a column as wide as the longest of them, so none
+   is broken in the middle of a word. #}*/
+:root[data-theme="markup"] .course { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 264px); column-gap: 14px; align-items: baseline; font-size: 14.5px; }
 :root[data-theme="markup"] .course-name { justify-self: start; }
 /*{# A year stands on the line of its first course, and the rule that
    closes the year is the only one under its last. #}*/
