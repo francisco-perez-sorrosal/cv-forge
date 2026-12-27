@@ -556,7 +556,7 @@
   :root[data-theme="squares"] .key-figures h2 { flex: none; padding: 0 12px 0 20px; }
   :root[data-theme="squares"] .key-figures ul { flex: 1; padding: 16px 20px; justify-content: space-between; }
   /*{# Rows of three, counted from the end so that the last row is whole.
-     Twelve columns: 5 3 4, then 4 3 5, then 5 4 3, and again. The tiles
+     Twelve columns: 5 3 4, then 3 4 5, then 5 4 3, and again. The tiles
      left over lead the overview, one over the whole row or two sharing it
      4 to 8: the sections come weightiest first, and so the widest tiles
      are theirs. --to-end is a tile's span when it runs on to the end of its
@@ -564,8 +564,8 @@
   :root[data-theme="squares"] .overview > :nth-last-child(9n) { --span: 5; --to-end: 12; --to-start: 5; }
   :root[data-theme="squares"] .overview > :nth-last-child(9n+8) { --span: 3; --to-end: 7; --to-start: 8; }
   :root[data-theme="squares"] .overview > :nth-last-child(9n+7) { --span: 4; --to-end: 4; --to-start: 12; }
-  :root[data-theme="squares"] .overview > :nth-last-child(9n+6) { --span: 4; --to-end: 12; --to-start: 4; }
-  :root[data-theme="squares"] .overview > :nth-last-child(9n+5) { --span: 3; --to-end: 8; --to-start: 7; }
+  :root[data-theme="squares"] .overview > :nth-last-child(9n+6) { --span: 3; --to-end: 12; --to-start: 3; }
+  :root[data-theme="squares"] .overview > :nth-last-child(9n+5) { --span: 4; --to-end: 9; --to-start: 7; }
   :root[data-theme="squares"] .overview > :nth-last-child(9n+4) { --span: 5; --to-end: 5; --to-start: 12; }
   :root[data-theme="squares"] .overview > :nth-last-child(9n+3) { --span: 5; --to-end: 12; --to-start: 5; }
   :root[data-theme="squares"] .overview > :nth-last-child(9n+2) { --span: 4; --to-end: 7; --to-start: 9; }
