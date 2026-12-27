@@ -208,20 +208,30 @@
     if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
   }
 
-  /*{# Where the reader's hand is when they open or close a panel: on its
-     control, if that is in sight. #}*/
-  function handOn(panel) {
+  /*{# Where the reader's hand is when they open or close a panel, as the
+     thing to hold still and where it is. A pointer on the control holds the
+     control; a pointer elsewhere on a closed entry's face, which opens it
+     too, holds the entry; a key holds the control. Whichever it is must be
+     in sight, or the other is tried. #}*/
+  function handOn(panel, point) {
     var control = panel.querySelector(':scope > summary');
-    var top = control.getBoundingClientRect().top;
-    return { control: control, top: top, inSight: top >= 0 && top < window.innerHeight };
+    var box = control.getBoundingClientRect();
+    var onControl = !point || (point.x >= box.left && point.x <= box.right &&
+      point.y >= box.top && point.y <= box.bottom);
+    var entry = panel.parentElement;
+    return (onControl ? [control, entry] : [entry, control]).map(function (node) {
+      return { node: node, top: node.getBoundingClientRect().top };
+    }).filter(function (held) {
+      return held.top >= 0 && held.top < window.innerHeight;
+    })[0] || null;
   }
 
-  /*{# The control stays under the hand. An entry changed from elsewhere, its
-     control out of sight, comes to the top of the window instead, and so
-     does one that closing would leave with its head under the trail. #}*/
+  /*{# What the hand is on stays under it. An entry changed with nothing of
+     it in sight comes to the top of the window instead, and so does one
+     that closing would leave with its head under the trail. #}*/
   function keepHand(hand, entry, open) {
-    if (hand.inSight) putAt(hand.control, hand.top);
-    if (!hand.inSight || (!open && entry.getBoundingClientRect().top < roof())) putAt(entry, roof());
+    if (hand) putAt(hand.node, hand.top);
+    if (!hand || (!open && entry.getBoundingClientRect().top < roof())) putAt(entry, roof());
   }
 
   /*{# What the reader is looking at: the smallest thing lying across a line a
@@ -279,8 +289,10 @@
     return function () { settling(hold); };
   }
 
-  /*{# After a reader opens a panel its content must be in sight, and after
-     they close one its control must be. #}*/
+  /*{# After a panel opens its content must be in sight, and after it closes
+     its control must be. Not so when the reader's pointer is on the control:
+     the page never moves under a pointer, or the next click would land on
+     something else. #}*/
   function keepInView(entry) {
     var panel = panelOf(entry);
     if (!panel || !isRendered(entry)) return;
@@ -297,10 +309,6 @@
   function isOpen(panel) {
     return !!panel && panel.open && !closing.has(panel);
   }
-
-  /*{# Panels changed by the page itself (an address, Open all), which must not
-     rewrite the address the way a reader's own click does. #}*/
-  var changedByPage = new WeakSet();
 
   function canMorph() {
     return motionAllowed() && typeof root.animate === 'function';
@@ -385,11 +393,11 @@
      Closing plays first, to the closed picture, and the panel closes when it
      ends, so its content is seen going. To know the closed picture the panel
      is closed and reopened before anything is drawn. #}*/
-  function morph(panel, open) {
+  function morph(panel, open, point) {
     var entry = panel.parentElement;
     var targets = morphTargets(entry);
     var seconds = open ? MORPH.open : MORPH.close;
-    var hand = handOn(panel);
+    var hand = handOn(panel, point);
     var from = window.scrollY;
     var before = boxesOf(targets);
     var after;
@@ -425,7 +433,7 @@
         animations.forEach(function (animation) { animation.cancel(); });
         entry.removeAttribute('data-morphing');
         if (timeline) timeline.progress(1);
-        keepInView(entry);
+        if (!point) keepInView(entry);
       }
     };
     if (animations.length) animations[0].onfinish = mine.finish;
@@ -433,47 +441,54 @@
     return timeline;
   }
 
-  /*{# A reader opens or closes a panel. #}*/
-  function setOpen(panel, open) {
+  /*{# A reader opens or closes a panel: with a pointer, at `point`, or from
+     elsewhere (a key, the trail), with none. #}*/
+  function setOpen(panel, open, point) {
     settle();
     if (!panel || isOpen(panel) === open) return;
     var entry = panel.parentElement;
     if (canMorph()) {
-      heard(panel, morph(panel, open), true);
+      heard(panel, morph(panel, open, point), true);
       return;
     }
-    var hand = handOn(panel);
+    var hand = handOn(panel, point);
     settling(function () {
       panel.open = open;
       keepHand(hand, entry, open);
     });
     heard(panel, null, true);
-    keepInView(entry);
+    if (!point) keepInView(entry);
   }
 
+  /*{# The page itself opens or closes a panel (an address, Open all): the
+     browser's `toggle` tells the rest of the page. #}*/
   function setQuietly(panel, open) {
-    if (!panel || panel.open === open) return;
-    changedByPage.add(panel);
-    panel.open = open;
+    if (panel && panel.open !== open) panel.open = open;
   }
 
   function closeEntry(entry) {
     var panel = panelOf(entry);
-    setOpen(panel, false);
+    setOpen(panel, false, null);
     panel.querySelector(':scope > summary').focus({ preventScroll: true });
   }
 
-  /*{# A click on a summary, or Enter or Space on it, arrives here as a click. #}*/
+  /*{# A click on a summary, or Enter or Space on it, arrives here as a click:
+     one that a pointer made counts its presses, one that a key made counts
+     none. #}*/
   document.addEventListener('click', function (event) {
     var summary = event.target.closest ? event.target.closest('summary') : null;
     if (!summary || !isPanel(summary.parentElement)) return;
     event.preventDefault();
-    setOpen(summary.parentElement, !isOpen(summary.parentElement));
+    var point = event.detail > 0 ? { x: event.clientX, y: event.clientY } : null;
+    setOpen(summary.parentElement, !isOpen(summary.parentElement), point);
   });
 
   /*{# Whatever opened or closed a panel, this is where the page hears of it,
      once: from the reader's own action as it happens, and from the browser's
-     `toggle` for everything else. #}*/
+     `toggle` for everything else. A reader's action never arrives as a
+     `toggle` first, so one that does is the page's own or the browser's (it
+     opens what an address or a search in the page points into) and does not
+     rewrite the address. #}*/
   var opened = [];
 
   function heard(panel, timeline, byReader) {
@@ -493,10 +508,7 @@
 
   document.addEventListener('toggle', function (event) {
     var panel = event.target;
-    if (!isPanel(panel)) return;
-    var byReader = !changedByPage.has(panel);
-    changedByPage.delete(panel);
-    heard(panel, null, byReader);
+    if (isPanel(panel)) heard(panel, null, false);
   }, true);
 
   function isShown(entry) {
