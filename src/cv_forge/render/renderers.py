@@ -26,6 +26,7 @@ from cv_forge.render.escaping import (
     typst_string,
 )
 from cv_forge.render.html_context import html_page_context
+from cv_forge.render.sections import SECTION_NAMES
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
@@ -169,6 +170,10 @@ def _template_context(store: ResumeStore, enrich: bool) -> dict:
         "profile_links": profile_links,
         "project_links": project_links,
         "skill_levels": skill_levels,
+        # Every section, in the one order all formats share. A tailored
+        # render replaces both with what its spec asks for.
+        "included_sections": list(SECTION_NAMES),
+        "profile_override": "",
     }
 
 
@@ -352,32 +357,31 @@ def render_latex(store: ResumeStore) -> str:
 
 
 def render_tailored_latex(store: ResumeStore, spec: TailoringSpec) -> str:
-    """Render a tailored LaTeX CV based on a TailoringSpec.
+    """Render a LaTeX CV tailored to a job: see `_tailored_context`."""
+    env = _create_latex_env(store)
+    return env.get_template("cv.tex.j2").render(**_tailored_context(store, spec))
 
-    Uses cv_tailored.tex.j2 which supports:
-    - Section reordering via spec.section_order
-    - Entry emphasis via spec.entry_emphasis (weight=0 omits entries)
-    - Profile summary override via spec.profile_override
+
+def _tailored_context(store: ResumeStore, spec: TailoringSpec) -> dict:
+    """The template context of a CV tailored to one job.
+
+    The same templates print it as print the full CV. The spec decides which
+    sections they print and in what order (`section_order`), which roles and
+    projects are left out (`entry_emphasis`, weight 0) and, when it gives one,
+    the profile (`profile_override`). Nothing is enriched: a tailored CV
+    stays on what the job asks about.
     """
     context = _template_context(store, enrich=False)
-
     emphasis_map = _build_emphasis_map(spec)
-    included_sections = _build_included_sections(spec)
-
     context["industry_work"] = _filter_work_entries(
         context["industry_work"], emphasis_map
     )
     context["academic_work"] = _filter_work_entries(
         context["academic_work"], emphasis_map
     )
-
-    context["tailoring"] = spec.model_dump()
-    context["emphasis_map"] = emphasis_map
-    context["included_sections"] = included_sections
-
-    env = _create_latex_env(store)
-    template = env.get_template("cv_tailored.tex.j2")
-    return template.render(**context)
+    context["included_sections"] = _build_included_sections(spec)
+    context["profile_override"] = spec.profile_override
+    return context
 
 
 def _build_emphasis_map(spec: TailoringSpec) -> dict[str, float]:
@@ -607,29 +611,6 @@ def render_typst(store: ResumeStore, *, enrich: bool = True) -> str:
 
 
 def render_tailored_typst(store: ResumeStore, spec: TailoringSpec) -> str:
-    """Render a tailored Typst CV based on a TailoringSpec.
-
-    Uses cv_tailored.typ.j2 which supports:
-    - Section reordering via spec.section_order
-    - Entry emphasis via spec.entry_emphasis (weight=0 omits entries)
-    - Profile summary override via spec.profile_override
-    """
-    context = _template_context(store, enrich=False)
-
-    emphasis_map = _build_emphasis_map(spec)
-    included_sections = _build_included_sections(spec)
-
-    context["industry_work"] = _filter_work_entries(
-        context["industry_work"], emphasis_map
-    )
-    context["academic_work"] = _filter_work_entries(
-        context["academic_work"], emphasis_map
-    )
-
-    context["tailoring"] = spec.model_dump()
-    context["emphasis_map"] = emphasis_map
-    context["included_sections"] = included_sections
-
+    """Render a Typst CV tailored to a job: see `_tailored_context`."""
     env = _create_typst_env(store)
-    template = env.get_template("cv_tailored.typ.j2")
-    return template.render(**context)
+    return env.get_template("cv.typ.j2").render(**_tailored_context(store, spec))

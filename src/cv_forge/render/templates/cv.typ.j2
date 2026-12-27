@@ -1,14 +1,25 @@
 {% include '_preamble.typ.j2' %}
 
-//------------- PROFILE AND GOALS --------------------------------------------
-{% if resume.personal_info.summary %}
+{# The sections asked for, in the order asked for: every section in the
+   order of render/sections.py for the full CV, a job's own choice for a
+   tailored one. #}
+//------------- SECTIONS --------------------------------------------------------
+{% for section_name in included_sections %}
+
+{# On one line: a line break in the name would end the comment and run what follows it. #}
+//------------- {{ section_name.split() | join(" ") | upper }} --------------------------------------
+{% if section_name == "Profile and Goals" %}
+{% if profile_override %}
+{% raw %}= Profile and Goals{% endraw %}
+
+{{ profile_override | typst_escape }}
+{% elif resume.personal_info.summary %}
 {% raw %}= Profile and Goals{% endraw %}
 
 {{ resume.personal_info.summary | typst_escape }}
 {% endif %}
-//------------- PROFILE AND GOALS --------------------------------------------
 
-//------------- PROFESSIONAL EXPERIENCE --------------------------------------------
+{% elif section_name == "Professional Experience" %}
 {% if industry_work %}
 {% raw %}= Professional Experience{% endraw %}
 
@@ -17,9 +28,8 @@
 
 {% endfor %}
 {% endif %}
-//------------- PROFESSIONAL EXPERIENCE --------------------------------------------
 
-//------------- PATENTS --------------------------------------------
+{% elif section_name == "Patents" %}
 {% if resume.patents %}
 {% raw %}= Patents{% endraw %}
 
@@ -32,9 +42,8 @@
 )
 {% endfor %}
 {% endif %}
-//------------- PATENTS --------------------------------------------
 
-//------------- ACADEMIC RESEARCH EXPERIENCE --------------------------------------------
+{% elif section_name == "Academic Research Experience" %}
 {% if academic_work or sorted_publications %}
 {% raw %}= Academic Research Experience{% endraw %}
 
@@ -53,9 +62,8 @@
 
 {% endif %}
 {% endif %}
-//------------- ACADEMIC RESEARCH EXPERIENCE --------------------------------------------
 
-//------------- SKILLS --------------------------------------------
+{% elif section_name == "Skills" %}
 {% if resume.skills %}
 {% raw %}= Skills{% endraw %}
 
@@ -69,9 +77,8 @@
 {% endfor %}
 {% endfor %}
 {% endif %}
-//------------- SKILLS --------------------------------------------
 
-//------------- COURSES --------------------------------------------
+{% elif section_name == "Courses and Certifications" %}
 {% if resume.certificates %}
 {% raw %}= Courses{% endraw %}
 
@@ -92,9 +99,8 @@
 )
 {% endfor %}
 {% endif %}
-//------------- COURSES --------------------------------------------
 
-//------------- EDUCATION --------------------------------------------
+{% elif section_name == "Education" %}
 {% if resume.education %}
 {% raw %}= Education{% endraw %}
 
@@ -117,9 +123,8 @@
 )
 {% endfor %}
 {% endif %}
-//------------- EDUCATION --------------------------------------------
 
-//------------- LEADERSHIP AND COMMUNICATION SKILLS --------------------------------------------
+{% elif section_name == "Leadership & Communication" %}
 {% if resume.leadership %}
 {% raw %}= Leadership & Communication{% endraw %}
 
@@ -131,9 +136,8 @@
 {% endfor %}
 {% endfor %}
 {% endif %}
-//------------- LEADERSHIP AND COMMUNICATION SKILLS --------------------------------------------
 
-//------------- LANGUAGES --------------------------------------------
+{% elif section_name == "Languages" %}
 {% if resume.languages %}
 {% raw %}= Languages{% endraw %}
 
@@ -142,9 +146,8 @@
 #cv-language(name: [{{ lang.language | typst_escape }}], level: [_{{ fluency | typst_escape }}_])
 {% endfor %}
 {% endif %}
-//------------- LANGUAGES --------------------------------------------
 
-//------------- OTHER ACTIVITIES RELATED TO CS --------------------------------------------
+{% elif section_name == "Other Activities Related to CS" %}
 {% if resume.projects or resume.memberships or resume.conferences or resume.book_reviews %}
 {% raw %}= Other Activities Related to Computer Science{% endraw %}
 
@@ -213,9 +216,8 @@
 ]
 {% endif %}
 {% endif %}
-//------------- OTHER ACTIVITIES RELATED TO CS --------------------------------------------
 
-//------------- HOBBIES AND INTERESTS --------------------------------------------
+{% elif section_name == "Hobbies and Interests" %}
 {% if resume.interests %}
 {% raw %}= Hobbies and Interests{% endraw %}
 
@@ -223,4 +225,7 @@
 #cv-line[][{{ i.description | typst_escape }}]
 {% endfor %}
 {% endif %}
-//------------- HOBBIES AND INTERESTS --------------------------------------------
+
+{% endif %}
+{% endfor %}
+//------------- END OF SECTIONS -------------------------------------------------

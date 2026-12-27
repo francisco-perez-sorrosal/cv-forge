@@ -21,6 +21,7 @@ from cv_forge.render.html_intro import (
 )
 from cv_forge.render.html_text import counted, html_period, project_label
 from cv_forge.render.html_timeline import moment, years_span
+from cv_forge.render.sections import SECTION_KEYS
 
 # Highlights a tile shows before it is opened.
 HIGHLIGHTS_PER_TILE = 3
@@ -55,28 +56,30 @@ class Section:
 
 
 def sections(store: ResumeStore, shared: dict, depths: dict[str, int]) -> list[Section]:
-    """The tiles in the order a CV is read; a section the data leaves empty has none.
+    """The tiles in the order every format shares; a section the data leaves empty has none.
 
-    The order is the page's own: it is the same in every theme, and a theme
-    never moves a tile. Inside a section the entries keep the data's order,
-    which lists the newest first.
+    The order is `SECTION_KEYS`: the same in every theme, and a theme never
+    moves a tile. Inside a section the entries keep the data's order, which
+    lists the newest first.
     """
     resume = store.resume
     research = (shared["academic_work"], shared["sorted_publications"])
-    builders: tuple[Callable[[], Section | None], ...] = (
-        lambda: _profile(resume),
-        lambda: _experience(store, shared["industry_work"], depths),
-        lambda: _research(*research, depths),
-        lambda: _patents(resume),
-        lambda: _skills(resume),
-        lambda: _education(store),
-        lambda: _courses(store),
-        lambda: _leadership(resume),
-        lambda: _activities(resume, shared),
-        lambda: _languages(resume),
-        lambda: _interests(resume),
-    )
-    built = [section for section in (build() for build in builders) if section]
+    builders: dict[str, Callable[[], Section | None]] = {
+        "profile": lambda: _profile(resume),
+        "experience": lambda: _experience(store, shared["industry_work"], depths),
+        "research": lambda: _research(*research, depths),
+        "patents": lambda: _patents(resume),
+        "skills": lambda: _skills(resume),
+        "education": lambda: _education(store),
+        "courses": lambda: _courses(store),
+        "leadership": lambda: _leadership(resume),
+        "activities": lambda: _activities(resume, shared),
+        "languages": lambda: _languages(resume),
+        "interests": lambda: _interests(resume),
+    }
+    built = [
+        section for section in (builders[key]() for key in SECTION_KEYS) if section
+    ]
     return [
         replace(section, ref=f"{position:02d}")
         for position, section in enumerate(built, start=1)

@@ -129,10 +129,17 @@ The WASIX Python image has no CA certificate store. New code making outbound HTT
 
 Complete deployment runbooks: `README_DEV.md` (local and CI deploy, native extensions on Edge, WASIX diagnostics) and `RELEASE_PROCESS.md` (SemVer and CalVer workflows, tag triggers, republishing). CI uses `setup-wasmer` with `version: 'v7.4.1'` (with the `v`); TinyTeX installs specific TeX Live packages — see both docs for details. Known issues and friction reports live in `FEEDBACK.md`.
 
+## Section Order
+
+- Every format prints the sections of the CV in one order, stated once in `render/sections.py`: Profile, Experience, Research, Patents, Skills, Education, Courses, Leadership, Activities, Languages, Interests. `tests/test_section_order.py` pins the order and that the web page, Markdown, LaTeX and Typst follow it
+- `cv.md.j2`, `cv.tex.j2` and `cv.typ.j2` do not hold an order: each loops over `included_sections` and prints the section a name asks for. To move a section, change `render/sections.py`; to add one, add it there and a branch in each template
+- A tailored CV goes through the same templates. `_tailored_context()` replaces `included_sections` with the sections its spec asks for, in the spec's order, and sets `profile_override`: there are no separate tailored templates
+- A section has two public names: its `key` is its id on the web page (`#experience`), its `name` is what the MCP section tools and a tailoring spec call it (`Professional Experience`). Neither is renamed
+
 ## Jinja2/LaTeX Template Gotchas
 
 - `{% raw %}...{% endraw %}` blocks in templates protect LaTeX special chars from Jinja2. These work correctly inside `{% include %}` — included files process raw/endraw independently
-- `_preamble.tex.j2` contains personal data (name, title, profiles) between two raw blocks. Both `cv.tex.j2` and `cv_tailored.tex.j2` get personal data from this shared partial. The `profile_override` is handled separately in `cv_tailored.tex.j2` inside `\begin{document}`, not in the preamble
+- `_preamble.tex.j2` contains personal data (name, title, profiles) between two raw blocks. `cv.tex.j2` gets personal data from this shared partial. A tailored render's `profile_override` is handled in `cv.tex.j2` inside `\begin{document}`, not in the preamble
 - `_template_context()` passes `enrich=False` for all LaTeX rendering — semantic enrichment (project links, skill levels) is for markdown, HTML, and Typst
 - LaTeX commands containing `{#N}` (e.g., `\newcommand{\foo}[1]{#1}`) must be inside `{% raw %}` blocks because `{#` triggers Jinja2's comment parser. This is distinct from the `{{ "{" }}` brace-escaping used elsewhere
 - New Pydantic models follow `ConfigDict(populate_by_name=True)` + `Field()` pattern — same as `resume.py` and `semantics.py`
@@ -147,13 +154,13 @@ Complete deployment runbooks: `README_DEV.md` (local and CI deploy, native exten
 - `render_typst()` defaults to `enrich=True` (like markdown), unlike LaTeX which always uses `enrich=False`. This means the Typst work entry partial renders project links when enriched
 - `render_tailored_typst()` uses `enrich=False` (like tailored LaTeX) — tailored output stays focused on job relevance
 - The `moderner-cv` package is resolved client-side by Typst's package manager on first compile. No server-side dependency
-- Both `cv.typ.j2` and `cv_tailored.typ.j2` share `_preamble.typ.j2` and `_work_entry.typ.j2` partials
+- `cv.typ.j2` includes the `_preamble.typ.j2` and `_work_entry.typ.j2` partials
 
 ## HTML Page Gotchas
 
 - One document, three themes (`markup`, `blueprint`, `squares`; the ids are public, readers share `?theme=<id>`). The markup is the same for all three: a theme restyles it under `:root[data-theme="<id>"]` in `_theme_<id>.css.j2` and adds effects in `_theme_<id>.js.j2`, and never adds markup, hides content or moves a section. Jinja renders the default theme; `_cv_theme_choice.js.j2`, in the head before the stylesheet, may pick another
 - The page must read without script: never hide content in CSS for script to reveal. The only `hidden` element is the trail's tools, which script runs
-- The sections come in one order, fixed in `render/html_overview.py` and pinned by `SECTION_ORDER` in `tests/test_html_page.py`. A section the data leaves empty has no tile
+- The sections come in the one order every format shares (see Section Order). A section the data leaves empty has no tile
 - Every tile, role and project is an "entry" (`.entry` with `data-level` 1 to 3): its heading and highlights on its face, the rest in a native `<details>` whose `<summary>` says what the panel holds. Headings stay outside the summary, which `aria-labelledby` names by the heading. An entry with nothing more to show has no `<details>`
 - The page writes nothing of its own. Facts, highlights, key figures and labels are picked from the data by rules in `render/html_intro.py`, `html_overview.py`, `html_timeline.py` and `html_text.py`; composition and JSON-LD stay in `html_context.py`. JSON-LD repeats only what the page shows
 - No clock: "years since the first role" appears only when the release tag is a calendar tag

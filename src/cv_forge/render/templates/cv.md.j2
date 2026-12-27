@@ -17,15 +17,16 @@
 <!-- END_SECTION: quote -->
 {% endif %}
 
-{% if resume.personal_info.summary %}
+{# The sections asked for, in the order asked for: see render/sections.py. #}
+{% for section_name in included_sections %}
+
+{% if section_name == "Profile and Goals" and (resume.personal_info.summary) %}
 <!-- SECTION: Profile and Goals -->
 ## Profile and Goals
 
 {{ resume.personal_info.summary }}
 <!-- END_SECTION: Profile and Goals -->
-{% endif %}
-
-{% if industry_work %}
+{% elif section_name == "Professional Experience" and (industry_work) %}
 <!-- SECTION: Professional Experience -->
 ## Professional Experience
 {% for w in industry_work %}
@@ -33,9 +34,7 @@
 {% include '_work_entry.md.j2' %}
 {% endfor %}
 <!-- END_SECTION: Professional Experience -->
-{% endif %}
-
-{% if resume.patents %}
+{% elif section_name == "Patents" and (resume.patents) %}
 <!-- SECTION: Patents -->
 ## Patents
 {% for p in resume.patents %}
@@ -43,9 +42,7 @@
 - **{{ p.title }}** — No. {{ p.number }}, {{ p.date }}{{ status }}
 {% endfor %}
 <!-- END_SECTION: Patents -->
-{% endif %}
-
-{% if academic_work or sorted_publications %}
+{% elif section_name == "Academic Research Experience" and (academic_work or sorted_publications) %}
 <!-- SECTION: Academic Research Experience -->
 ## Academic Research Experience
 {% for w in academic_work %}
@@ -62,9 +59,7 @@
 {% endfor %}
 {% endif %}
 <!-- END_SECTION: Academic Research Experience -->
-{% endif %}
-
-{% if resume.skills %}
+{% elif section_name == "Skills" and (resume.skills) %}
 <!-- SECTION: Skills -->
 ## Skills
 {% for sg in resume.skills %}
@@ -77,9 +72,7 @@
 {% endfor %}
 {% endfor %}
 <!-- END_SECTION: Skills -->
-{% endif %}
-
-{% if resume.certificates %}
+{% elif section_name == "Courses and Certifications" and (resume.certificates) %}
 <!-- SECTION: Courses and Certifications -->
 ## Courses and Certifications
 {% for c in resume.certificates %}
@@ -90,9 +83,7 @@
 - {{ c.name }} ({{ inst }}, {{ c.date }}{{ loc_part }}){{ fmt_part }}{{ url_part }}
 {% endfor %}
 <!-- END_SECTION: Courses and Certifications -->
-{% endif %}
-
-{% if resume.education %}
+{% elif section_name == "Education" and (resume.education) %}
 <!-- SECTION: Education -->
 ## Education
 {% for e in resume.education %}
@@ -102,9 +93,7 @@
 - **{{ e.study_type }}**, {{ e.area }} — {{ (e.department ~ " at ") if e.department else "" }}{{ inst }}{{ loc }} ({{ period }})
 {% endfor %}
 <!-- END_SECTION: Education -->
-{% endif %}
-
-{% if resume.leadership %}
+{% elif section_name == "Leadership & Communication" and (resume.leadership) %}
 <!-- SECTION: Leadership & Communication -->
 ## Leadership & Communication
 {% for cat in resume.leadership %}
@@ -115,9 +104,7 @@
 {% endfor %}
 {% endfor %}
 <!-- END_SECTION: Leadership & Communication -->
-{% endif %}
-
-{% if resume.languages %}
+{% elif section_name == "Languages" and (resume.languages) %}
 <!-- SECTION: Languages -->
 ## Languages
 {% for lang in resume.languages %}
@@ -125,9 +112,7 @@
 - {{ lang.language }}{{ fluency }}
 {% endfor %}
 <!-- END_SECTION: Languages -->
-{% endif %}
-
-{% if resume.projects or resume.memberships or resume.conferences or resume.book_reviews %}
+{% elif section_name == "Other Activities Related to CS" and (resume.projects or resume.memberships or resume.conferences or resume.book_reviews) %}
 <!-- SECTION: Other Activities Related to CS -->
 ## Other Activities Related to Computer Science
 {% if resume.book_reviews %}
@@ -184,9 +169,7 @@
 {% endfor %}
 {% endif %}
 <!-- END_SECTION: Other Activities Related to CS -->
-{% endif %}
-
-{% if resume.interests %}
+{% elif section_name == "Hobbies and Interests" and (resume.interests) %}
 <!-- SECTION: Hobbies and Interests -->
 ## Hobbies and Interests
 {% for i in resume.interests %}
@@ -200,3 +183,4 @@
 {% endfor %}
 <!-- END_SECTION: Hobbies and Interests -->
 {% endif %}
+{% endfor %}

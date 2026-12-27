@@ -188,7 +188,7 @@ _FORMAT_REGISTRY: dict[str, dict] = {
     "tailored-latex": {
         "description": "Job-tailored LaTeX CV with section reordering, entry filtering, and profile override. Accessed via get_tailored_cv tool.",
         "files": [
-            {"name": "cv_tailored.tex.j2", "role": "main"},
+            {"name": "cv.tex.j2", "role": "main"},
             {"name": "_preamble.tex.j2", "role": "partial"},
             {"name": "_work_entry.tex.j2", "role": "partial"},
         ],
@@ -227,7 +227,7 @@ _FORMAT_REGISTRY: dict[str, dict] = {
     "tailored-typst": {
         "description": "Job-tailored Typst CV with section reordering, entry filtering, and profile override. Accessed via get_tailored_cv tool with format='typst'.",
         "files": [
-            {"name": "cv_tailored.typ.j2", "role": "main"},
+            {"name": "cv.typ.j2", "role": "main"},
             {"name": "_preamble.typ.j2", "role": "partial"},
             {"name": "_work_entry.typ.j2", "role": "partial"},
         ],
