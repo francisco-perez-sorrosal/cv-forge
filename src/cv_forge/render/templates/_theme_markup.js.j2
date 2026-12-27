@@ -1,4 +1,4 @@
-  /* --- Effects of "markup": Marked-up print ---
+  /*{# --- Effects of "markup": Marked-up print ---
      The red pen. Rough.js makes each stroke and DrawSVG draws it, as if
      someone had just marked the sheet: a circle on the first specialty and
      a line under the first key figure when they are first seen; a bracket
@@ -6,14 +6,16 @@
      what that panel is about; a box around the entry an address named.
      A mark is an SVG laid inside what it marks, so it follows the layout
      and stretches with it. Without Rough.js the theme's styles show the
-     same marks as pictures, and `data-pen` on the root says which it is. */
+     same marks as pictures, and `data-pen` on the root says which it is.
+     A comment here is a Jinja comment inside a JS one, as in the theme's
+     styles: the page does not carry its bytes. #}*/
   (function () {
-    var DRAW = 0.45; /* seconds a mark takes */
-    var FLAG = 3500; /* milliseconds an announcement stays up */
+    var DRAW = 0.45; /*{# seconds a mark takes #}*/
+    var FLAG = 3500; /*{# milliseconds an announcement stays up #}*/
     var CIRCLED = '.skill-level, .publication .figure, ' +
       '.entry[data-level="3"] .outcomes li:first-child > .figure:first-of-type';
     var UNDERLINED = '.row-mark';
-    /* Each shape fills the box its styles give it: w by h. */
+    /*{# Each shape fills the box its styles give it: w by h. #}*/
     var SHAPES = {
       circle: function (pen, w, h, look) { return pen.ellipse(w / 2, h / 2, w - 4, h - 4, look); },
       line: function (pen, w, h, look) { return pen.line(2, h / 2 - 1, w - 2, h / 2 + 1, look); },
@@ -27,14 +29,14 @@
       }
     };
 
-    var marks = [];    /* { owner, svg }: owner is an entry, TARGET or null */
-    var watchers = []; /* observers to disconnect when the theme leaves */
+    var marks = [];    /*{# { owner, svg }: owner is an entry, TARGET or null #}*/
+    var watchers = []; /*{# observers to disconnect when the theme leaves #}*/
     var TARGET = {};
     var status = document.querySelector('.trail-status');
     var flagTimer = 0;
     var boxTimer = 0;
 
-    /* Parsed, not built by namespace, so the page's script names no address. */
+    /*{# Parsed, not built by namespace, so the page's script names no address. #}*/
     function blankDrawing(shape) {
       var holder = document.createElement('div');
       holder.innerHTML = '<svg aria-hidden="true" focusable="false" preserveAspectRatio="none"></svg>';
@@ -42,7 +44,7 @@
       return holder.firstChild;
     }
 
-    /* One <path> per stroke of the pen, so that each is drawn after the other. */
+    /*{# One <path> per stroke of the pen, so that each is drawn after the other. #}*/
     function strokesOf(sketch) {
       var strokes = [];
       Array.prototype.forEach.call(sketch.querySelectorAll('path'), function (path) {
@@ -57,12 +59,12 @@
       return strokes;
     }
 
-    /* `delay` in seconds draws the mark stroke by stroke; null puts it there. */
+    /*{# `delay` in seconds draws the mark stroke by stroke; null puts it there. #}*/
     function draw(host, shape, owner, context, delay) {
       if (!host || host.querySelector(':scope > [data-pen-mark]')) return;
       var svg = host.appendChild(blankDrawing(shape));
       var box = svg.getBoundingClientRect();
-      if (!box.width || !box.height) { /* inside a closed panel: nothing to mark yet */
+      if (!box.width || !box.height) { /*{# inside a closed panel: nothing to mark yet #}*/
         svg.remove();
         return;
       }
@@ -92,7 +94,7 @@
       return function (other) { return other === owner; };
     }
 
-    /* What a selector finds in an entry's own panel, not in an entry inside it. */
+    /*{# What a selector finds in an entry's own panel, not in an entry inside it. #}*/
     function own(entry, selector) {
       return Array.prototype.filter.call(entry.querySelectorAll(selector), function (found) {
         return found.closest('.entry') === entry;
@@ -136,8 +138,8 @@
       watchers.push(watcher);
     }
 
-    /* The box waits for the panels around the target to open, and goes when
-       the reader opens or closes anything: they have moved on. */
+    /*{# The box waits for the panels around the target to open, and goes when
+       the reader opens or closes anything: they have moved on. #}*/
     function boxTarget(context) {
       clearTimeout(boxTimer);
       erase(ownerIs(TARGET));
@@ -146,7 +148,7 @@
       }, 250);
     }
 
-    /* An announcement shows for a moment, then leaves the page to the reader. */
+    /*{# An announcement shows for a moment, then leaves the page to the reader. #}*/
     function raiseFlag() {
       clearTimeout(flagTimer);
       status.style.opacity = '';
@@ -166,7 +168,7 @@
         watch(status, { childList: true, characterData: true, subtree: true }, raiseFlag);
         raiseFlag();
         if (!context.rough) return;
-        /* The signature: the highlighter has gone over the title, then the pen circles. */
+        /*{# The signature: the highlighter has gone over the title, then the pen circles. #}*/
         whenSeen(document.querySelector('.intro-specialties li'), function () {
           draw(document.querySelector('.intro-specialties li'), 'circle', null, context, 0.4);
         });
