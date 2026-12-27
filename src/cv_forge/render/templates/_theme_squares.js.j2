@@ -1,26 +1,179 @@
-  /* --- Effects of "squares": Nested squares ---
-     The entrance: the name rises letter by letter, once, when the theme
-     enters. The letters are put back as plain text when it ends, and at
-     once if the theme leaves first. */
+  /*{# --- Effects of "squares": Nested squares ---
+     Each effect says where something came from or what a square holds.
+       entrance  the name rises letter by letter while the squares of the
+                 facts nest inward, outermost first: once, about 0.85 s
+       glyph     a tile's corner figure grows out of its corner when the
+                 tile is first seen, and gathers itself again when the tile
+                 closes (the stylesheet draws both, from `data-glyph`)
+       panel     an opening tile's lighter square grows out of the corner
+                 the figure stood in; what it holds arrives last, unscaled
+       blink     when the page opens or closes many panels at once there is
+                 nothing to follow: the overview dims for a moment instead
+     With motion off none of these runs and the page is drawn complete. #}*/
   (function () {
+    var PANEL = { grow: 0.3, arrive: 0.16, ease: 'power2.out' };
+    /*{# Milliseconds within which closings count as one act (Close all). #}*/
+    var ONE_ACT = 40;
     var split = null;
+    var running = [];
+    var watcher = null;
+    var blinking = false;
+    var closed = [];
+    var settling = 0;
 
-    function restore() {
+    function each(list, visit) { Array.prototype.forEach.call(list, visit); }
+
+    /*{# A timeline in flight is kept, so leaving the theme can end it. #}*/
+    function keep(timeline) {
+      running = running.filter(function (other) { return other.isActive(); });
+      running.push(timeline);
+    }
+
+    function finishAll() {
+      running.forEach(function (timeline) { timeline.progress(1).kill(); });
+      running = [];
+      blinking = false;
+    }
+
+    /*{# The name, cut where a line may break: at a space or after a hyphen.
+       A word never breaks inside, so the lines stay the ones the page had. #}*/
+    function splitName(name) {
+      return window.SplitText.create(name, {
+        type: 'words,chars',
+        mask: 'chars',
+        prepareText: function (text) { return text.replace(/-/g, '-\u200b'); },
+        wordDelimiter: { delimiter: /\u200b/, replaceWith: '' }
+      });
+    }
+
+    function restoreName() {
       if (split) split.revert();
       split = null;
+    }
+
+    function playEntrance(gsap) {
+      var name = document.querySelector('.intro-name');
+      var facts = document.querySelectorAll('.intro-facts .fact');
+      var entrance = gsap.timeline({ defaults: { ease: 'power3.out' }, onComplete: restoreName });
+      if (name && window.SplitText) {
+        split = splitName(name);
+        entrance.from(split.chars, { yPercent: 110, duration: 0.55, stagger: 0.014 }, 0);
+      }
+      if (facts.length) {
+        entrance.from(facts, {
+          opacity: 0, y: -16, duration: 0.45, stagger: 0.09, clearProps: 'opacity,transform'
+        }, 0.05);
+      }
+      keep(entrance);
+    }
+
+    /*{# Each tile's corner figure waits, then grows when the tile is seen. #}*/
+    function watchGlyphs() {
+      if (!('IntersectionObserver' in window)) return;
+      watcher = new IntersectionObserver(function (seen) {
+        seen.forEach(function (sighting) {
+          if (!sighting.isIntersecting) return;
+          watcher.unobserve(sighting.target);
+          sighting.target.setAttribute('data-glyph', 'in');
+        });
+      }, { threshold: 0.6 });
+      each(document.querySelectorAll('.overview > .entry'), function (tile) {
+        tile.setAttribute('data-glyph', 'wait');
+        watcher.observe(tile);
+      });
+    }
+
+    function forgetGlyphs() {
+      if (watcher) watcher.disconnect();
+      watcher = null;
+      each(document.querySelectorAll('[data-glyph]'), function (tile) {
+        tile.removeAttribute('data-glyph');
+      });
+    }
+
+    /*{# What a panel holds, tile by tile where it holds a list of tiles. #}*/
+    function contentsOf(body) {
+      var parts = [];
+      each(body.children, function (child) {
+        if (child.matches('.roles, .projects')) parts.push.apply(parts, child.children);
+        else parts.push(child);
+      });
+      return parts;
+    }
+
+    function growPanel(entry, gsap) {
+      var body = entry.querySelector(':scope > details > .entry-body');
+      if (!body || !body.offsetWidth) return;
+      var glyph = parseFloat(getComputedStyle(entry).getPropertyValue('--g')) || 40;
+      var grown = gsap.timeline();
+      grown.fromTo(body, {
+        scaleX: Math.min(1, glyph / body.offsetWidth),
+        scaleY: Math.min(1, glyph / body.offsetHeight),
+        transformOrigin: '100% 0'
+      }, {
+        scaleX: 1, scaleY: 1, duration: PANEL.grow, ease: PANEL.ease, clearProps: 'transform,transformOrigin'
+      }, 0);
+      grown.fromTo(contentsOf(body), { opacity: 0 }, {
+        opacity: 1, duration: PANEL.arrive, stagger: { amount: 0.06 }, clearProps: 'opacity'
+      }, PANEL.grow - 0.04);
+      keep(grown);
+    }
+
+    function blink(gsap) {
+      if (blinking) return;
+      blinking = true;
+      keep(gsap.fromTo('.overview', { opacity: 0.35 }, {
+        opacity: 1, duration: 0.2, clearProps: 'opacity', onComplete: function () { blinking = false; }
+      }));
+    }
+
+    /*{# In this layout a tile that closes goes back to its place in a row, which
+       may be above the window: the page follows it there. #}*/
+    function keepInView(entry, root) {
+      if (!entry.getClientRects().length) return;
+      var top = entry.getBoundingClientRect().top;
+      var roof = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
+      if (top < roof || top > window.innerHeight * 0.7) entry.scrollIntoView();
+    }
+
+    /*{# One tile closed by the reader is followed once its morph is over. Many
+       closing together are the page's own doing, and it stays where it is. #}*/
+    function followClosed(entry, context) {
+      var wait = context.timeline ? context.timeline.duration() * 1000 + ONE_ACT : ONE_ACT;
+      closed.push(entry);
+      clearTimeout(settling);
+      settling = setTimeout(function () {
+        var alone = closed.length === 1 ? closed[0] : null;
+        closed = [];
+        if (alone) keepInView(alone, context.root);
+      }, wait);
     }
 
     registerTheme('squares', {
       needs: ['gsap', 'flip', 'splittext'],
       enter: function (context) {
-        var name = document.querySelector('.intro-name');
-        if (!name || !context.motion || !context.gsap || !window.SplitText) return;
-        split = new window.SplitText(name, { type: 'chars' });
-        context.gsap.from(split.chars, {
-          yPercent: 60, opacity: 0, duration: 0.5, stagger: 0.02, ease: 'power3.out',
-          onComplete: restore
-        });
+        if (!context.motion) return;
+        watchGlyphs();
+        if (context.gsap) playEntrance(context.gsap);
       },
-      leave: restore
+      leave: function () {
+        clearTimeout(settling);
+        closed = [];
+        finishAll();
+        restoreName();
+        forgetGlyphs();
+      },
+      onOpen: function (entry, context) {
+        entry.removeAttribute('data-glyph');
+        if (!context.motion || !context.gsap) return;
+        if (context.timeline) growPanel(entry, context.gsap);
+        else blink(context.gsap);
+      },
+      onClose: function (entry, context) {
+        followClosed(entry, context);
+        if (!context.motion) return;
+        if (context.timeline) entry.setAttribute('data-glyph', 'back');
+        else if (context.gsap) blink(context.gsap);
+      }
     });
   })();
