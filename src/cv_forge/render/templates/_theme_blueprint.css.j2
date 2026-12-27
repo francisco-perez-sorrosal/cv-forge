@@ -611,7 +611,7 @@
   /*{# A role or a project keeps one text edge: its marker stands above its
      title, not beside it. #}*/
   :root[data-theme="blueprint"] article.entry { padding-top: calc(var(--marker) + 18px); }
-  :root[data-theme="blueprint"] article.entry > :is(.entry-title, .entry-meta) { min-height: 0; margin-left: var(--indent); }
+  :root[data-theme="blueprint"] article.entry[data-level] > :is(.entry-title, .entry-meta) { min-height: 0; margin-left: var(--indent); }
   :root[data-theme="blueprint"] .entry[data-level="3"] { grid-template-columns: minmax(0, 1fr); }
   :root[data-theme="blueprint"] :is(.entry-period, .degree-period, .publication-citations) {
     --measure: 100%; flex: 0 0 100%; min-width: 0; margin: 0; padding: 0 0 16px; text-align: left;
