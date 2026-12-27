@@ -10,7 +10,11 @@
      A comment here is a Jinja comment inside a JS one, as in the theme's
      styles: the page does not carry its bytes. #}*/
   (function () {
-    var DRAW = 0.45; /*{# seconds a mark takes #}*/
+    /*{# Seconds. The pen comes down while a panel is still opening and has
+       left the sheet well within a second of the reader's click. #}*/
+    var DRAW = 0.3;  /*{# one mark #}*/
+    var START = 0.2; /*{# into the morph, before the first mark #}*/
+    var SPAN = 0.5;  /*{# from the first stroke of a panel's marks to the last #}*/
     var CIRCLED = '.skill-level, .publication .figure, ' +
       '.entry[data-level="3"] .outcomes li:first-child > .figure:first-of-type';
     var UNDERLINED = '.row-mark';
@@ -102,19 +106,20 @@
       return parseFloat(getComputedStyle(figure).getPropertyValue('--share')) >= 1;
     }
 
+    /*{# However many marks a panel has, they share the one span of time. #}*/
     function markEntry(entry, context, animate) {
       var panel = entry.querySelector(':scope > details');
       if (!panel || !panel.open) return;
-      var delay = animate ? 0 : null;
-      function next(host, shape) {
-        draw(host, shape, entry, context, delay);
-        if (animate) delay += DRAW / 2;
-      }
-      if (entry.getAttribute('data-level') !== '1') next(panel.querySelector(':scope > .entry-body'), 'bracket');
+      var wanted = [];
+      if (entry.getAttribute('data-level') !== '1') wanted.push([panel.querySelector(':scope > .entry-body'), 'bracket']);
       own(entry, CIRCLED).forEach(function (host) {
-        if (!host.closest('.publication') || isMostCited(host)) next(host, 'circle');
+        if (!host.closest('.publication') || isMostCited(host)) wanted.push([host, 'circle']);
       });
-      own(entry, UNDERLINED).forEach(function (host) { next(host, 'line'); });
+      own(entry, UNDERLINED).forEach(function (host) { wanted.push([host, 'line']); });
+      var step = Math.min(DRAW / 2, (SPAN - DRAW) / Math.max(1, wanted.length - 1));
+      wanted.forEach(function (mark, index) {
+        draw(mark[0], mark[1], entry, context, animate ? START + index * step : null);
+      });
     }
 
     function markOpenEntries(within, context) {
@@ -174,15 +179,13 @@
         erase(function () { return true; });
         context.root.removeAttribute('data-pen');
       },
+      /*{# A panel has its final layout from the first frame of its morph, so
+         the pen has nothing to wait for. #}*/
       onOpen: function (entry, context) {
         erase(ownerIs(TARGET));
         if (!context.rough) return;
-        function mark() {
-          markEntry(entry, context, !!context.timeline);
-          markOpenEntries(entry, context);
-        }
-        if (context.timeline) context.timeline.then(mark);
-        else mark();
+        markEntry(entry, context, !!context.timeline);
+        markOpenEntries(entry, context);
       },
       onClose: function (entry) {
         erase(ownerIs(TARGET));

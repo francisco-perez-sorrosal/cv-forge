@@ -63,6 +63,12 @@ def pen_pictures() -> dict[str, str]:
     return dict(re.findall(r'--(pen-\w+): url\("([^"]+)"\)', STYLES))
 
 
+def pen_seconds() -> dict[str, float]:
+    """The times the effects give the pen, by name."""
+    timed = re.findall(r"var (DRAW|START|SPAN) = ([\d.]+);", EFFECTS)
+    return {name: float(seconds) for name, seconds in timed}
+
+
 def classes_effects_look_for() -> list[str]:
     """Every class named in a selector the effects hand to the page."""
     literals = re.findall(r"'([^']*)'", EFFECTS)
@@ -128,6 +134,21 @@ class TestPenDrawnTwice:
         assert switched_off, "expected a rule for the drawn state"
         cleared = set(re.findall(r"--(pen-\w+): none", switched_off[0]))
         assert cleared == set(pen_pictures())
+
+
+class TestPenKeepsPaceWithThePage:
+    """The engine opens a panel in under half a second: the pen is part of it."""
+
+    def test_marks_of_a_panel_are_done_well_within_a_second_of_the_click(self):
+        pen = pen_seconds()
+        assert pen["START"] + pen["SPAN"] <= 0.75
+
+    def test_one_mark_fits_in_the_time_all_of_them_share(self):
+        pen = pen_seconds()
+        assert 0 < pen["DRAW"] <= pen["SPAN"]
+
+    def test_pen_does_not_wait_for_the_morph_to_end(self):
+        assert ".then(" not in EFFECTS
 
 
 class TestSharedMarkup:
