@@ -1,24 +1,230 @@
   /* --- Effects of "blueprint": Plan set ---
-     The sheet border: a frame around the viewport, as on a drawing sheet,
-     added when the theme enters and taken away when it leaves. */
+     The stylesheet rules the construction lines; this module inks over them.
+     Each role, project and degree gets its measure in time and each paper
+     its measure in citations, from the places the markup states. The career
+     line gets its scale, and a fact that leads into the page gets the marker
+     of the detail it leads to. When a reader opens a detail, the measures it
+     reveals draw themselves and its figures are underlined by hand.
+     Without the libraries the marks are drawn complete and nothing moves. */
   (function () {
-    var frame = null;
+    var drawn = [];
+    var watcher = null;
+
+    /* Parsed, not built by namespace, so the page's script names no address. */
+    function draw(html, parent) {
+      var holder = document.createElement('div');
+      holder.innerHTML = html;
+      var node = holder.firstChild;
+      parent.appendChild(node);
+      drawn.push(node);
+      return node;
+    }
+
+    function drawing(name, attributes, marks) {
+      return '<svg class="' + name + '" aria-hidden="true" focusable="false" ' +
+        (attributes || '') + '>' + (marks || '') + '</svg>';
+    }
+
+    function all(scope, selector) {
+      return Array.prototype.slice.call(scope.querySelectorAll(selector));
+    }
+
+    /* A place on a scale, 0 to 1, as the markup states it on `element`. */
+    function place(element, name) {
+      var stated = parseFloat(element.style.getPropertyValue(name));
+      return isNaN(stated) ? null : (stated * 100).toFixed(2) + '%';
+    }
+
+    function dot(at, height) {
+      return '<circle cx="' + at + '" cy="' + (height || '50%') + '" r="3"/>';
+    }
+
+    /* A dimension line: a run between two dots, on the construction line. */
+    function measure(label, from, to) {
+      if (!label || from === null || to === null) return;
+      draw(drawing('bp-measure', '', '<line x1="' + from + '" y1="50%" x2="' + to + '" y2="50%"/>' +
+        dot(from) + dot(to)), label);
+    }
+
+    function measureEverything() {
+      all(document, '.entry[style], .degree[style]').forEach(function (dated) {
+        var label = dated.querySelector(':scope > .entry-meta > .entry-period, :scope > .degree-period');
+        measure(label, place(dated, '--from'), place(dated, '--to'));
+      });
+      all(document, '.publication[style]').forEach(function (paper) {
+        measure(paper.querySelector('.publication-citations'), '0%', place(paper, '--share'));
+      });
+    }
+
+    /* The scale of the career line: its years are counted from the first and
+       last dates the line itself carries. */
+    function careerScale() {
+      var line = document.querySelector('.career-line');
+      var stops = line ? all(line, 'li') : [];
+      if (stops.length < 2) return null;
+      var first = stops[0];
+      var last = stops[stops.length - 1];
+      var apart = parseFloat(last.style.getPropertyValue('--at')) - parseFloat(first.style.getPropertyValue('--at'));
+      var years = (parseInt(last.querySelector('time').dateTime, 10) -
+        parseInt(first.querySelector('time').dateTime, 10)) / apart;
+      if (!(years > 0 && years < 200)) return null;
+      var marks = '<line x1="0" y1="6" x2="100%" y2="6"/><line x1="0" y1="0" x2="0" y2="14"/>' +
+        '<line x1="100%" y1="0" x2="100%" y2="14"/>' +
+        stops.map(function (stop) { return dot(place(stop, '--at'), 6); }).join('') +
+        '<text x="0" y="28">One division, one year</text>';
+      return draw(drawing('bp-scale', 'style="--years:' + Math.round(years) + '"', marks), line.parentNode);
+    }
+
+    /* The marker of the detail an in-page link leads to: its number over its
+       sheet, or the sheet alone when the link leads to a whole sheet. */
+    function callout(link) {
+      var target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+      var entry = target && target.closest('.entry');
+      var sheet = entry && entry.closest('[data-level="1"]');
+      if (!sheet) return;
+      var marker = draw('<span class="bp-mk" aria-hidden="true"><small></small></span>', link.parentNode);
+      marker.insertBefore(document.createTextNode(entry === sheet ? 'A' : entry.dataset.ref), marker.firstChild);
+      marker.lastChild.textContent = (entry === sheet ? '' : 'A-') + sheet.dataset.ref;
+    }
+
+    /* --- Chalk: Rough.js lines in the accent, drawn with DrawSVG --- */
+    function chalk(context) {
+      return {
+        stroke: getComputedStyle(context.root).getPropertyValue('--accent').trim(),
+        strokeWidth: 1.8, roughness: 1.2, bowing: 1.4, disableMultiStroke: true
+      };
+    }
+
+    function canDraw(context) {
+      return !!(context.motion && context.gsap && window.DrawSVGPlugin);
+    }
+
+    function trace(strokes, context, timing) {
+      if (!canDraw(context) || !strokes.length) return;
+      timing.ease = timing.ease || 'power2.out';
+      timing.drawSVG = '100%';
+      timing.overwrite = true;
+      timing.clearProps = 'strokeDasharray,strokeDashoffset';
+      context.gsap.fromTo(strokes, { drawSVG: 0 }, timing);
+    }
+
+    /* A stroke the height of `box`, as wide as the words it marks. */
+    function chalked(name, host, height, context, strokeOn) {
+      var width = Math.ceil(host.getBoundingClientRect().width);
+      if (!context.rough || !width || host.querySelector('svg')) return [];
+      var svg = draw(drawing(name, 'preserveAspectRatio="none" viewBox="0 0 ' + width + ' ' + height + '"'), host);
+      var style = chalk(context);
+      style.seed = drawn.length;
+      svg.appendChild(strokeOn(context.rough.svg(svg), width, style));
+      return all(svg, 'path');
+    }
+
+    function underline(figure, context) {
+      return chalked('bp-chalk', figure, 8, context, function (pen, width, style) {
+        return pen.line(2, 4, width - 2, 4.5, style);
+      });
+    }
+
+    function ring(figure, context) {
+      var height = Math.ceil(figure.getBoundingClientRect().height);
+      return chalked('bp-ring', figure, height, context, function (pen, width, style) {
+        style.strokeWidth = 2;
+        style.roughness = 1.6;
+        return pen.ellipse(width / 2, height / 2, width - 4, height - 4, style);
+      });
+    }
+
+    /* What a panel shows now: not what sits behind a level still closed. */
+    function shownIn(panel, selector) {
+      return all(panel, selector).filter(function (node) {
+        return !node.closest('details:not([open])');
+      });
+    }
+
+    function markFigures(panel, context, animate) {
+      var strokes = [];
+      shownIn(panel, '.outcomes .figure').forEach(function (figure) {
+        strokes = strokes.concat(underline(figure, context));
+      });
+      if (animate) trace(strokes, context, { duration: 0.22, stagger: 0.04 });
+    }
+
+    /* --- Things that draw once, the first time they are in view --- */
+    function onFirstView(element, context, show) {
+      if (!element) return;
+      if (!watcher || !canDraw(context)) return show(false);
+      watcher.pending.push({ element: element, show: show });
+      watcher.observe(element);
+    }
+
+    function watch() {
+      if (!('IntersectionObserver' in window)) return null;
+      var observer = new IntersectionObserver(function (sightings) {
+        sightings.forEach(function (sighting) {
+          if (!sighting.isIntersecting) return;
+          observer.unobserve(sighting.target);
+          observer.pending.forEach(function (waiting) {
+            if (waiting.element === sighting.target) waiting.show(true);
+          });
+        });
+      }, { threshold: 1, rootMargin: '0px 0px -12% 0px' });
+      observer.pending = [];
+      return observer;
+    }
+
+    /* The signature moment: the line runs from the first year to the
+       present and a dot lands on each employer as it passes. */
+    function inkScale(scale, context) {
+      if (!scale) return;
+      var run = scale.querySelector('line');
+      var dots = all(scale, 'circle');
+      if (canDraw(context) && watcher) {
+        context.gsap.set(run, { drawSVG: 0 });
+        context.gsap.set(dots, { scale: 0, transformOrigin: '50% 50%' });
+      }
+      onFirstView(scale, context, function (animate) {
+        if (!animate) return;
+        trace([run], context, { duration: 0.7, ease: 'power2.inOut' });
+        dots.forEach(function (mark) {
+          context.gsap.to(mark, {
+            scale: 1, duration: 0.25, ease: 'back.out(2.2)', clearProps: 'transform',
+            delay: 0.1 + 0.6 * parseFloat(mark.getAttribute('cx')) / 100
+          });
+        });
+      });
+    }
 
     registerTheme('blueprint', {
-      needs: ['gsap', 'flip', 'drawsvg'],
+      needs: ['gsap', 'flip', 'drawsvg', 'rough'],
       enter: function (context) {
-        frame = document.createElement('div');
-        frame.setAttribute('aria-hidden', 'true');
-        frame.style.cssText = 'position:fixed;inset:8px;z-index:25;pointer-events:none;' +
-          'border:1px solid ' + getComputedStyle(context.root).getPropertyValue('--ink-soft');
-        document.body.appendChild(frame);
-        if (context.motion && context.gsap) {
-          context.gsap.from(frame, { opacity: 0, duration: 0.4, clearProps: 'opacity' });
-        }
+        watcher = watch();
+        measureEverything();
+        all(document, '.intro-facts a[href^="#"]').forEach(callout);
+        inkScale(careerScale(), context);
+        var figure = document.querySelector('.key-figure-value');
+        onFirstView(figure, context, function (animate) {
+          var loop = ring(figure, context);
+          if (animate) trace(loop, context, { duration: 0.4, delay: 0.15, ease: 'power1.inOut' });
+        });
+        all(document, '.entry > details[open]').forEach(function (panel) {
+          markFigures(panel, context, false);
+        });
       },
       leave: function () {
-        if (frame) frame.remove();
-        frame = null;
+        if (watcher) watcher.disconnect();
+        watcher = null;
+        drawn.forEach(function (node) { node.remove(); });
+        drawn = [];
+      },
+      onOpen: function (entry, context) {
+        var panel = entry.querySelector(':scope > details');
+        var morph = context.timeline;
+        if (morph) {
+          trace(shownIn(panel, '.bp-measure line'), context, { duration: 0.4, delay: 0.14, stagger: { amount: 0.22 } });
+          morph.then(function () { markFigures(panel, context, true); });
+        } else {
+          markFigures(panel, context, false);
+        }
       }
     });
   })();
