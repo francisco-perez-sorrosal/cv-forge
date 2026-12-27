@@ -46,8 +46,8 @@
     <li class="publication" id="{{ p.id }}"{% if citation_shares.get(p.id) %} style="{{ citation_shares[p.id] }}"{% endif %}>
       <span class="publication-title">{{ p.name }}</span>
       <span class="publication-venue">{{ p.publisher }}</span>
-      {% if p.release_date %}
-      <span class="publication-date">{{ p.release_date }}</span>
+      {% if publication_dates.get(p.id) %}
+      <span class="publication-date">{{ publication_dates[p.id] }}</span>
       {% endif %}
       {% if p.citations %}
       <span class="publication-citations"><span class="figure">{{ p.citations }}</span> citations</span>

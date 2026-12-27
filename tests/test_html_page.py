@@ -614,11 +614,24 @@ class TestPublicationList:
             page, ".publication"
         )
 
-    def test_publication_shows_venue_date_citations_and_source(self, page):
+    def test_publication_shows_venue_citations_and_source(self, page):
         assert (
-            "Deep NLP for Widgets ACL 2019 2019 42 citations Widget Builder"
+            "Deep NLP for Widgets ACL 2019 42 citations Widget Builder"
             in texts_within(page, ".publication")
         )
+
+    def test_date_follows_a_venue_that_does_not_state_it(
+        self, minimal_resume, minimal_semantics
+    ):
+        paper = minimal_resume.publications[0].model_copy(
+            update={"publisher": "Journal of Widgets", "release_date": "2021"}
+        )
+        resume = minimal_resume.model_copy(update={"publications": [paper]})
+        page = parse_page(render_html(ResumeStore(resume, minimal_semantics)))
+        assert texts_within(page, ".publication-date") == ["2021"]
+
+    def test_date_the_venue_states_is_not_printed_again(self, page):
+        assert texts_within(page, ".publication-date") == []
 
     def test_publication_links_to_the_project_it_came_from(self, page):
         sources = [

@@ -407,6 +407,20 @@ def publication_sources(store: ResumeStore) -> dict[str, list[Project]]:
     return sources
 
 
+def publication_dates(resume: Resume) -> dict[str, str]:
+    """Publication id -> the date to print beside its venue.
+
+    A venue often ends with its year ("ACL 2019"). The date is left out
+    where the venue already says it, so no year is printed twice.
+    """
+    return {
+        publication.id: publication.release_date
+        for publication in resume.publications
+        if publication.release_date
+        and publication.release_date not in publication.publisher
+    }
+
+
 def citation_shares(resume: Resume) -> dict[str, str]:
     """Publication id -> its citations as a share of the most cited paper's.
 

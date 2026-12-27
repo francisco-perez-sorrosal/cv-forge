@@ -62,6 +62,7 @@ def html_page_context(
         "publication_sources": (
             html_overview.publication_sources(store) if enrich else {}
         ),
+        "publication_dates": html_overview.publication_dates(resume),
         "citation_shares": html_overview.citation_shares(resume),
         **theme_context(),
     }
