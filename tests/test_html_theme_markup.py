@@ -198,9 +198,13 @@ class TestTrail:
     """The trail stays whole at the top of the window and never changes height."""
 
     def test_height_kept_clear_counts_the_links_and_the_tools(self):
-        assert declared(f'[data-theme="{THEME_ID}"]', "--trail-height") == [
-            "calc(var(--masthead-height) + var(--tools-height) + 1px)"
-        ]
+        kept, *_ = declared(f'[data-theme="{THEME_ID}"]', "--trail-height")
+        assert kept == "calc(var(--masthead-height) + var(--tools-height) + 1px)"
+
+    def test_window_too_short_for_the_trail_has_it_in_the_page(self):
+        _, *when_short = declared(f'[data-theme="{THEME_ID}"]', "--trail-height")
+        assert when_short == ["0px"]
+        assert declared(" .trail", "position") == ["static"]
 
     def test_tools_are_as_tall_as_the_height_kept_for_them(self):
         assert declared(" .trail-tools", "height") == ["var(--tools-height)"]

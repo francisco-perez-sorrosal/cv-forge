@@ -581,9 +581,8 @@
 /*{# --- Narrow --- #}*/
 @media (max-width: 859px) {
   /*{# The path has a row to itself, kept whether or not it says anything,
-     and the count sits beside the buttons, which keep to the right.
-     The token rule keeps its selector to itself, hence the second :root. #}*/
-  :root[data-theme="markup"]:root { --tools-height: 66px; }
+     and the count sits beside the buttons, which keep to the right. #}*/
+  :root[data-theme="markup"] { --tools-height: 66px; }
   :root[data-theme="markup"] .trail-tools { grid-template-columns: minmax(0, 1fr) repeat(3, auto); }
   :root[data-theme="markup"] .trail-path { grid-column: 1 / -1; }
   :root[data-theme="markup"] .trail-count { justify-self: end; }
@@ -631,8 +630,14 @@
   :root[data-theme="markup"] .publication-citations { margin: 4px 0 2px; }
   :root[data-theme="markup"] .degree-thesis { display: block; width: fit-content; }
 }
+/*{# A window too short to spare the trail a quarter of itself, as a zoomed
+   one is, has it in the page, at the top. #}*/
+@media (max-height: 359px) {
+  :root[data-theme="markup"] { --trail-height: 0px; }
+  :root[data-theme="markup"] .trail { position: static; }
+}
 /*{# Without script there are no tools to keep clear of. Last, so that no
    width puts them back. #}*/
 @media (scripting: none) {
-  :root[data-theme="markup"]:root { --tools-height: 0px; }
+  :root[data-theme="markup"] { --tools-height: 0px; }
 }
