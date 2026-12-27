@@ -1,7 +1,7 @@
   /*{# --- Effects of "blueprint": Plan set ---
      The stylesheet rules the construction lines; this module inks over them.
-     Each role, project and degree gets its measure in time and each paper
-     its measure in citations, from the places the markup states. The career
+     Each role and degree gets its measure in time and each paper its
+     measure in citations, from the places the markup states. The career
      line gets its scale, and a fact that leads into the page gets the marker
      of the detail it leads to. When a reader opens a detail, the measures it
      reveals draw themselves and its figures are underlined by hand.
@@ -48,7 +48,7 @@
     }
 
     function measureEverything() {
-      all(document, '.entry[style], .degree[style]').forEach(function (dated) {
+      all(document, '[data-level="2"][style], .degree[style]').forEach(function (dated) {
         var label = dated.querySelector(':scope > .entry-meta > .entry-period, :scope > .degree-period');
         measure(label, place(dated, '--from'), place(dated, '--to'));
       });

@@ -320,7 +320,8 @@
 :root[data-theme="blueprint"] section.entry:has(> [open]),
 :root[data-theme="blueprint"] section.entry:nth-child(odd):not(:nth-last-child(3)):has(> [open]) + * { flex-basis: 100%; }
 :root[data-theme="blueprint"] section.entry:has(> details:not([open]) > summary:hover) { border-color: var(--ink); }
-:root[data-theme="blueprint"] .entry[data-morphing] { z-index: 3; background-color: var(--ground); }
+/*{# The grid stops at an open sheet: nothing crosses what is being read. #}*/
+:root[data-theme="blueprint"] :is(.entry[data-morphing], section.entry:has(> [open])) { z-index: 3; background-color: var(--ground); }
 /*{# Its frame is ruled past the corners, as by hand. #}*/
 :root[data-theme="blueprint"] section.entry > [open]::after {
   content: ""; position: absolute; inset: -11px; pointer-events: none;
@@ -435,7 +436,9 @@
   margin: 2px 0 0 var(--header); font-size: 14.5px; line-height: 1.35;
 }
 /*{# The measure: a date or a count at the end of its line, and beside it a
-   construction line the width of the scale, which the effects ink. #}*/
+   construction line the width of the scale, which the effects ink. A
+   project keeps its date and has no line: at the scale of a career it
+   would repeat its role's. #}*/
 :root[data-theme="blueprint"] :is(.entry-period, .degree-period, .publication-citations) {
   position: relative; margin-left: auto; padding-left: calc(var(--measure) + 16px);
   min-width: calc(var(--measure) + 16px + var(--dates));
@@ -452,7 +455,7 @@
 :root[data-theme="blueprint"] .entry[data-level="2"] > .entry-tags { margin-top: 12px; }
 :root[data-theme="blueprint"] .entry[data-level="2"] > :is(.outcomes, details) { margin-top: 10px; }
 :root[data-theme="blueprint"] .entry[data-level="3"] {
-  --measure: 230px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--gap);
+  --measure: 0px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--gap);
 }
 :root[data-theme="blueprint"] .entry[data-level="3"] > .entry-meta { margin: 0; }
 :root[data-theme="blueprint"] .entry[data-level="3"] > details { grid-column: 1 / -1; }
@@ -575,7 +578,6 @@
     min-height: 40px; padding: 0 14px; border-top: 0; border-left: 1px solid var(--line);
   }
   :root[data-theme="blueprint"] section.entry { flex: 1 1 40%; }
-  :root[data-theme="blueprint"] .entry[data-level="3"] { --measure: 160px; }
 }
 
 /*{# --- A phone: one column, the measure under its date --- #}*/
@@ -602,6 +604,7 @@
   :root[data-theme="blueprint"] :is(.entry-period, .degree-period, .publication-citations) {
     --measure: 100%; flex: 0 0 100%; min-width: 0; margin: 0; padding: 0 0 16px; text-align: left;
   }
+  :root[data-theme="blueprint"] .entry[data-level="3"] .entry-period { --measure: 0px; padding: 0; }
   :root[data-theme="blueprint"] :is(.entry-period, .degree-period, .publication-citations)::before,
   :root[data-theme="blueprint"] .bp-measure { top: auto; bottom: 2px; margin: 0; }
   :root[data-theme="blueprint"] :is(.spec, .courses) > div { grid-template-columns: minmax(0, 1fr); }
