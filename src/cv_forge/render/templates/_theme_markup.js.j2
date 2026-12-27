@@ -1,63 +1,204 @@
   /* --- Effects of "markup": Marked-up print ---
-     The pen: an entry a reader opens gets a hand-drawn line under its
-     title, drawn when the panel has settled and erased when it closes.
-     Without Rough.js nothing is drawn and the page reads the same. */
+     The red pen. Rough.js makes each stroke and DrawSVG draws it, as if
+     someone had just marked the sheet: a circle on the first specialty and
+     a line under the first key figure when they are first seen; a bracket
+     beside the panel a role or a project opens, and a circle or a line on
+     what that panel is about; a box around the entry an address named.
+     A mark is an SVG laid inside what it marks, so it follows the layout
+     and stretches with it. Without Rough.js the theme's styles show the
+     same marks as pictures, and `data-pen` on the root says which it is. */
   (function () {
-    var marks = [];
+    var DRAW = 0.45; /* seconds a mark takes */
+    var FLAG = 3500; /* milliseconds an announcement stays up */
+    var CIRCLED = '.skill-level, .publication .figure, ' +
+      '.entry[data-level="3"] .outcomes li:first-child > .figure:first-of-type';
+    var UNDERLINED = '.row-mark';
+    /* Each shape fills the box its styles give it: w by h. */
+    var SHAPES = {
+      circle: function (pen, w, h, look) { return pen.ellipse(w / 2, h / 2, w - 4, h - 4, look); },
+      line: function (pen, w, h, look) { return pen.line(2, h / 2 - 1, w - 2, h / 2 + 1, look); },
+      bracket: function (pen, w, h, look) {
+        look.disableMultiStroke = true;
+        return pen.linearPath([[w - 2, 2], [3, 3], [3, h - 3], [w - 2, h - 2]], look);
+      },
+      box: function (pen, w, h, look) {
+        look.disableMultiStroke = true;
+        return pen.rectangle(3, 3, w - 6, h - 6, look);
+      }
+    };
+
+    var marks = [];    /* { owner, svg }: owner is an entry, TARGET or null */
+    var watchers = []; /* observers to disconnect when the theme leaves */
+    var TARGET = {};
+    var status = document.querySelector('.trail-status');
+    var flagTimer = 0;
+    var boxTimer = 0;
 
     /* Parsed, not built by namespace, so the page's script names no address. */
-    function blankDrawing() {
+    function blankDrawing(shape) {
       var holder = document.createElement('div');
-      holder.innerHTML = '<svg aria-hidden="true"></svg>';
+      holder.innerHTML = '<svg aria-hidden="true" focusable="false" preserveAspectRatio="none"></svg>';
+      holder.firstChild.setAttribute('data-pen-mark', shape);
       return holder.firstChild;
     }
 
-    function penColor(context) {
-      return getComputedStyle(context.root).getPropertyValue('--accent').trim();
+    /* One <path> per stroke of the pen, so that each is drawn after the other. */
+    function strokesOf(sketch) {
+      var strokes = [];
+      Array.prototype.forEach.call(sketch.querySelectorAll('path'), function (path) {
+        path.getAttribute('d').split(/(?=M)/).forEach(function (stroke) {
+          var copy = path.cloneNode(false);
+          copy.setAttribute('d', stroke);
+          sketch.appendChild(copy);
+          strokes.push(copy);
+        });
+        path.remove();
+      });
+      return strokes;
     }
 
-    function underline(entry, context) {
-      var title = entry.querySelector(':scope > .entry-title');
-      if (!title || !context.rough) return;
-      var words = document.createRange();
-      words.selectNodeContents(title);
-      var line = words.getBoundingClientRect();
-      var frame = entry.getBoundingClientRect();
-      var svg = blankDrawing();
-      svg.setAttribute('width', Math.ceil(line.width));
-      svg.setAttribute('height', 10);
-      svg.style.cssText = 'position:absolute;pointer-events:none;overflow:visible;' +
-        'left:' + (line.left - frame.left) + 'px;top:' + (line.bottom - frame.top) + 'px';
-      svg.appendChild(context.rough.svg(svg).line(0, 4, line.width, 5, {
-        stroke: penColor(context), strokeWidth: 2.5, roughness: 1.6
-      }));
-      entry.appendChild(svg);
-      marks.push({ entry: entry, svg: svg });
-      if (context.motion && context.gsap && window.DrawSVGPlugin) {
-        context.gsap.from(svg.querySelectorAll('path'), { drawSVG: 0, duration: 0.35 });
+    /* `delay` in seconds draws the mark stroke by stroke; null puts it there. */
+    function draw(host, shape, owner, context, delay) {
+      if (!host || host.querySelector(':scope > [data-pen-mark]')) return;
+      var svg = host.appendChild(blankDrawing(shape));
+      var box = svg.getBoundingClientRect();
+      if (!box.width || !box.height) { /* inside a closed panel: nothing to mark yet */
+        svg.remove();
+        return;
       }
+      svg.setAttribute('viewBox', '0 0 ' + box.width + ' ' + box.height);
+      var strokes = strokesOf(svg.appendChild(SHAPES[shape](context.rough.svg(svg), box.width, box.height, {
+        stroke: getComputedStyle(context.root).getPropertyValue('--pen').trim(),
+        strokeWidth: 2, roughness: 1.3, seed: marks.length + 1
+      })));
+      marks.push({ owner: owner, svg: svg });
+      if (delay === null || !context.motion || !context.gsap || !window.DrawSVGPlugin) return;
+      context.gsap.from(strokes, {
+        drawSVG: 0, duration: DRAW / strokes.length, stagger: DRAW / strokes.length,
+        delay: delay, ease: 'power1.inOut'
+      });
     }
 
-    function erase(keep) {
+    function erase(owned) {
       marks = marks.filter(function (mark) {
-        if (keep(mark)) return true;
+        if (!owned(mark.owner)) return true;
+        if (window.gsap) window.gsap.killTweensOf(mark.svg.querySelectorAll('path'));
         mark.svg.remove();
         return false;
       });
     }
 
+    function ownerIs(owner) {
+      return function (other) { return other === owner; };
+    }
+
+    /* What a selector finds in an entry's own panel, not in an entry inside it. */
+    function own(entry, selector) {
+      return Array.prototype.filter.call(entry.querySelectorAll(selector), function (found) {
+        return found.closest('.entry') === entry;
+      });
+    }
+
+    function isMostCited(figure) {
+      return parseFloat(getComputedStyle(figure).getPropertyValue('--share')) >= 1;
+    }
+
+    function markEntry(entry, context, animate) {
+      var panel = entry.querySelector(':scope > details');
+      if (!panel || !panel.open) return;
+      var delay = animate ? 0 : null;
+      function next(host, shape) {
+        draw(host, shape, entry, context, delay);
+        if (animate) delay += DRAW / 2;
+      }
+      if (entry.getAttribute('data-level') !== '1') next(panel.querySelector(':scope > .entry-body'), 'bracket');
+      own(entry, CIRCLED).forEach(function (host) {
+        if (!host.closest('.publication') || isMostCited(host)) next(host, 'circle');
+      });
+      own(entry, UNDERLINED).forEach(function (host) { next(host, 'line'); });
+    }
+
+    function markOpenEntries(within, context) {
+      Array.prototype.forEach.call(within.querySelectorAll('.entry'), function (entry) {
+        markEntry(entry, context, false);
+      });
+    }
+
+    function whenSeen(element, act) {
+      if (!element) return;
+      if (!window.IntersectionObserver) { act(); return; }
+      var watcher = new IntersectionObserver(function (seen) {
+        if (!seen[0].isIntersecting) return;
+        watcher.disconnect();
+        act();
+      }, { threshold: 0.6 });
+      watcher.observe(element);
+      watchers.push(watcher);
+    }
+
+    /* The box waits for the panels around the target to open, and goes when
+       the reader opens or closes anything: they have moved on. */
+    function boxTarget(context) {
+      clearTimeout(boxTimer);
+      erase(ownerIs(TARGET));
+      boxTimer = setTimeout(function () {
+        draw(document.querySelector('[data-target]'), 'box', TARGET, context, 0);
+      }, 250);
+    }
+
+    /* An announcement shows for a moment, then leaves the page to the reader. */
+    function raiseFlag() {
+      clearTimeout(flagTimer);
+      status.style.opacity = '';
+      if (status.textContent) flagTimer = setTimeout(function () { status.style.opacity = '0'; }, FLAG);
+    }
+
+    function watch(element, options, act) {
+      var watcher = new MutationObserver(act);
+      watcher.observe(element, options);
+      watchers.push(watcher);
+    }
+
     registerTheme('markup', {
       needs: ['gsap', 'flip', 'drawsvg', 'rough'],
-      leave: function () {
-        erase(function () { return false; });
+      enter: function (context) {
+        context.root.setAttribute('data-pen', context.rough ? 'drawn' : 'static');
+        watch(status, { childList: true, characterData: true, subtree: true }, raiseFlag);
+        raiseFlag();
+        if (!context.rough) return;
+        /* The signature: the highlighter has gone over the title, then the pen circles. */
+        whenSeen(document.querySelector('.intro-specialties li'), function () {
+          draw(document.querySelector('.intro-specialties li'), 'circle', null, context, 0.4);
+        });
+        whenSeen(document.querySelector('.key-figure-value'), function () {
+          draw(document.querySelector('.key-figure-value'), 'line', null, context, 0.2);
+        });
+        markOpenEntries(document, context);
+        watch(document.body, { subtree: true, attributeFilter: ['data-target'] }, function () { boxTarget(context); });
+        boxTarget(context);
+      },
+      leave: function (context) {
+        watchers.forEach(function (watcher) { watcher.disconnect(); });
+        watchers = [];
+        clearTimeout(flagTimer);
+        clearTimeout(boxTimer);
+        status.style.opacity = '';
+        erase(function () { return true; });
+        context.root.removeAttribute('data-pen');
       },
       onOpen: function (entry, context) {
-        function draw() { underline(entry, context); }
-        if (context.timeline) context.timeline.then(draw);
-        else draw();
+        erase(ownerIs(TARGET));
+        if (!context.rough) return;
+        function mark() {
+          markEntry(entry, context, !!context.timeline);
+          markOpenEntries(entry, context);
+        }
+        if (context.timeline) context.timeline.then(mark);
+        else mark();
       },
       onClose: function (entry) {
-        erase(function (mark) { return mark.entry !== entry; });
+        erase(ownerIs(TARGET));
+        erase(ownerIs(entry));
       }
     });
   })();
