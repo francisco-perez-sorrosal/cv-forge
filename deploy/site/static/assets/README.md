@@ -47,10 +47,8 @@ licence file its package ships.
 | File | Package and version | Bytes | Copyright |
 |---|---|---|---|
 | `fonts/inter-5.3.2/inter-latin-wght-normal.woff2` | `@fontsource-variable/inter` 5.3.2 | 48368 | © 2016 The Inter Project Authors |
-| `fonts/ibm-plex-mono-2.5.0/IBMPlexMono-Regular-Latin1.woff2` | `@ibm/plex-mono` 2.5.0 | 17544 | © 2017 IBM Corp., Reserved Font Name "Plex" |
-| `fonts/ibm-plex-mono-2.5.0/IBMPlexMono-Medium-Latin1.woff2` | `@ibm/plex-mono` 2.5.0 | 17868 | same |
-| `fonts/caveat-5.3.1/caveat-latin-600-normal.woff2` | `@fontsource/caveat` 5.3.1 | 51220 | © 2014 The Caveat Project Authors |
-| `fonts/caveat-5.3.1/caveat-latin-700-normal.woff2` | `@fontsource/caveat` 5.3.1 | 51020 | same |
+| `fonts/ibm-plex-mono-2.5.0/IBMPlexMono-Medium-Latin1.woff2` | `@ibm/plex-mono` 2.5.0 | 17868 | © 2017 IBM Corp., Reserved Font Name "Plex" |
+| `fonts/caveat-5.3.1/caveat-latin-700-normal.woff2` | `@fontsource/caveat` 5.3.1 | 51020 | © 2014 The Caveat Project Authors |
 | `fonts/jost-5.3.1/jost-latin-wght-normal.woff2` | `@fontsource-variable/jost` 5.3.1 | 26576 | © 2020 The Jost Project Authors |
 
 - Inter and Jost are variable fonts with one weight axis (100 to 900).
