@@ -492,7 +492,7 @@
 :root[data-theme="blueprint"] .spec dd { max-width: 44em; }
 :root[data-theme="blueprint"] :is(.skill-level, .row-mark, .patent-status, .course-format) {
   display: inline-block; margin-left: 4px; padding: 2px 6px; border: 1px solid;
-  font-size: 10px; line-height: 1.2; white-space: nowrap;
+  line-height: 1.2; white-space: nowrap;
 }
 :root[data-theme="blueprint"] .skill-level { background: var(--mark); border-color: var(--mark); color: var(--on-mark); }
 :root[data-theme="blueprint"] .row-mark { color: var(--accent); }
@@ -536,7 +536,7 @@
 :root[data-theme="blueprint"] .rows.conferences { display: block; columns: 250px 3; column-gap: 36px; }
 :root[data-theme="blueprint"] :is(.course, .rows li) { break-inside: avoid; padding: 4px 0; font-size: 15.5px; line-height: 1.4; }
 :root[data-theme="blueprint"] .rows li { padding: 7px 0; border-top: 1px solid var(--faint); }
-:root[data-theme="blueprint"] :is(.course > :not(.course-name), .row-detail) { font-size: 13.5px; }
+:root[data-theme="blueprint"] :is(.course > :not(.course-name, .course-format), .row-detail, .row-link) { font-size: 13.5px; }
 :root[data-theme="blueprint"] .row-title { font-weight: 600; }
 
 /*{# --- The foot of the set --- #}*/
@@ -606,8 +606,11 @@
   :root[data-theme="blueprint"] .intro-kicker::after { content: "\00A0\00A0/\00A0\00A0Sheet A-00"; }
   :root[data-theme="blueprint"] .intro-specialties { grid-column: 1; margin-top: calc(12px - var(--step)); }
   :root[data-theme="blueprint"] section.entry { flex-basis: 100%; }
+  /*{# A role or a project keeps one text edge: its marker stands above its
+     title, not beside it. #}*/
+  :root[data-theme="blueprint"] article.entry { padding-top: calc(var(--marker) + 18px); }
+  :root[data-theme="blueprint"] article.entry > :is(.entry-title, .entry-meta) { min-height: 0; margin-left: var(--indent); }
   :root[data-theme="blueprint"] .entry[data-level="3"] { grid-template-columns: minmax(0, 1fr); }
-  :root[data-theme="blueprint"] .entry[data-level="3"] > .entry-meta { margin-left: var(--header); }
   :root[data-theme="blueprint"] :is(.entry-period, .degree-period, .publication-citations) {
     --measure: 100%; flex: 0 0 100%; min-width: 0; margin: 0; padding: 0 0 16px; text-align: left;
   }
