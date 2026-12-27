@@ -95,15 +95,21 @@
   display: block; flex: 0 1 auto; white-space: normal; scrollbar-width: thin; scrollbar-color: var(--line) #0000;
 }
 :root[data-theme="blueprint"] .trail-index a { outline-offset: -2px; }
-:root[data-theme="blueprint"] .trail :where(.trail-home, .trail-index a) {
+:root[data-theme="blueprint"] .trail :where(.trail-home, .trail-pdf, .trail-index a) {
   display: grid; grid-template-columns: 40px minmax(0, 1fr) 9px; align-items: center; gap: 8px;
   margin-right: 16px; padding: 2px 2px 2px 4px; border-top: 1px solid var(--faint);
   font-weight: 400; white-space: normal;
 }
-:root[data-theme="blueprint"] .trail :where(.trail-home, .trail-index a)::before {
+:root[data-theme="blueprint"] .trail :where(.trail-home, .trail-pdf, .trail-index a)::before {
   content: "A-" attr(data-ref); font: 500 11px/1 var(--font-mono); color: var(--ink-soft);
 }
 :root[data-theme="blueprint"] .trail-home::before { content: "A-00"; }
+/*{# The typeset CV is a line of the index like any sheet, in the accent.
+   It and the sheet the reader is on are set heavier. #}*/
+:root[data-theme="blueprint"] .trail-pdf::before { content: "CV"; }
+:root[data-theme="blueprint"] .trail-pdf { color: var(--accent); }
+:root[data-theme="blueprint"] .trail :where(.trail-pdf, [aria-current]) { font-weight: 650; text-decoration: none; }
+:root[data-theme="blueprint"] [aria-current]::before { color: inherit; }
 :root[data-theme="blueprint"] .trail-index a::after {
   content: ""; width: 9px; height: 9px; border: 1px solid var(--line); border-radius: 50%;
 }
@@ -533,7 +539,8 @@
   :root[data-theme="blueprint"] .trail :where(.trail-home, .trail-pdf, .trail-index a) {
     display: block; margin: 0 0 0 12px; padding: 0 4px; border: 0; font-weight: 500; white-space: nowrap;
   }
-  :root[data-theme="blueprint"] .trail :where(.trail-home, .trail-index a)::before { margin-right: 8px; }
+  :root[data-theme="blueprint"] .trail :where(.trail-home, .trail-pdf, .trail-index a)::before { margin-right: 8px; }
+  :root[data-theme="blueprint"] .trail-index [aria-current] { text-decoration: underline 2px; }
   :root[data-theme="blueprint"] .trail-index a::after { display: inline-block; margin-left: 8px; }
   :root[data-theme="blueprint"] .trail-tools {
     position: static; display: flex; flex: 0 0 100%; flex-wrap: wrap; align-items: center; border-width: 1px 0 0;
