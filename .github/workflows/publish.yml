@@ -94,6 +94,11 @@ jobs:
           # collection-pictures (pgf/tikz) and collection-latexrecommended
           # (microtype, fancyhdr, …) cover moderncv's transitive dependencies,
           # which grew between TeX Live 2024 and 2026.
+          #
+          # tlmgr first: TinyTeX ships the tlmgr of the day it was built, and
+          # the package repository refuses every install ("tlmgr itself needs
+          # to be updated") from the day it publishes a newer one.
+          tlmgr update --self
           tlmgr install moderncv geometry babel babel-english xcolor \
             fontawesome6 fontawesome5 academicons marvosym multirow arydshln \
             collection-fontsrecommended collection-pictures collection-latexrecommended \

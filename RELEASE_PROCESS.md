@@ -291,6 +291,10 @@ Check `.github/workflows/deploy-mcp.yml` logs:
 3. Check the "Build and deploy" job for WASIX ceiling violations or `anybuild` errors
 4. See `FEEDBACK.md` for known Wasmer issues
 
+### Publish Fails at "Install LaTeX packages"
+
+`tlmgr: Terminating; please see warning above!` under "tlmgr itself needs to be updated" means the TeX Live package repository has published a newer `tlmgr` than the one TinyTeX installed. The step runs `tlmgr update --self` before it installs anything, so this should not happen; if it does, the self-update itself failed and its output is just above. The publish stops before rendering, so no release is created and the site is not touched: once fixed, start a new run for the same tag with `gh workflow run publish.yml --repo francisco-perez-sorrosal/cv -f tag=<tag>`, so that it picks up the fixed workflow through `@v1`.
+
 ### HTML Site Doesn't Update After Publish
 
 The static site app (`fps-cv`) is deployed via the reusable `publish.yml` workflow, not by `deploy-mcp.yml`. Verify:
