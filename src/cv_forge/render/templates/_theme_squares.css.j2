@@ -74,10 +74,11 @@
 }
 :root[data-theme="squares"] .trail a { color: var(--ink); }
 :root[data-theme="squares"] .trail .trail-home { font: 700 1.0625rem/24px var(--font-display); }
-/*{# The typeset CV, as the pill it is on the first screen. #}*/
+/*{# The typeset CV, as the pill it is on the first screen. Its ring keeps
+   close: on a phone the row it stands in is 4px under the window's edge. #}*/
 :root[data-theme="squares"] .trail .trail-pdf {
   padding: 0 10px; border-radius: 12px; box-shadow: inset 0 0 0 2px var(--ink);
-  background: var(--field-ink); color: var(--on-field-ink); text-decoration: none;
+  background: var(--field-ink); color: var(--on-field-ink); text-decoration: none; outline-offset: 1px;
 }
 :root[data-theme="squares"] .trail .trail-pdf:hover { background: none; color: var(--ink); }
 /*{# The index cuts off what leaves its one line, so a link draws its ring
