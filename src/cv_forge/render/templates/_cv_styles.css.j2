@@ -84,6 +84,7 @@ main, .intro, .entry, .entry-body, .entry-highlights, .roles, .projects, .outcom
 .trail a { color: var(--ink-soft); text-decoration: none; }
 .trail a:hover { color: var(--ink); text-decoration: underline; }
 .trail .trail-home { color: var(--ink); font-weight: 700; white-space: nowrap; }
+.trail-index a[aria-current] { color: var(--ink); text-decoration: underline; }
 .trail-index {
   display: flex; gap: 14px; flex: 1 1 0; min-width: 0;
   overflow-x: auto; white-space: nowrap; scrollbar-width: none;
@@ -170,13 +171,9 @@ summary::-webkit-details-marker { display: none; }
 .entry > details:not([open]) > summary::before { content: ""; position: absolute; inset: 0; }
 .entry:has(> details:not([open]) > summary:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
 .entry-body { display: grid; gap: 16px; margin-top: 12px; min-width: 0; }
-/*{# While an entry changes size its content is cut at its edge, so the panel
-   reads as growing out of the face. #}*/
-.entry[data-morphing] { overflow: hidden; }
-/*{# Meanwhile the page holds still. The browser would otherwise scroll after
-   an entry the morph is still carrying, and the reader would lose their
-   place; the engine brings the entry back in sight when the morph ends. #}*/
-:root:has([data-morphing]) body { overflow-anchor: none; }
+/*{# While the page keeps the reader's place through a change of height, the
+   browser must not also scroll after its own anchor. #}*/
+:root[data-settling] body { overflow-anchor: none; }
 /*{# The entry an address or a link on the page pointed at. #}*/
 [data-target] { outline: 2px solid var(--accent); outline-offset: 4px; }
 

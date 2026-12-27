@@ -11,9 +11,11 @@
      onOpen(entry, context), onClose(entry, context)
                          a reader opened or closed that entry
    Every hook is optional. `context` holds `root`, `motion` (false when
-   nothing may move), `gsap` and `rough` (null when the file never came) and,
-   for onOpen and onClose, `timeline`: the running morph, or null when the
-   panel changed at once.
+   nothing may move), `gsap` and `rough` (null when the file never came),
+   for enter `entrance` (false when the reader has already been reading the
+   page, so nothing in front of them may be taken away to be played in) and,
+   for onOpen and onClose, `timeline`: a clock as long as the running morph,
+   or null when the panel changed at once.
    =================================================================== #}*/
 (function () {
   'use strict';
@@ -24,7 +26,7 @@
   var ASSETS = {{ script_assets | tojson }};
   /*{# Seconds. A morph says where a panel came from and must not make a
      reader wait for it. #}*/
-  var MORPH = { open: 0.42, close: 0.3, ease: 'power2.inOut' };
+  var MORPH = { open: 0.42, close: 0.3, ease: 'cubic-bezier(0.65, 0, 0.35, 1)' };
 
   var themeModules = {};
   function registerTheme(id, module) { themeModules[id] = module; }
@@ -60,7 +62,7 @@
 
   function registerPlugins() {
     if (!window.gsap) return;
-    [window.Flip, window.DrawSVGPlugin, window.SplitText].forEach(function (plugin) {
+    [window.DrawSVGPlugin, window.SplitText].forEach(function (plugin) {
       if (plugin) window.gsap.registerPlugin(plugin);
     });
   }
@@ -89,14 +91,25 @@
     }
   }
 
-  function enterTheme(id) {
+  /*{# An entrance plays as part of the page's arrival or of a look the
+     reader asked for. Once the page has been in front of them for longer
+     than this, on a slow line, it stays as painted. #}*/
+  var ENTRANCE_GRACE_MS = 250;
+
+  function paintedFor() {
+    var paints = window.performance && performance.getEntriesByName ?
+      performance.getEntriesByName('first-contentful-paint') : [];
+    return paints.length ? performance.now() - paints[0].startTime : 0;
+  }
+
+  function enterTheme(id, askedFor) {
     var mine = { id: id, module: themeModules[id] || {}, entered: false };
     active = mine;
     return loadAll(mine.module.needs).then(function () {
       if (active !== mine) return; /*{# the reader switched again meanwhile #}*/
       registerPlugins();
       mine.entered = true;
-      callHook('enter', [context()]);
+      callHook('enter', [context({ entrance: askedFor || paintedFor() < ENTRANCE_GRACE_MS })]);
     });
   }
 
@@ -105,15 +118,30 @@
     active = null;
   }
 
+  /*{# One switch at a time: a key held down on the button asks many times. #}*/
+  var switching = false;
+
   function switchTheme(theme) {
+    if (switching) return;
+    settle();
     function apply() {
-      leaveTheme();
-      root.setAttribute('data-theme', theme.id);
-      enterTheme(theme.id);
+      var holdAgain = keepPlace(function () {
+        leaveTheme();
+        root.setAttribute('data-theme', theme.id);
+      });
+      enterTheme(theme.id, true).then(holdAgain);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(holdAgain);
     }
-    if (document.startViewTransition && motionAllowed()) document.startViewTransition(apply);
-    else apply();
     announce('Look: ' + theme.name);
+    if (document.startViewTransition && motionAllowed()) {
+      switching = true;
+      var done = function () { switching = false; };
+      var transition = document.startViewTransition(apply);
+      transition.ready.catch(function () { /*{# skipped: the look has changed all the same #}*/ });
+      transition.finished.then(done, done);
+    } else {
+      apply();
+    }
   }
 
   function nextTheme() {
@@ -152,21 +180,130 @@
     return chain;
   }
 
-  function isShown(entry) {
-    return lineage(entry).every(function (level) {
-      var panel = panelOf(level);
-      return !!panel && panel.open;
-    });
+  /*{# === The reader's place ===
+     Whatever makes the page taller or shorter (a panel, every panel, the
+     look), what the reader had in front of them stays where it was. The page
+     does this itself: while it works the browser's own scroll anchoring is
+     off (see the stylesheet), so the two never correct each other. #}*/
+  function roof() {
+    return parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
   }
 
-  /*{# === Opening and closing === #}*/
+  function isRendered(node) {
+    return node.getClientRects().length > 0;
+  }
+
+  function settling(work) {
+    root.setAttribute('data-settling', '');
+    try {
+      return work();
+    } finally {
+      root.removeAttribute('data-settling');
+    }
+  }
+
+  /*{# Scroll, at once, until `node` is `top` px from the top of the window. #}*/
+  function putAt(node, top) {
+    var shift = node.getBoundingClientRect().top - top;
+    if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+  }
+
+  /*{# Where the reader's hand is when they open or close a panel: on its
+     control, if that is in sight. #}*/
+  function handOn(panel) {
+    var control = panel.querySelector(':scope > summary');
+    var top = control.getBoundingClientRect().top;
+    return { control: control, top: top, inSight: top >= 0 && top < window.innerHeight };
+  }
+
+  /*{# The control stays under the hand. An entry changed from elsewhere, its
+     control out of sight, comes to the top of the window instead, and so
+     does one that closing would leave with its head under the trail. #}*/
+  function keepHand(hand, entry, open) {
+    if (hand.inSight) putAt(hand.control, hand.top);
+    if (!hand.inSight || (!open && entry.getBoundingClientRect().top < roof())) putAt(entry, roof());
+  }
+
+  /*{# What the reader is looking at: the smallest thing lying across a line a
+     quarter of the way down what the trail leaves of the window, or the next
+     thing under that line. A drawing is passed over: a theme may take it
+     away. #}*/
+  function isContent(node) {
+    return isRendered(node) && !/^(svg|canvas)$/i.test(node.tagName) &&
+      node.getAttribute('aria-hidden') !== 'true';
+  }
+
+  function readerAnchor() {
+    var line = roof() + (window.innerHeight - roof()) / 4;
+    var anchor = document.querySelector('main');
+    var inner = anchor;
+    while (inner) {
+      anchor = inner;
+      inner = Array.prototype.filter.call(anchor.children, function (child) {
+        return isContent(child) && child.getBoundingClientRect().bottom > line;
+      })[0];
+    }
+    return anchor;
+  }
+
+  /*{# What a reader does to move the page themselves. #}*/
+  var READER_MOVES = ['wheel', 'touchmove', 'keydown', 'pointerdown'];
+
+  /*{# Runs `change` and keeps the reader's place through it. If the change
+     hides what they were reading, the entry around it comes to the top. A
+     reader at the very top of the page stays there.
+     What `change` started may settle later (the fonts of a new look
+     arriving): the function returned puts the reader back in their place
+     once more, unless they have moved the page themselves meanwhile. #}*/
+  function keepPlace(change) {
+    var anchor = window.scrollY < 1 ? null : readerAnchor();
+    var top = anchor ? anchor.getBoundingClientRect().top : 0;
+    var readerMoved = false;
+    function hold() {
+      if (!anchor || readerMoved) return;
+      if (isRendered(anchor)) {
+        putAt(anchor, top);
+        return;
+      }
+      var shown = anchor;
+      while (shown && !isRendered(shown)) shown = shown.parentElement;
+      if (entryOf(shown)) putAt(entryOf(shown), roof());
+    }
+    settling(function () {
+      change();
+      hold();
+    });
+    READER_MOVES.forEach(function (move) {
+      window.addEventListener(move, function () { readerMoved = true; }, { once: true, passive: true });
+    });
+    return function () { settling(hold); };
+  }
+
+  /*{# After a reader opens a panel its content must be in sight, and after
+     they close one its control must be. #}*/
+  function keepInView(entry) {
+    var panel = panelOf(entry);
+    if (!panel || !isRendered(entry)) return;
+    var top = panel.querySelector(':scope > summary').getBoundingClientRect().top;
+    var lowest = window.innerHeight * (panel.open ? 0.7 : 1) - 24;
+    if (top < roof() || top > lowest) entry.scrollIntoView();
+  }
+
+  /*{# === Opening and closing ===
+     A panel a reader is closing stays in the page until its morph has played,
+     so `open` alone does not say what the reader has open. #}*/
+  var closing = new WeakSet();
+
+  function isOpen(panel) {
+    return !!panel && panel.open && !closing.has(panel);
+  }
+
   /*{# Panels changed by the page itself (an address, Open all), which must not
      rewrite the address the way a reader's own click does. #}*/
   var changedByPage = new WeakSet();
-  var morphs = new WeakMap();
 
   function canMorph() {
-    return !!(window.gsap && window.Flip && motionAllowed());
+    return motionAllowed() && typeof root.animate === 'function';
   }
 
   /*{# What moves when an entry changes size: the entry and its neighbours, at
@@ -181,50 +318,137 @@
     return targets;
   }
 
-  /*{# After a reader opens or closes an entry it must still be in sight, below
-     whatever sticks to the top: a closing tile may go back to a row above
-     the window. #}*/
-  function keepInView(entry) {
-    if (!entry.getClientRects().length) return;
-    var top = entry.getBoundingClientRect().top;
-    var roof = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
-    if (top < roof || top > window.innerHeight * 0.7) entry.scrollIntoView();
+  function boxesOf(targets) {
+    return targets.map(function (target) { return target.getBoundingClientRect(); });
   }
 
-  /*{# While `data-morphing` is set the page does not follow its scroll anchor
-     (see the stylesheet), so what the morph measured stays true. #}*/
+  function nearWindow(box) {
+    return box.bottom > -window.innerHeight && box.top < 2 * window.innerHeight;
+  }
+
+  /*{# One frame of a morph for one target: where it is drawn, as an offset
+     from where it lies, and how much of its right and bottom is cut away.
+     The other two edges are left far outside, so what hangs over them (a
+     mark in the margin) is not cut. #}*/
+  var UNCUT = '-9999px';
+
+  function frame(shift, cut) {
+    var drawn = { transform: 'translate(' + shift.x + 'px, ' + shift.y + 'px)' };
+    if (cut) drawn.clipPath = 'inset(' + [UNCUT, cut.right + 'px', cut.bottom + 'px', UNCUT].join(' ') + ')';
+    return drawn;
+  }
+
+  /*{# The morph is a FLIP: every target is measured before and after the
+     change, and the difference is played with transforms and clips alone, so
+     no frame costs a layout and no element gains a style attribute. `here`
+     and `there` are the boxes where the targets lie and where they are drawn
+     at the far end of the play. An entry inside another is carried by it, so
+     it only plays what its parent does not. #}*/
+  function plays(targets, here, there) {
+    var shifts = targets.map(function (target, index) {
+      return { x: there[index].left - here[index].left, y: there[index].top - here[index].top };
+    });
+    var cuts = targets.map(function (target, index) {
+      var right = Math.max(0, here[index].width - there[index].width);
+      var bottom = Math.max(0, here[index].height - there[index].height);
+      return right > 0.5 || bottom > 0.5 ? { right: right, bottom: bottom } : null;
+    });
+    var moving = targets.map(function (target, index) {
+      var shift = shifts[index];
+      var seen = nearWindow(here[index]) || nearWindow(there[index]);
+      return seen && (Math.abs(shift.x) > 0.5 || Math.abs(shift.y) > 0.5 || !!cuts[index]);
+    });
+    return targets.map(function (target, index) {
+      if (!moving[index]) return null;
+      var carrier = targets.indexOf(parentEntry(target));
+      var carried = carrier >= 0 && moving[carrier] ? shifts[carrier] : { x: 0, y: 0 };
+      var own = { x: shifts[index].x - carried.x, y: shifts[index].y - carried.y };
+      var cut = cuts[index];
+      return { target: target, far: frame(own, cut), near: frame({ x: 0, y: 0 }, cut && { right: 0, bottom: 0 }) };
+    }).filter(Boolean);
+  }
+
+  /*{# The morph in flight, if any. The page never holds two: whatever would
+     change it next finishes this one first. #}*/
+  var running = null;
+
+  function settle() {
+    if (running) running.finish();
+  }
+
+  /*{# What a theme may hang its own effects on: a clock as long as the morph. #}*/
+  function clock(seconds) {
+    return window.gsap ? window.gsap.timeline().to({}, { duration: seconds }) : null;
+  }
+
+  /*{# Opening plays after the panel has opened, from the closed picture.
+     Closing plays first, to the closed picture, and the panel closes when it
+     ends, so its content is seen going. To know the closed picture the panel
+     is closed and reopened before anything is drawn. #}*/
   function morph(panel, open) {
     var entry = panel.parentElement;
-    var state = window.Flip.getState(morphTargets(entry));
-    panel.open = open;
-    entry.setAttribute('data-morphing', '');
-    var timeline = window.Flip.from(state, {
-      duration: open ? MORPH.open : MORPH.close,
-      ease: MORPH.ease,
-      nested: true,
-      prune: true,
-      simple: true,
-      onComplete: function () {
-        entry.removeAttribute('data-morphing');
-        keepInView(entry);
-      },
-      onInterrupt: function () { entry.removeAttribute('data-morphing'); }
+    var targets = morphTargets(entry);
+    var seconds = open ? MORPH.open : MORPH.close;
+    var hand = handOn(panel);
+    var from = window.scrollY;
+    var before = boxesOf(targets);
+    var after;
+    var scrolled;
+    settling(function () {
+      panel.open = open;
+      keepHand(hand, entry, open);
+      after = boxesOf(targets);
+      scrolled = window.scrollY - from;
+      if (open) return;
+      panel.open = true;
+      window.scrollTo({ top: from, behavior: 'instant' });
     });
-    morphs.set(panel, timeline);
+    if (!open) closing.add(panel);
+    entry.setAttribute('data-morphing', '');
+    var animations = (open ? plays(targets, after, before) : plays(targets, before, after)).map(function (play) {
+      return play.target.animate(open ? [play.far, play.near] : [play.near, play.far], {
+        duration: seconds * 1000, easing: MORPH.ease, fill: open ? 'none' : 'forwards'
+      });
+    });
+    var timeline = clock(seconds);
+    var mine = running = {
+      finish: function () {
+        if (running !== mine) return;
+        running = null;
+        if (!open) {
+          settling(function () {
+            closing.delete(panel);
+            panel.open = false;
+            window.scrollBy({ top: scrolled, behavior: 'instant' });
+          });
+        }
+        animations.forEach(function (animation) { animation.cancel(); });
+        entry.removeAttribute('data-morphing');
+        if (timeline) timeline.progress(1);
+        keepInView(entry);
+      }
+    };
+    if (animations.length) animations[0].onfinish = mine.finish;
+    else mine.finish();
+    return timeline;
   }
 
-  function setOpen(panel, open, animate) {
-    if (!panel || panel.open === open) return;
-    if (!(animate && canMorph())) {
-      panel.open = open;
+  /*{# A reader opens or closes a panel. #}*/
+  function setOpen(panel, open) {
+    settle();
+    if (!panel || isOpen(panel) === open) return;
+    var entry = panel.parentElement;
+    if (canMorph()) {
+      heard(panel, morph(panel, open), true);
       return;
     }
-    try {
-      morph(panel, open);
-    } catch (error) {
-      panel.parentElement.removeAttribute('data-morphing');
+    var hand = handOn(panel);
+    settling(function () {
       panel.open = open;
-    }
+      keepHand(hand, entry, open);
+    });
+    heard(panel, null, true);
+    keepInView(entry);
   }
 
   function setQuietly(panel, open) {
@@ -235,51 +459,75 @@
 
   function closeEntry(entry) {
     var panel = panelOf(entry);
-    setOpen(panel, false, true);
-    panel.querySelector('summary').focus();
+    setOpen(panel, false);
+    panel.querySelector(':scope > summary').focus({ preventScroll: true });
   }
 
-  /*{# A click on a summary, or Enter or Space on it, arrives here as a click.
-     Without the animation library the browser's own toggle is left alone. #}*/
+  /*{# A click on a summary, or Enter or Space on it, arrives here as a click. #}*/
   document.addEventListener('click', function (event) {
     var summary = event.target.closest ? event.target.closest('summary') : null;
-    if (!summary || !isPanel(summary.parentElement) || !canMorph()) return;
+    if (!summary || !isPanel(summary.parentElement)) return;
     event.preventDefault();
-    setOpen(summary.parentElement, !summary.parentElement.open, true);
+    setOpen(summary.parentElement, !isOpen(summary.parentElement));
   });
 
-  /*{# Whatever opened or closed a panel, this is where the page hears of it. #}*/
+  /*{# Whatever opened or closed a panel, this is where the page hears of it,
+     once: from the reader's own action as it happens, and from the browser's
+     `toggle` for everything else. #}*/
   var opened = [];
 
-  function remember(entry, open) {
+  function heard(panel, timeline, byReader) {
+    var entry = panel.parentElement;
+    var open = isOpen(panel);
+    if (open === (opened.indexOf(entry) >= 0)) return;
     opened = opened.filter(function (other) { return other !== entry; });
     if (open) opened.push(entry);
-  }
-
-  function currentEntry() {
-    for (var index = opened.length - 1; index >= 0; index--) {
-      if (isShown(opened[index])) return opened[index];
+    renderTrail();
+    if (byReader) {
+      announce('');
+      unmarkTarget();
+      writeAddress(open ? entry : currentEntry());
     }
-    return null;
+    callHook(open ? 'onOpen' : 'onClose', [entry, context({ timeline: timeline })]);
   }
 
   document.addEventListener('toggle', function (event) {
     var panel = event.target;
     if (!isPanel(panel)) return;
-    var entry = panel.parentElement;
-    var timeline = morphs.get(panel) || null;
     var byReader = !changedByPage.has(panel);
     changedByPage.delete(panel);
-    morphs.delete(panel);
-    remember(entry, panel.open);
-    renderTrail();
-    if (byReader) {
-      writeAddress(panel.open ? entry : parentEntry(entry));
-      /*{# A morph keeps the entry in sight itself, once it is over. #}*/
-      if (!timeline) keepInView(entry);
-    }
-    callHook(panel.open ? 'onOpen' : 'onClose', [entry, context({ timeline: timeline })]);
+    heard(panel, null, byReader);
   }, true);
+
+  function isShown(entry) {
+    return lineage(entry).every(function (level) { return isOpen(panelOf(level)); });
+  }
+
+  function onScreen(entry) {
+    var box = entry.getBoundingClientRect();
+    return box.bottom > roof() && box.top < window.innerHeight;
+  }
+
+  function shownOpen() {
+    return opened.filter(isShown);
+  }
+
+  /*{# The innermost open entry lying across the line under the trail. #}*/
+  function openEntryUnderTrail() {
+    var line = roof() + 1;
+    return shownOpen().reduce(function (innermost, entry) {
+      var box = entry.getBoundingClientRect();
+      var across = box.top <= line && box.bottom > line;
+      return across && (!innermost || innermost.contains(entry)) ? entry : innermost;
+    }, null);
+  }
+
+  /*{# Where the reader is: at the entry they opened last, while it is on
+     screen, or else at the open entry they have scrolled into. #}*/
+  function currentEntry() {
+    var last = shownOpen().pop();
+    return last && onScreen(last) ? last : openEntryUnderTrail();
+  }
 
   /*{# === Addresses ===
      `#<id>` opens the entry it names and everything around it. Opening an
@@ -292,31 +540,54 @@
     } catch (refused) { /*{# some embeds forbid it; the page works the same #}*/ }
   }
 
-  function reveal(id) {
-    var target = id ? document.getElementById(id) : null;
-    if (!target) return;
-    var own = target.classList.contains('entry') ? target : entryOf(target);
-    lineage(own).forEach(function (level) { setQuietly(panelOf(level), true); });
+  function unmarkTarget() {
     Array.prototype.forEach.call(document.querySelectorAll('[data-target]'), function (old) {
       old.removeAttribute('data-target');
     });
-    target.setAttribute('data-target', '');
-    target.scrollIntoView();
   }
 
-  function revealAddress() {
+  /*{# The page's own top: a link to it goes to the very top, at once. The
+     browser, keeping clear of the trail, would stop short of it, and so
+     would a glide during which the trail changes height. #}*/
+  var TOP = 'top';
+
+  /*{# Brings what an address or a link names in front of the reader. Only
+     something inside an entry is marked as pointed at: the page's top and
+     the overview are places, not things. #}*/
+  function reveal(id, behavior) {
+    var target = id ? document.getElementById(id) : null;
+    if (!target) return false;
+    settle();
+    unmarkTarget();
+    var own = entryOf(target);
+    lineage(own).forEach(function (level) { setQuietly(panelOf(level), true); });
+    if (own) target.setAttribute('data-target', '');
+    if (target.id === TOP) window.scrollTo({ top: 0, behavior: 'instant' });
+    else target.scrollIntoView({ behavior: behavior });
+    return true;
+  }
+
+  function revealAddress(behavior) {
     try {
-      reveal(decodeURIComponent(location.hash.slice(1)));
-    } catch (malformed) { /*{# not an id of this page #}*/ }
+      return reveal(decodeURIComponent(location.hash.slice(1)), behavior);
+    } catch (malformed) { /*{# not an id of this page #}*/
+      return false;
+    }
   }
 
-  window.addEventListener('hashchange', revealAddress);
+  window.addEventListener('hashchange', function () { revealAddress('auto'); });
 
   /*{# A link to the entry already in the address changes no hash, so the
-     click itself reveals its target. #}*/
+     click itself reveals its target. Where the page has no address of its
+     own (shown inside another page from a string), following the link would
+     load that other page: there the click is all that happens. #}*/
   document.addEventListener('click', function (event) {
     var link = event.target.closest ? event.target.closest('a[href^="#"]') : null;
-    if (link) reveal(decodeURIComponent(link.getAttribute('href').slice(1)));
+    if (!link) return;
+    var id = decodeURIComponent(link.getAttribute('href').slice(1));
+    var leavesThePage = link.href.split('#')[0] !== location.href.split('#')[0];
+    if (leavesThePage || id === TOP) event.preventDefault();
+    reveal(id, 'auto');
   });
 
   /*{# === Trail === #}*/
@@ -324,9 +595,16 @@
   var path = tools.querySelector('.trail-path');
   var countLabel = tools.querySelector('.trail-count');
   var status = tools.querySelector('.trail-status');
+  var index = document.querySelector('.trail-index');
+
+  /*{# A message says what just happened, then leaves. #}*/
+  var STATUS_SECONDS = 4;
+  var statusTimer = 0;
 
   function announce(message) {
+    window.clearTimeout(statusTimer);
     status.textContent = message;
+    if (message) statusTimer = window.setTimeout(function () { status.textContent = ''; }, STATUS_SECONDS * 1000);
   }
 
   function pathItem(entry) {
@@ -335,6 +613,8 @@
     var close = document.createElement('button');
     link.href = '#' + entry.id;
     link.textContent = titleOf(entry);
+    /*{# A theme may cut a long name short; the whole of it is still here. #}*/
+    link.title = titleOf(entry);
     close.type = 'button';
     close.textContent = '\u00d7';
     close.setAttribute('aria-label', 'Close ' + titleOf(entry));
@@ -344,17 +624,69 @@
     return item;
   }
 
+  var onTrail = null;
+
   function renderTrail() {
-    var here = currentEntry();
-    var open = document.querySelectorAll('.entry > details[open]').length;
+    var open = shownOpen().length;
+    onTrail = currentEntry();
     path.textContent = '';
-    lineage(here).forEach(function (entry) { path.appendChild(pathItem(entry)); });
+    lineage(onTrail).forEach(function (entry) { path.appendChild(pathItem(entry)); });
     countLabel.textContent = open ? open + ' open' : '';
   }
 
+  /*{# The index is one line that may scroll sideways: a link the reader
+     reaches, by key or by scrolling the page, is brought inside it. #}*/
+  function showInIndex(link) {
+    var frame = index.getBoundingClientRect();
+    var box = link.getBoundingClientRect();
+    var margin = Math.max(0, Math.min(24, (frame.width - box.width) / 2));
+    var tooWide = box.width > frame.width;
+    if (tooWide || box.left < frame.left + margin) index.scrollLeft -= frame.left + margin - box.left;
+    else if (box.right > frame.right - margin) index.scrollLeft += box.right - (frame.right - margin);
+  }
+
+  index.addEventListener('focusin', function (event) {
+    if (event.target.closest('a')) showInIndex(event.target.closest('a'));
+  });
+
+  /*{# The section lying across the line under the trail is the current one
+     in the index. #}*/
+  function markSection() {
+    var line = roof() + 1;
+    Array.prototype.forEach.call(index.querySelectorAll('a'), function (link) {
+      var section = document.getElementById(link.getAttribute('href').slice(1));
+      var box = section ? section.getBoundingClientRect() : null;
+      var here = !!box && box.top <= line && box.bottom > line;
+      if (here === link.hasAttribute('aria-current')) return;
+      if (here) {
+        link.setAttribute('aria-current', 'location');
+        showInIndex(link);
+      } else {
+        link.removeAttribute('aria-current');
+      }
+    });
+  }
+
+  /*{# The trail follows the reader down the page, a few times a second. #}*/
+  var FOLLOW_MS = 100;
+  var following = false;
+
+  window.addEventListener('scroll', function () {
+    if (following) return;
+    following = true;
+    window.setTimeout(function () {
+      following = false;
+      if (currentEntry() !== onTrail) renderTrail();
+      markSection();
+    }, FOLLOW_MS);
+  }, { passive: true });
+
   function setAll(open) {
-    Array.prototype.forEach.call(document.querySelectorAll('.entry > details'), function (panel) {
-      setQuietly(panel, open);
+    settle();
+    keepPlace(function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.entry > details'), function (panel) {
+        setQuietly(panel, open);
+      });
     });
     if (!open) writeAddress(null);
     announce(open ? 'Everything is open' : 'Everything is closed');
@@ -372,12 +704,11 @@
   });
 
   /*{# Escape closes the innermost open level around the focus, or else the
-     one opened last, and hands the focus back to its control. #}*/
+     one the trail names, and hands the focus back to its control. #}*/
   document.addEventListener('keydown', function (event) {
     if (event.key !== 'Escape') return;
     var around = lineage(entryOf(document.activeElement)).reverse().filter(function (entry) {
-      var panel = panelOf(entry);
-      return !!panel && panel.open;
+      return isOpen(panelOf(entry));
     });
     var entry = around[0] || currentEntry();
     if (entry) closeEntry(entry);
@@ -390,6 +721,14 @@
 
   /*{# === Start === #}*/
   tools.hidden = false;
-  enterTheme(root.getAttribute('data-theme'));
-  revealAddress();
+  enterTheme(root.getAttribute('data-theme'), false);
+  /*{# The address names the reader's place, and a reload must land there: not
+     at the offset the browser kept from the last visit, which was measured
+     in another look. #}*/
+  if (revealAddress('instant')) {
+    try {
+      history.scrollRestoration = 'manual';
+    } catch (refused) { /*{# as for the address #}*/ }
+  }
+  markSection();
 })();

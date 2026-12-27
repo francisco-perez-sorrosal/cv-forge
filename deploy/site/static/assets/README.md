@@ -20,7 +20,6 @@ site or repository on 2026-12-26.
 | File | Package and version | Bytes | Licence |
 |---|---|---|---|
 | `vendor/gsap-3.15.1/gsap.min.js` | `gsap` 3.15.1, `dist/gsap.min.js` | 73357 | GSAP Standard "no charge" licence |
-| `vendor/gsap-3.15.1/Flip.min.js` | `gsap` 3.15.1, `dist/Flip.min.js` | 25596 | same |
 | `vendor/gsap-3.15.1/DrawSVGPlugin.min.js` | `gsap` 3.15.1, `dist/DrawSVGPlugin.min.js` | 4351 | same |
 | `vendor/gsap-3.15.1/SplitText.min.js` | `gsap` 3.15.1, `dist/SplitText.min.js` | 7955 | same |
 | `vendor/roughjs-4.6.6/rough.js` | `roughjs` 4.6.6, `bundled/rough.js` | 27762 | MIT, © 2019 Preet Shihn |

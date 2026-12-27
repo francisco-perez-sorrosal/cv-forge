@@ -32,7 +32,6 @@ DEFAULT_THEME = THEMES[0]
 # in deploy/site/static/ and the page works in full when they are missing.
 SCRIPT_ASSETS = {
     "gsap": "assets/vendor/gsap-3.15.1/gsap.min.js",
-    "flip": "assets/vendor/gsap-3.15.1/Flip.min.js",
     "drawsvg": "assets/vendor/gsap-3.15.1/DrawSVGPlugin.min.js",
     "splittext": "assets/vendor/gsap-3.15.1/SplitText.min.js",
     "rough": "assets/vendor/roughjs-4.6.6/rough.js",
