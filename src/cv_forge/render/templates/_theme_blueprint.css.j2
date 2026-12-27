@@ -117,7 +117,7 @@
 
 /*{# The title block says what is showing. #}*/
 :root[data-theme="blueprint"] .trail-tools {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-top: auto;
+  position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-top: auto;
   background: var(--ground); border: 1px solid var(--line); border-width: 1px 0 0 1px;
   font-size: 13.5px;
 }
@@ -126,7 +126,7 @@
 :root[data-theme="blueprint"] .trail-tools::before { content: "Now showing"; padding: 8px 11px 0; }
 :root[data-theme="blueprint"] .trail-path { display: block; min-height: 56px; padding: 3px 6px 6px 11px; }
 :root[data-theme="blueprint"] .trail-path:empty::before {
-  content: "Overview. Nothing is open."; line-height: 24px; color: var(--ink-soft);
+  content: "Overview"; line-height: 24px; color: var(--ink-soft);
 }
 :root[data-theme="blueprint"] .trail-path li {
   display: grid; grid-template-columns: minmax(0, 1fr) 24px; align-items: start; gap: 4px;
@@ -149,8 +149,11 @@
 :root[data-theme="blueprint"] .trail-tools button[data-action="close-all"] { border-left: 1px solid var(--line); }
 :root[data-theme="blueprint"] .trail-tools button[data-action="shuffle"] { grid-column: 1 / -1; }
 :root[data-theme="blueprint"] .trail-tools button:hover { background: var(--mark); color: var(--on-mark); }
+/*{# A message is a tab hung above the block: it comes and goes, and no
+   control under the reader's hand moves for it. #}*/
 :root[data-theme="blueprint"] .trail-status:not(:empty) {
-  padding: 7px 11px; border-top: 1px solid var(--line); white-space: normal;
+  position: absolute; inset: auto 0 100%; padding: 6px 11px; pointer-events: none;
+  background: var(--ground); border: 1px solid var(--line); border-width: 1px 0 0 1px; white-space: normal;
 }
 
 /*{# --- The cover --- #}*/
@@ -536,7 +539,6 @@
   :root[data-theme="blueprint"] .trail-tools button[data-action] {
     min-height: 48px; padding: 0 14px; border-top: 0; border-left: 1px solid var(--line);
   }
-  :root[data-theme="blueprint"] .trail-status:not(:empty) { flex: 0 0 100%; padding: 6px 12px; }
   :root[data-theme="blueprint"] section.entry:nth-child(n) { grid-column: span 6; }
   :root[data-theme="blueprint"] .entry[data-level="3"] { --measure: 160px; }
 }
@@ -549,13 +551,14 @@
     padding-bottom: 150px; font-size: 16.5px;
   }
   :root[data-theme="blueprint"] .trail-index { flex-basis: 100%; }
-  /*{# The strip in rows: what is showing, then the count and the controls. #}*/
+  /*{# The strip in rows: what is showing and how much, then the controls,
+     which keep their width whatever the count says. #}*/
   :root[data-theme="blueprint"] .trail-tools::before { content: none; }
-  :root[data-theme="blueprint"] .trail-path { flex: 0 0 100%; padding: 4px 6px 4px 12px; }
+  :root[data-theme="blueprint"] .trail-path { flex: 1 1 calc(100% - 80px); padding: 4px 6px 4px 12px; }
   :root[data-theme="blueprint"] .trail-tools button[data-action] {
-    flex: 1 1 0; min-height: 40px; padding: 0 4px; border-top: 1px solid var(--line);
+    flex: 1 1 30%; min-height: 40px; padding: 0 4px; border-top: 1px solid var(--line);
   }
-  :root[data-theme="blueprint"] .trail-count:empty + button { border-left: 0; }
+  :root[data-theme="blueprint"] .trail-tools [data-action="open-all"] { border-left: 0; }
   :root[data-theme="blueprint"] :is(.intro, .intro-facts) { grid-template-columns: minmax(0, 1fr); }
   :root[data-theme="blueprint"] .intro { padding-top: 20px; }
   :root[data-theme="blueprint"] .intro-kicker::after { content: "\00A0\00A0/\00A0\00A0Sheet A-00"; }
