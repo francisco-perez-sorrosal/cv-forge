@@ -465,6 +465,18 @@ class TestTiles:
         assert entry_with_id(page, tile).attributes["data-depth"] == levels
 
 
+# --- The page on the wire ---
+
+
+class TestPageWeight:
+    def test_page_carries_none_of_its_templates_layout(self, minimal_store):
+        lines = render_html(minimal_store).splitlines()
+        layout = [
+            line for line in lines if line != line.strip() or line in ("", "/**/")
+        ]
+        assert layout == []
+
+
 # --- Roles, their outcomes and their panels ---
 
 
