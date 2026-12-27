@@ -76,11 +76,15 @@ Version is the single source of truth in `pyproject.toml`; `release.sh` propagat
 ## Testing
 
 ```bash
-pixi run -e dev python -m pytest               # full suite
+pixi run -e dev python -m pytest               # full suite, without the browser tests
 pixi run -e dev python -m pytest tests/cli/    # CLI tests only
+pixi run -e dev playwright install chromium    # once, before the browser tests
+pixi run -e dev test-browser                   # the browser tests, in parallel (about 3 minutes)
 ```
 
 Use the `-e dev` flag — `pyenv` may intercept bare `pytest`. Integration tests that require the `cv-data/` directory can be skipped with `-m 'not integration'` or by unsetting `CV_DATA_DIR` (they detect and deselect gracefully).
+
+The browser tests (`tests/browser/`) run only when the command line names them: `tests/conftest.py` leaves the directory out of every other run, so the unit suite needs no browser. They render fixture data, serve it on a local port and drive Chromium through Playwright. CI runs them as its own job.
 
 ## Cross-Repo Contract
 
@@ -172,7 +176,8 @@ Complete deployment runbooks: `README_DEV.md` (local and CI deploy, native exten
 - Some rules leave a thing out so that it is not said twice or half-said: a publication's date when its venue states it, a degree's field when its title names it, and skill levels unless every line has one
 - Themes are wrapped in `@media screen`, so print gets only the base layer and `_cv_print.css.j2`. The base layer sits in `@layer base`: any theme rule wins over it
 - A theme declares its colors as hex tokens. `--ink*` and `--accent` must keep 4.5:1 on `--ground` and every `--surface*`, and `--on-<name>` on `--<name>`: `tests/test_html_themes.py` computes it from the tokens
-- The tests read the rendered page, not the templates (`tests/support/html_page.py`, `html_styles.py`), and read scripts as text only. Behaviour that needs a browser (theme choice, disclosure, deep links, the morph) is not in the suite
+- Two suites read the page. The unit tests read the rendered page as text, not the templates (`tests/support/html_page.py`, `html_styles.py`), and read scripts as text only. What only a browser can tell (the choice of look, disclosure, addresses, the reader's place, the trail, what a click costs in layouts, print, sideways scroll, axe) is in `tests/browser/`. A change to the engine or to a theme is not checked until those have run
+- A browser test never waits for a length of time: `come_to_rest()` in `tests/browser/reader.py` waits for what the page says about itself (`data-morphing`, `data-settling`, running animations, fonts, a still scroll). A new effect that the page does not announce in one of those ways will make tests read it mid-flight
 - `deploy/site/settings/config.toml` sends `Cache-Control: no-cache` for HTML and a one-year immutable lifetime for `assets/**`, so a release reaches returning visitors on their next visit and a vendored file is fetched once
 
 ## Feedback Ledger
