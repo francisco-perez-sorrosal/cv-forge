@@ -156,12 +156,6 @@ def text_inside(page: Page, selector: str) -> str:
     return _read(t for t in page.texts if _is_inside(t, selector))
 
 
-def text_outside(page: Page, selector: str) -> str:
-    return _read(
-        t for t in page.texts if _is_visible(t) and not _is_inside(t, selector)
-    )
-
-
 def _within(node: Element | Text, element: Element) -> bool:
     return any(ancestor is element for ancestor in node.ancestors)
 
@@ -174,15 +168,6 @@ def text_of(page: Page, element: Element) -> str:
 def texts_within(page: Page, selector: str) -> list[str]:
     """The whole text of each element *selector* names, in document order."""
     return [text_of(page, element) for element in matching(page, selector)]
-
-
-def texts_of(page: Page, selector: str) -> list[str]:
-    """The text nodes that sit directly in an element *selector* matches."""
-    return [
-        _squash(t.content)
-        for t in page.texts
-        if t.ancestors and _matches(t.ancestors[-1], selector)
-    ]
 
 
 def links_within(page: Page, selector: str) -> list[Element]:
