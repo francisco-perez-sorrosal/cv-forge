@@ -14,8 +14,16 @@ import re
 
 import pytest
 
-from cv_forge.render.renderers import TEMPLATES_DIR
-from tests.support.html_page import entries, links_within, not_among, stylesheet
+from cv_forge.data.store import ResumeStore
+from cv_forge.render.renderers import TEMPLATES_DIR, render_html
+from tests.support.html_page import (
+    entries,
+    links_within,
+    matching,
+    not_among,
+    parse_page,
+    stylesheet,
+)
 from tests.support.html_styles import screen_rules, theme_scope
 
 THEME = "blueprint"
@@ -23,6 +31,8 @@ SCOPE = theme_scope(THEME)
 # Custom properties the markup states on an element, which the effects read
 # to place a mark on a scale.
 PLACES_READ = ("--from", "--to", "--share", "--at")
+# Lists whose rows carry a measure, which a caption in the panel explains.
+MEASURED_LISTS = ("roles", "publications", "degrees")
 
 
 def theme_styles() -> str:
@@ -79,6 +89,25 @@ class TestMeasures:
 
     def test_every_mark_the_effects_draw_has_its_style(self):
         assert classes_drawn(theme_effects()) == classes_styled(theme_styles())
+
+    def test_effects_read_the_cut_the_markup_states_on_an_early_degree(
+        self, minimal_resume, minimal_semantics
+    ):
+        early = minimal_resume.education[0].model_copy(update={"start_date": "1990"})
+        resume = minimal_resume.model_copy(update={"education": [early]})
+        page = parse_page(render_html(ResumeStore(resume, minimal_semantics)))
+        (degree,) = matching(page, ".degree")
+        assert "--cut-start:" in degree.attributes["style"]
+        assert "'--cut-start'" in theme_effects()
+
+    @pytest.mark.parametrize("measured", MEASURED_LISTS)
+    def test_every_measured_list_says_what_its_lines_measure(self, page, measured):
+        captions = [
+            body
+            for selector, body in screen_rules(stylesheet(page))
+            if selector == f"{SCOPE} .{measured}::before"
+        ]
+        assert [body for body in captions if "Each line measures" in body] != []
 
 
 class TestSheetLayout:

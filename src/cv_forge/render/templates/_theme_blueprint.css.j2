@@ -84,7 +84,7 @@
   .pdf-link, .career-line, .bp-scale, .key-figures h2, .key-figure-label, .highlight-label, summary,
   .entry-period, .degree-period, .publication-citations, .spec dt, .skill-level, .row-mark, .patent-status,
   .course-format, .trail-count, .trail-status, .trail button, .colophon),
-:root[data-theme="blueprint"] :where(.overview, .roles, .publications, .entry-tags[aria-label], .trail, .trail-tools)::before {
+:root[data-theme="blueprint"] :where(.overview, .roles, .publications, .degrees, .entry-tags[aria-label], .trail, .trail-tools)::before {
   font: 500 11px/1.45 var(--font-mono); letter-spacing: 0.09em; text-transform: uppercase;
   color: var(--ink-soft);
 }
@@ -503,9 +503,11 @@
 
 /*{# Papers, patents, degrees: the title, a line of particulars that ends in
    the measure, then where it came from. #}*/
-:root[data-theme="blueprint"] .publications::before {
-  content: "Each line measures citations, against the most cited"; padding: 4px 0 8px;
+:root[data-theme="blueprint"] .publications::before { content: "Each line measures citations, against the most cited"; }
+:root[data-theme="blueprint"] .degrees::before {
+  content: "Each line measures a degree in time, cut by a stroke where it began before the scale";
 }
+:root[data-theme="blueprint"] :is(.publications, .degrees)::before { padding: 4px 0 8px; }
 :root[data-theme="blueprint"] :is(.publication, .patent, .degree) {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 0; padding: 12px 0;
   border-top: 1px solid var(--faint);

@@ -40,17 +40,19 @@
     }
 
     /*{# A dimension line: a run between two dots, over the construction line.
-       Nothing is drawn where the markup states no place. #}*/
-    function measure(label, from, to) {
+       A run the markup states as begun before the scale has no first dot: a
+       stroke cuts it where the scale starts. Nothing is drawn where the
+       markup states no place. #}*/
+    function measure(label, from, to, cut) {
       if (!label || /NaN/.test(from + to)) return;
       draw(drawing('bp-measure', '', '<line x1="' + from + '" y1="50%" x2="' + to + '" y2="50%"/>' +
-        dot(from, '50%') + dot(to, '50%')), label);
+        (cut ? '<line x1="-3" y1="11" x2="3" y2="1"/>' : dot(from, '50%')) + dot(to, '50%')), label);
     }
 
     function measureEverything() {
       all(document, '[data-level="2"][style], .degree[style]').forEach(function (dated) {
         var label = dated.querySelector(':scope > .entry-meta > .entry-period, :scope > .degree-period');
-        measure(label, place(dated, '--from'), place(dated, '--to'));
+        measure(label, place(dated, '--from'), place(dated, '--to'), dated.style.getPropertyValue('--cut-start'));
       });
       all(document, '.publication[style]').forEach(function (paper) {
         measure(paper.querySelector('.publication-citations'), '0%', place(paper, '--share'));
