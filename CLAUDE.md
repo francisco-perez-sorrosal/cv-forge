@@ -151,10 +151,18 @@ Complete deployment runbooks: `README_DEV.md` (local and CI deploy, native exten
 
 ## HTML Page Gotchas
 
-- The page must read without script: never hide content in CSS for script to reveal. `tests/test_html_page.py` parses the render and fails on hidden content, on anything loaded from another origin, and on contact details in the head
-- Expandable content is native `<details>`/`<summary>`, with headings outside the summary
-- Page-only context (role outcomes, thesis, description, JSON-LD) lives in `render/html_context.py`; filters stay in `renderers.py`. JSON-LD repeats only what the page shows
-- `deploy/site/settings/config.toml` sends `Cache-Control: no-cache` for HTML, so a release reaches returning visitors on their next visit
+- One document, three themes (`markup`, `blueprint`, `squares`; the ids are public, readers share `?theme=<id>`). The markup is the same for all three: a theme restyles it under `:root[data-theme="<id>"]` in `_theme_<id>.css.j2` and adds effects in `_theme_<id>.js.j2`, and never adds markup, hides content or moves a section. Jinja renders the default theme; `_cv_theme_choice.js.j2`, in the head before the stylesheet, may pick another
+- The page must read without script: never hide content in CSS for script to reveal. The only `hidden` element is the trail's tools, which script runs
+- The sections come in one order, fixed in `render/html_overview.py` and pinned by `SECTION_ORDER` in `tests/test_html_page.py`. A section the data leaves empty has no tile
+- Every tile, role and project is an "entry" (`.entry` with `data-level` 1 to 3): its heading and highlights on its face, the rest in a native `<details>` whose `<summary>` says what the panel holds. Headings stay outside the summary, which `aria-labelledby` names by the heading. An entry with nothing more to show has no `<details>`
+- The page writes nothing of its own. Facts, highlights, key figures and labels are picked from the data by rules in `render/html_intro.py`, `html_overview.py`, `html_timeline.py` and `html_text.py`; composition and JSON-LD stay in `html_context.py`. JSON-LD repeats only what the page shows
+- No clock: "years since the first role" appears only when the release tag is a calendar tag
+- `mark_figures` escapes an outcome and then wraps its figures in `<span class="figure">`. Apply it only where a number is an outcome
+- The page loads nothing from another origin. Scripts and fonts live in `deploy/site/static/assets/` under versioned paths and are named by relative address, so the copy the MCP server returns, the release asset and a file opened from disk find none of them and must still work in full. Scripts are registered in `render/html_themes.py` and fetched only when the active theme's effects ask for them
+- Themes are wrapped in `@media screen`, so print gets only the base layer and `_cv_print.css.j2`. The base layer sits in `@layer base`: any theme rule wins over it
+- A theme declares its colors as hex tokens. `--ink*` and `--accent` must keep 4.5:1 on `--ground` and every `--surface*`, and `--on-<name>` on `--<name>`: `tests/test_html_themes.py` computes it from the tokens
+- The tests read the rendered page, not the templates (`tests/support/html_page.py`, `html_styles.py`), and read scripts as text only. Behaviour that needs a browser (theme choice, disclosure, deep links, the morph) is not in the suite
+- `deploy/site/settings/config.toml` sends `Cache-Control: no-cache` for HTML and a one-year immutable lifetime for `assets/**`, so a release reaches returning visitors on their next visit and a vendored file is fetched once
 
 ## Feedback Ledger
 

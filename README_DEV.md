@@ -315,6 +315,46 @@ Note: `wasmer deploy` probes `/` (not configurable) and reports a false "fails w
 3. The decorator automatically registers it (via a `pkgutil` walk over `cv_forge.mcp.tools` in `mcp/server.py`)
 4. Add tests in `tests/mcp/`
 
+### Site Assets
+
+The public page may load scripts and fonts from its own origin. They are
+vendored under `deploy/site/static/assets/`, which the publish workflow
+copies into the site's `public/` directory. The page names them by relative
+address (`assets/...`) and works in full without them.
+
+- `assets/vendor/<name>-<version>/`: scripts, registered by name in
+  `SCRIPT_ASSETS` in `src/cv_forge/render/html_themes.py`. A theme's effects
+  module lists the names it needs and the page fetches only those.
+- `assets/fonts/<name>-<version>/`: WOFF2 files, named in the `@font-face`
+  rules of the theme that uses them (`_theme_<id>.css.j2`).
+- `assets/README.md`: the record of every file, with its package, version,
+  size and licence. A test fails when a vendored directory is not listed
+  there or has no licence file.
+
+To preview the page with its assets, serve a directory that holds both:
+
+```bash
+pixi run cv-forge render -f html -o tmp/site --data-dir <cv-data>
+mv tmp/site/FranciscoPerezSorrosal_CV.html tmp/site/index.html
+cp -R deploy/site/static/. tmp/site/
+python3 -m http.server 8000 --bind 127.0.0.1 --directory tmp/site
+# http://127.0.0.1:8000/?theme=blueprint&motion=on
+```
+
+To update a vendored library or font:
+
+1. Read the new version's licence on the project's own site. Do not vendor a
+   file whose licence forbids redistribution.
+2. Download the tarball at the exact version from the npm registry and check
+   it against the registry's `dist.integrity` (`npm pack <name>@<version>`
+   does both). Do not run `npm install`: no package script should run.
+3. Copy only the files the page loads into a new directory named with the
+   new version, with the licence text beside them. The site serves
+   `assets/**` as immutable, so never change a file under an existing path.
+4. Point the page at the new path (`SCRIPT_ASSETS`, or the theme's
+   `@font-face`) and delete the old directory.
+5. Update `deploy/site/static/assets/README.md` and run the tests.
+
 ### Running Tests Locally
 
 Use the `-e dev` flag to ensure `pytest` and other dev tools resolve correctly:

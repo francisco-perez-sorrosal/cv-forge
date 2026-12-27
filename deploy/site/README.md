@@ -6,11 +6,16 @@ Wasmer Edge static-site manifest for `fps-cv`, the published HTML CV.
 current `cv` release's data. It is **not** committed here (gitignored) and
 does not exist in a fresh checkout.
 
-To preview the site locally before a real publish run, render it yourself:
+`static/` is committed: it holds the scripts and fonts the page may load
+from its own origin (`static/assets/`, see its `README.md`). The workflow
+copies it into `public/` beside the page.
+
+To preview the site locally before a real publish run, stage it yourself:
 
 ```sh
 cv-forge render -f html --data-dir cv-data -o deploy/site/public
 mv deploy/site/public/FranciscoPerezSorrosal_CV.html deploy/site/public/index.html
+cp -R deploy/site/static/. deploy/site/public/
 ```
 
 Then `wasmer deploy` from this directory deploys whatever `public/` holds
