@@ -17,9 +17,11 @@ from __future__ import annotations
 import gzip
 import json
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
+import yaml
 
 from cv_forge.render.html_themes import DEFAULT_THEME, SCRIPT_ASSETS, THEMES
 from cv_forge.render.renderers import TEMPLATES_DIR, render_html
@@ -48,7 +50,11 @@ from tests.support.html_styles import (
     unscoped,
 )
 
-SITE_FILES = Path(__file__).parents[1] / "deploy/site/static"
+REPOSITORY = Path(__file__).parents[1]
+SITE_FILES = REPOSITORY / "deploy/site/static"
+SITE_SETTINGS = REPOSITORY / "deploy/site/settings/config.toml"
+PUBLISH_WORKFLOW = REPOSITORY / ".github/workflows/publish.yml"
+ONE_YEAR_IN_SECONDS = 365 * 24 * 60 * 60
 THEME_IDS = [theme.id for theme in THEMES]
 AA_NORMAL_TEXT = 4.5
 
@@ -273,6 +279,51 @@ class TestSiteFiles:
         vendored = [path for path in SITE_FILES.glob("assets/*/*") if path.is_dir()]
         unlicensed = [path.name for path in vendored if not list(path.glob("LICENSE*"))]
         assert vendored and unlicensed == []
+
+
+def site_headers(source: str) -> list[dict]:
+    """The headers the static site sends for files matching *source*."""
+    settings = tomllib.loads(SITE_SETTINGS.read_text())
+    return [
+        rule["headers"]
+        for rule in settings["advanced"]["headers"]
+        if rule["source"] == source
+    ]
+
+
+def publish_step(name: str) -> str:
+    """The script of one step of the publish workflow."""
+    workflow = yaml.safe_load(PUBLISH_WORKFLOW.read_text())
+    (script,) = [
+        step["run"]
+        for step in workflow["jobs"]["publish"]["steps"]
+        if step.get("name") == name
+    ]
+    return script
+
+
+class TestStaticSite:
+    def test_html_is_revalidated_on_each_visit(self):
+        assert site_headers("**/*.html") == [{"Cache-Control": "no-cache"}]
+
+    def test_versioned_assets_are_kept_without_asking_again(self):
+        (headers,) = site_headers("**/assets/**")
+        (lifetime,) = re.findall(r"max-age=(\d+)", headers["Cache-Control"])
+        assert "immutable" in headers["Cache-Control"]
+        assert int(lifetime) >= ONE_YEAR_IN_SECONDS
+
+    def test_publish_stages_the_site_files_beside_the_page(self):
+        staged = publish_step("Stage the static site")
+        assert (
+            "cp -R cv-forge/deploy/site/static/. cv-forge/deploy/site/public/" in staged
+        )
+        assert "cv-forge/deploy/site/public/index.html" in staged
+
+    def test_publish_fails_when_an_asset_the_page_names_does_not_answer(self):
+        check = publish_step("Verify the published site is live")
+        asked = check.split("asset=", 1)[1]
+        assert "assets/" in asked and "${url}${asset}" in asked
+        assert asked.count("exit 1") == 2
 
 
 @pytest.mark.integration

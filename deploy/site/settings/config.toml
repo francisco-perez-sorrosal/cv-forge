@@ -93,6 +93,15 @@ health = true
 source = "**/*.html"
 headers = { Cache-Control = "no-cache" }
 
+#### Keep the page's assets for a year
+# Every file under assets/ carries its version in its path
+# (assets/vendor/gsap-3.15.1/...), so it never changes under its name: a
+# browser may keep it without asking again. A new version is a new path,
+# which the page, revalidated on each visit, points to.
+[[advanced.headers]]
+source = "**/assets/**"
+headers = { Cache-Control = "public, max-age=31536000, immutable" }
+
 #### HTTP Headers customization (examples only)
 
 #### a. Oneline version

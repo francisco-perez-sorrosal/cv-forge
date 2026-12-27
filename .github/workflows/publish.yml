@@ -205,6 +205,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p cv-forge/deploy/site/public
+          # The scripts and fonts the page may load from its own origin
+          # (deploy/site/static/assets/), then the page itself.
+          cp -R cv-forge/deploy/site/static/. cv-forge/deploy/site/public/
           cp dist/FranciscoPerezSorrosal_CV.html cv-forge/deploy/site/public/index.html
 
       - name: Deploy the static site
@@ -235,3 +238,16 @@ jobs:
             exit 1
           fi
           echo "OK: $url is live and contains tag $TAG"
+          # The page works without its assets, so a site that lost them would
+          # still pass the check above. Ask for the first script it names.
+          asset="$(grep -oE 'assets/[A-Za-z0-9._/-]+\.js' <<<"$body" | head -n 1 || true)"
+          if [ -z "$asset" ]; then
+            echo "::error::$url names no script under assets/ -- publish considered failed"
+            exit 1
+          fi
+          if ! headers="$(curl -fsS -o /dev/null -D - --retry 5 --retry-delay 5 "${url}${asset}")"; then
+            echo "::error::${url}${asset} did not answer -- publish considered failed"
+            exit 1
+          fi
+          echo "OK: ${url}${asset} answers"
+          grep -i '^cache-control:' <<<"$headers" || echo "(no Cache-Control header on the asset)"
