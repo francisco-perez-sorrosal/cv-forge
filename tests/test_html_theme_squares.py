@@ -3,12 +3,13 @@
 The rules every theme keeps are in test_html_themes.py. Here: one colour
 family with each level lighter than the one before it, an overview whose
 rows fill their twelve columns whatever the number of tiles and whose first
-tiles are its widest, tiles that are spanned and never placed, and motion
-at the pace of an interface.
+tiles are its widest, tiles that are spanned and never placed, a trail whose
+parts keep their room, a name cut to its column, text set to be read, and
+motion at the pace of an interface.
 
-The stylesheet is read as text. That shows what it declares, with the
-cascade worked out for the few selectors that size a tile. It cannot show
-what a browser paints, nor that an effect runs: those need a browser.
+The stylesheet and the effects are read as text. That shows what they
+declare, with the cascade worked out for the selectors named here. It cannot
+show what a browser paints, nor that an effect runs: those need a browser.
 """
 
 from __future__ import annotations
@@ -22,7 +23,13 @@ import pytest
 from cv_forge.render.renderers import TEMPLATES_DIR
 from tests.support.html_page import entries
 from tests.support.html_page_data import page_holding
-from tests.support.html_styles import declarations, screen_rules, theme_tokens
+from tests.support.html_styles import (
+    declarations,
+    screen_rules,
+    selectors,
+    theme_scope,
+    theme_tokens,
+)
 
 THEME = "squares"
 # Read without its comments: a note of the template may hold any character.
@@ -33,6 +40,7 @@ STYLES = re.sub(
     flags=re.DOTALL,
 )
 TOKENS = theme_tokens(STYLES, THEME)
+EFFECTS = (TEMPLATES_DIR / f"_theme_{THEME}.js.j2").read_text()
 
 # The family every section field belongs to, in OKLCH.
 FAMILY_LIGHTNESS = 0.74
@@ -216,7 +224,13 @@ def _holds(condition: str, position: int, count: int) -> bool:
 
 
 def _applies(query: str, width: int) -> bool:
-    """Whether a media query of min- and max-widths holds at *width* pixels."""
+    """Whether a media query holds in a window *width* pixels wide.
+
+    The window is of an ordinary height: a query that asks about height is
+    for the very short one, and does not hold.
+    """
+    if "height" in query:
+        return False
     floors = [int(n) for n in re.findall(r"min-width:\s*(\d+)px", query)]
     ceilings = [int(n) for n in re.findall(r"max-width:\s*(\d+)px", query)]
     return all(width >= n for n in floors) and all(width <= n for n in ceilings)
@@ -347,6 +361,125 @@ class TestOverviewRows:
         assert [v for v in columns if not re.fullmatch(r"span \S+|1 / -1", v)] == []
 
 
+# --- What the theme declares for one selector ---
+
+
+def styles_of(target: str, view: str = "desktop") -> dict[str, str]:
+    """Declarations of the rules that name *target* alone, at one width.
+
+    A later rule wins over an earlier one, as in the page: the theme gives
+    a selector the same weight wherever it names it.
+    """
+    wanted = f"{theme_scope(THEME)} {target}"
+    found: dict[str, str] = {}
+    for prelude, body in screen_rules(_blocks_at(WIDTHS[view])):
+        if wanted in selectors(prelude):
+            found.update(declarations(body))
+    return found
+
+
+VIEWS = list(WIDTHS)
+
+
+# --- The trail ---
+
+
+class TestTrail:
+    def test_message_takes_no_room_and_no_click(self):
+        # It arrives beside the buttons a reader is pressing: it may not move
+        # one, nor lie between the pointer and the page.
+        message = styles_of(".trail-status")
+        assert message["position"] == "absolute"
+        assert message["pointer-events"] == "none"
+
+    def test_count_keeps_its_room_when_it_has_nothing_to_say(self):
+        count = styles_of(".trail-count")
+        assert count["flex"] == "none" and "min-width" in count
+
+    @pytest.mark.parametrize("view", VIEWS)
+    def test_path_keeps_one_height_and_cuts_what_it_cannot_hold(self, view):
+        # The path comes and goes as the reader scrolls: the trail may not
+        # grow for it, and a long path may not run over the buttons.
+        path = styles_of(".trail-path", view)
+        assert re.fullmatch(r"\d+px", path["height"])
+        assert path["overflow"] == "hidden"
+
+    @pytest.mark.parametrize("view", ["tablet", "desktop"])
+    def test_whole_trail_stays_where_the_index_shares_the_name_s_row(self, view):
+        assert "top" not in styles_of(".trail", view)
+
+    def test_only_the_name_leaves_with_the_page_on_a_phone(self):
+        # The row that scrolls away is the first: the name has it to itself.
+        assert styles_of(".trail", "phone")["top"].startswith("-")
+        assert styles_of(".trail .trail-home", "phone")["grid-column"] == "1 / -1"
+
+    def test_section_under_the_trail_is_marked_in_the_index(self):
+        assert "background" in styles_of(".trail-index a[aria-current]")
+
+    def test_index_link_draws_its_focus_ring_inside_itself(self):
+        # The index cuts off whatever leaves its one line.
+        assert styles_of(".trail-index a")["outline-offset"].startswith("-")
+
+
+# --- The first screen ---
+
+
+class TestFirstScreen:
+    def test_name_is_sized_by_its_column_alone(self):
+        # A floor or a ceiling in another unit lets the name outgrow the
+        # column, and then it breaks inside its words.
+        (size,) = re.findall(
+            r"^\d+ (.+)/[\d.]+ var\(--font-display\)$", styles_of(".intro-name")["font"]
+        )
+        assert "var(--col)" in size
+        assert re.search(r"clamp|rem|vw|px", size) is None
+
+    @pytest.mark.parametrize("view", VIEWS)
+    def test_column_of_the_name_is_read_off_the_first_screen(self, view):
+        intro = styles_of(".intro", view)
+        assert intro["container-type"] == "inline-size"
+        assert "100cqw" in intro["--col"]
+
+    def test_key_figure_never_shrinks_under_its_digits(self):
+        assert styles_of(".key-figure-value")["flex"] == "none"
+
+    def test_employers_of_the_career_line_look_like_links(self):
+        assert "text-decoration" not in styles_of(".career-line a")
+
+
+# --- Text to be read ---
+
+
+class TestReading:
+    def test_running_text_of_a_panel_keeps_a_measure(self):
+        # In rem at the size of the page's text: 36rem is some 85 characters.
+        measures = [
+            (prelude, float(value.removesuffix("rem")))
+            for prelude, body in screen_rules(STYLES)
+            if ".entry-prose" in prelude and "#" not in prelude
+            for name, value in declarations(body)
+            if name == "max-width"
+        ]
+        assert measures
+        assert [prelude for prelude, width in measures if width > 36] == []
+        (prelude, _) = measures[0]
+        assert ".outcomes" in prelude and ".spec dd" in prelude
+
+    def test_running_text_is_no_smaller_than_the_page_s(self):
+        smaller = [
+            prelude
+            for prelude, body in screen_rules(STYLES)
+            if re.search(r"\.entry-prose|\.outcomes|\.spec dd", prelude)
+            and "#" not in prelude
+            and "font-size" in {name for name, _ in declarations(body)}
+        ]
+        assert smaller == []
+
+    def test_tile_spreads_its_highlights_over_the_field_it_has(self):
+        # Open or closed: a closed tile is widened when its neighbour opens.
+        assert "auto-fit" in styles_of(".entry-highlights")["grid-template-columns"]
+
+
 # --- Motion ---
 
 _SECONDS = re.compile(r"(?<![\w.-])(\d*\.?\d+)s\b")
@@ -363,3 +496,19 @@ class TestMotion:
         ]
         assert timed
         assert [t for t in timed if not QUICKEST <= t <= SLOWEST] == []
+
+    def test_entrance_plays_only_as_the_page_arrives(self):
+        # On a slow line the page is read before the effects load: nothing
+        # in front of the reader is taken away to be played in.
+        played = [
+            line
+            for line in EFFECTS.splitlines()
+            if "playEntrance(" in line and "function" not in line
+        ]
+        assert played
+        assert [line for line in played if "context.entrance" not in line] == []
+
+    def test_corner_figure_waits_for_the_control_that_carries_it(self):
+        # A whole tile may never be in a short window; its control is.
+        (watched,) = re.findall(r"querySelectorAll\('(\.overview[^']+)'\)", EFFECTS)
+        assert watched.endswith("> details > summary")
