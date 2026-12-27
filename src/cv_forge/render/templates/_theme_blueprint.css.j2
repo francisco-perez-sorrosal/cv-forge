@@ -39,11 +39,15 @@
   /*{# Set here, not on the root, so narrower sheets can change them. The
      sheet: margin outside the border, padding inside, the rail, and all of
      it that stands beside the drawing (--chrome), and the head margin the
-     drawing and the rail share, which a short window takes back (--top). A
+     drawing and the rail share, which a short window takes back (--top). On
+     a window wider than the drawing and its rail the sheet keeps to their
+     width, in the middle (--side is where its border then stands). A
      detail: its marker, the column a title keeps clear for it, how far a
      panel steps in, where its leader runs, the measure beside a date. #}*/
   --edge: 14px; --pad: 46px; --rail: 268px; --chrome: 372px; --tile: 18px;
   --top: clamp(16px, 100vh - 720px, 44px);
+  --side: max(var(--edge), 50vw - var(--page-width) / 2 - var(--chrome) / 2 + var(--edge));
+  margin: 0 calc(var(--side) - var(--edge));
   --marker: 44px; --gap: 16px; --header: calc(var(--marker) + var(--gap));
   --indent: var(--header); --leader: 22px; --measure: 300px; --dates: 104px;
   padding: 0 calc(var(--chrome) - var(--pad)) 96px var(--pad);
@@ -57,11 +61,11 @@
     linear-gradient(rgba(255, 255, 255, 0.038) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.038) 1px, transparent 1px);
   background-size: 96px 96px, 96px 96px, 16px 16px, 16px 16px;
-  background-position: var(--edge) var(--edge);
+  background-position: var(--side) var(--edge);
 }
 :root[data-theme="blueprint"] body::after {
-  content: ""; position: fixed; inset: var(--edge); z-index: 30; pointer-events: none;
-  border: 1px solid var(--line); box-shadow: 0 0 0 var(--edge) var(--ground);
+  content: ""; position: fixed; inset: var(--edge) var(--side); z-index: 30; pointer-events: none;
+  border: 1px solid var(--line); box-shadow: 0 0 0 100vmax var(--ground);
   background:
     var(--rule) 50% 0 / 1px 9px no-repeat, var(--rule) 50% 100% / 1px 9px no-repeat,
     var(--rule) 0 50% / 9px 1px no-repeat, var(--rule) 100% 50% / 9px 1px no-repeat;
@@ -84,7 +88,7 @@
 
 /*{# --- The rail: the sheet index above, the title block below --- #}*/
 :root[data-theme="blueprint"] .trail {
-  position: fixed; inset: var(--edge) var(--edge) var(--edge) auto; width: var(--rail);
+  position: fixed; inset: var(--edge) var(--side) var(--edge) auto; width: var(--rail);
   flex-flow: column nowrap; align-items: stretch; gap: 0; padding: var(--top) 0 0;
   background: none; border: 0; font: 14.5px/1.3 var(--font-body);
 }
@@ -526,7 +530,7 @@
 @media (max-width: 1099px), not all and (min-height: 720px) {
   :root[data-theme="blueprint"] body { --pad: 26px; --chrome: 52px; --measure: 200px; padding-bottom: 150px; }
   :root[data-theme="blueprint"] .trail {
-    inset: auto var(--edge) var(--edge); width: auto; flex-flow: row wrap; align-items: center; padding: 0;
+    inset: auto var(--side) var(--edge); width: auto; flex-flow: row wrap; align-items: center; padding: 0;
     background: var(--ground); border: 1px solid var(--line); border-width: 1px 0;
     font: 500 11px/1.45 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase;
   }
