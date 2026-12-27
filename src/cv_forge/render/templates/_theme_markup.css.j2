@@ -86,6 +86,10 @@
 :root[data-theme="markup"] .trail:has(> .trail-tools[hidden]) { top: 0; }
 :root[data-theme="markup"] .trail a { line-height: var(--masthead-height); }
 :root[data-theme="markup"] .trail a:hover { background: none; }
+/* The masthead touches the top of the window and its index scrolls
+   sideways: a ring drawn inside the link is one nothing cuts. */
+:root[data-theme="markup"] .trail > a:focus-visible,
+:root[data-theme="markup"] .trail-index a:focus-visible { outline-offset: -3px; }
 :root[data-theme="markup"] .trail-index {
   gap: 16px; font: 400 12px/1 var(--font-body); padding-right: 28px;
   -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
@@ -140,7 +144,7 @@
 /* The highlighter goes over the title line by line. */
 :root[data-theme="markup"] .intro-title {
   --band: 1.2em;
-  justify-self: start; margin: 26px 0 0 -.16em; padding: 0 .16em;
+  place-self: start; margin: 26px 0 0 -.16em; padding: 0 .16em;
   font-size: clamp(22px, 2.4vw, 34px); line-height: 1.2; letter-spacing: -.022em; color: var(--on-mark);
   background: linear-gradient(transparent 20%, var(--mark) 20%, var(--mark) 96%, transparent 96%) 0 0 / 100% var(--band) repeat-y;
   animation: markup-swipe .5s .15s ease-in-out backwards;
@@ -239,9 +243,6 @@
 :root[data-theme="markup"] .overview > :where(.entry) { grid-column: 1 / -1; }
 @media (min-width: 700px) {
   :root[data-theme="markup"] .overview > :where(.entry) { grid-column: span 6; }
-  :root[data-theme="markup"] .overview > :where(
-    .entry:nth-child(odd):has(+ .entry > details[open]),
-    .entry:nth-child(odd):has(> details[open]) + .entry) { grid-column: 1 / -1; }
 }
 @media (min-width: 700px) and (max-width: 1099px) {
   :root[data-theme="markup"] .overview > :where(.entry:nth-child(odd):last-child) { grid-column: 1 / -1; }
@@ -255,6 +256,14 @@
   :root[data-theme="markup"] .overview > :where(
     .entry:nth-child(odd):nth-last-child(3),
     .entry:nth-child(odd):nth-last-child(3) ~ .entry) { grid-column: span 4; }
+}
+@media (min-width: 700px) {
+  /* Beside an open tile: the other tile of its pair takes a row. */
+  :root[data-theme="markup"] .overview > :where(
+    .entry:nth-child(odd):has(+ .entry > details[open]),
+    .entry:nth-child(odd):has(> details[open]) + .entry) { grid-column: 1 / -1; }
+}
+@media (min-width: 1100px) {
   /* The row of three with one tile open: the other two share a row. */
   :root[data-theme="markup"] .overview > :where(
     .entry:nth-child(odd):nth-last-child(3):has(> details[open]) ~ .entry,
@@ -508,6 +517,8 @@
 }
 /* What the effects draw: an SVG laid over its host, stretching with it. */
 :root[data-theme="markup"] [data-pen-mark] { position: absolute; overflow: visible; pointer-events: none; }
+/* A box lies over the whole card, not over the column its content keeps to. */
+:root[data-theme="markup"] .entry > [data-pen-mark] { grid-column: auto; }
 :root[data-theme="markup"] [data-pen-mark] path { vector-effect: non-scaling-stroke; stroke-linecap: round; }
 :root[data-theme="markup"] [data-pen-mark="circle"] { left: -11px; top: -7px; width: calc(100% + 22px); height: calc(100% + 14px); }
 :root[data-theme="markup"] [data-pen-mark="line"] { left: -3px; bottom: -6px; width: calc(100% + 6px); height: 8px; }
@@ -527,7 +538,7 @@
   :root[data-theme="markup"] .intro-title,
   :root[data-theme="markup"] .intro-lede,
   :root[data-theme="markup"] .intro-links { grid-column: 1 / span 7; }
-  :root[data-theme="markup"] .intro-specialties { grid-column: 8 / span 5; align-self: end; margin-top: 26px; }
+  :root[data-theme="markup"] .intro-specialties { grid-column: 8 / span 5; align-self: start; margin-top: 30px; }
   :root[data-theme="markup"] .intro-facts { grid-column: 8 / span 5; grid-row-end: span 2; margin-top: 18px; }
   :root[data-theme="markup"] .intro-links { align-self: end; }
   :root[data-theme="markup"] .intro-quote { grid-column: 1 / span 3; }
