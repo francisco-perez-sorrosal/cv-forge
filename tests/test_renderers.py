@@ -354,17 +354,17 @@ class TestRenderHtml:
     def test_self_contained_css(self, minimal_store):
         html = render_html(minimal_store)
         assert "<style>" in html
-        assert "--bg:" in html
+        assert "--ground:" in html
 
     def test_self_contained_js(self, minimal_store):
         html = render_html(minimal_store)
         assert "<script>" in html
-        assert "applyTheme" in html
+        assert "registerTheme" in html
 
     def test_has_interactive_features(self, minimal_store):
         html = render_html(minimal_store)
         assert "<details" in html
-        assert "data-label" in html
+        assert "data-level" in html
 
     def test_enrichment_toggle(self, minimal_store):
         html = render_html(minimal_store, enrich=False)

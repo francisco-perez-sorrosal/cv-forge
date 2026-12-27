@@ -1,153 +1,67 @@
-"""Tests for the public HTML page.
+"""Tests for the public HTML page: what it holds and how it is built.
 
-The page must read cleanly, carry every outcome the data holds, and depend on
-neither script, browser storage nor another origin to be read.
+The page must read cleanly, carry every outcome the data holds, keep its
+sections in the order a CV is read, and depend on neither script, browser
+storage nor another origin to be read. Its looks are tested in
+test_html_themes.py and the text it words itself in test_html_text.py.
 """
 
 from __future__ import annotations
 
 import re
-import tomllib
-from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
 from cv_forge.data.store import ResumeStore
-from cv_forge.models.resume import EntryId, Project
-from cv_forge.render.html_text import html_period, panel_label, sentences
 from cv_forge.render.renderers import render_html
 from tests.support.html_page import (
+    ENTRY_LEVELS,
     Page,
     absent,
-    contrast,
-    declarations,
-    default_palette,
     doubled_full_stops,
     elements,
     entity_lookalikes,
+    entries,
+    entry_with_id,
+    face_text,
+    faces,
     first_children,
     head_metadata,
     headings_inside,
-    icon_text,
+    ids,
     labelled_panels,
     labels_miscounting,
-    loads_beyond_the_page,
+    links_within,
+    loads_from_elsewhere,
+    matching,
     meta_content,
+    not_among,
     not_appearing_once,
-    outline,
+    panel_label,
+    panel_labels,
+    panel_of,
+    parent_level,
     parse_page,
     present,
-    print_rules,
     publications_listed,
-    read_part,
-    screen_rules,
-    script,
-    script_blocks,
-    selectors_hidden,
     structured_data,
     stylesheet,
     text_inside,
-    text_outside,
-    texts_of,
+    text_of,
+    texts_within,
     visible_text,
 )
 from tests.support.html_page_data import (
-    HOSTILE_MARKUP,
     THESIS,
     page_holding,
-    with_outcomes,
-    with_thesis_supervision,
     work_projects,
 )
+from tests.support.html_styles import screen_rules, selectors_hidden
 from tests.support.typeset import (
-    fields_not_printed_as_written,
-    fields_on_the_page,
     with_publications_of_any_year,
 )
 
 EN_DASH = "\u2013"
-
-DESCRIBED_PROJECT = Project(
-    id=EntryId("proj-described"),
-    name="Described",
-    goal="Rank widgets.",
-    description="Learns to rank.",
-    keywords=["ranking"],
-)
-BARE_PROJECT = Project(id=EntryId("proj-bare"), name="Bare")
-
-# --- Text filters ---
-
-
-class TestPeriodFilter:
-    @pytest.mark.parametrize(
-        ("start", "end", "expected"),
-        [
-            ("2021", "2023", f"2021{EN_DASH}2023"),
-            ("2022-06", "2022-12", f"Jun{EN_DASH}Dec 2022"),
-            ("2021-11", "2022-02", f"Nov 2021{EN_DASH}Feb 2022"),
-            ("2022-06", "2023", f"Jun 2022{EN_DASH}2023"),
-            ("1999", "1999", "1999"),
-            ("2022-06", "2022-06", "Jun 2022"),
-            ("2025", "", f"2025{EN_DASH}Present"),
-            ("2025-03", "", f"Mar 2025{EN_DASH}Present"),
-            ("", "", ""),
-        ],
-    )
-    def test_formats_a_date_range_for_readers(self, start, end, expected):
-        entry = SimpleNamespace(start_date=start, end_date=end)
-        assert html_period(entry) == expected
-
-
-class TestSentencesFilter:
-    @pytest.mark.parametrize(
-        ("fragments", "expected"),
-        [
-            (["Led a team.", "Built a pipeline."], "Led a team. Built a pipeline."),
-            (["Led a team", "Built a pipeline"], "Led a team. Built a pipeline."),
-            (["Shipped it!", "Did it work?"], "Shipped it! Did it work?"),
-            (["  Padded.  "], "Padded."),
-            ([], ""),
-        ],
-    )
-    def test_ends_each_fragment_with_one_full_stop(self, fragments, expected):
-        assert sentences(fragments) == expected
-
-
-class TestPanelLabelFilter:
-    @pytest.mark.parametrize(
-        ("projects", "outcomes_inside", "expected"),
-        [
-            pytest.param(
-                [DESCRIBED_PROJECT, BARE_PROJECT],
-                0,
-                "2 projects: goals, methods, stack",
-                id="no outcome inside",
-            ),
-            pytest.param(
-                [DESCRIBED_PROJECT, BARE_PROJECT],
-                1,
-                "2 projects: 1 more outcome, goals, methods, stack",
-                id="one outcome inside",
-            ),
-            pytest.param(
-                [DESCRIBED_PROJECT, BARE_PROJECT],
-                4,
-                "2 projects: 4 more outcomes, goals, methods, stack",
-                id="several outcomes inside",
-            ),
-            pytest.param(
-                [BARE_PROJECT], 2, "1 project: 2 more outcomes", id="outcomes only"
-            ),
-            pytest.param([BARE_PROJECT], 0, "1 project", id="names only"),
-        ],
-    )
-    def test_says_how_much_the_panel_holds_and_of_what(
-        self, projects, outcomes_inside, expected
-    ):
-        assert panel_label(projects, outcomes_inside) == expected
-
 
 # --- The page, whatever the data ---
 
@@ -160,8 +74,36 @@ UNSEEN_ON_SCREEN_BY_DESIGN = frozenset(
         "summary::-webkit-details-marker",
         # A note addressed to the reader of a printout.
         ".print-only",
+        # The attribute itself. Only the script-run tools of the trail carry
+        # it, which `test_only_the_script_run_tools_wait_for_script` pins.
+        "[hidden]",
     }
 )
+
+# The tiles in the order a CV is read. One order, in the markup, for every
+# theme: a section the data leaves empty has no tile and the rest keep theirs.
+SECTION_ORDER = (
+    "profile",
+    "experience",
+    "research",
+    "patents",
+    "skills",
+    "education",
+    "courses",
+    "leadership",
+    "activities",
+    "languages",
+    "interests",
+)
+
+
+def in_reading_order(section_ids: list[str]) -> list[str]:
+    """*section_ids* as the page must order them."""
+    return [section for section in SECTION_ORDER if section in section_ids]
+
+
+def tile_ids(page: Page) -> list[str]:
+    return [tile.attributes["id"] for tile in entries(page, level=1)]
 
 
 class PageContract:
@@ -195,30 +137,100 @@ class PageContract:
 
     def test_every_panel_label_counts_the_outcomes_inside(self, page, store):
         outcomes = [a for p in work_projects(store) for a in p.achievements]
-        assert labels_miscounting(outcomes, labelled_panels(page)) == []
+        role_and_project_panels = labelled_panels(page, levels=(2, 3))
+        assert labels_miscounting(outcomes, role_and_project_panels) == []
 
-    def test_every_publication_is_listed_outside_the_panels(self, page, store):
+    def test_every_publication_is_in_the_publication_list(self, page, store):
         papers = [p.name for p in store.resume.publications]
-        assert absent(papers, text_outside(page, "details")) == []
+        assert sorted(publications_listed(page)) == sorted(papers)
 
-    def test_page_loads_nothing_but_itself(self, page):
-        assert loads_beyond_the_page(page) == []
+    def test_page_loads_nothing_from_another_origin(self, page):
+        assert loads_from_elsewhere(page) == []
 
     def test_no_style_rule_hides_content_on_screen(self, page):
         hidden = selectors_hidden(screen_rules(stylesheet(page)))
         assert set(hidden) <= UNSEEN_ON_SCREEN_BY_DESIGN
 
-    def test_only_the_script_built_navigation_waits_for_script(self, page):
-        assert [e.tag for e in page.elements if "hidden" in e.attributes] == ["nav"]
+    def test_only_the_script_run_tools_wait_for_script(self, page):
+        waiting = matching(page, "[hidden]")
+        assert [e.attributes.get("class") for e in waiting] == ["trail-tools"]
+
+    def test_tools_that_wait_for_script_hold_only_controls(self, page):
+        (tools,) = matching(page, "[hidden]")
+        labels = [text_of(page, button) for button in elements(page, "button")]
+        assert text_of(page, tools) == " ".join(labels)
 
     def test_every_panel_is_a_native_disclosure_led_by_its_summary(self, page):
         leading = first_children(page, "details")
         assert leading, "expected the page to hold at least one panel"
         assert set(leading) == {"summary"}
 
+    def test_every_panel_belongs_to_an_entry_with_a_level(self, page):
+        owners = [details.ancestors[-1] for details in elements(page, "details")]
+        levels = {owner.attributes.get("data-level") for owner in owners}
+        assert levels <= {str(level) for level in ENTRY_LEVELS}
+
+    def test_every_tile_opens(self, page):
+        never_open = [
+            tile.attributes["id"]
+            for tile in entries(page, level=1)
+            if panel_of(page, tile) is None
+        ]
+        assert never_open == []
+
+    def test_every_entry_sits_one_level_below_the_entry_around_it(self, page):
+        misplaced = [
+            entry.attributes["id"]
+            for entry in entries(page)
+            if int(entry.attributes["data-level"]) != parent_level(entry) + 1
+        ]
+        assert misplaced == []
+
+    def test_every_panel_control_is_named_by_its_heading_and_its_label(self, page):
+        named = [
+            summary.attributes.get("aria-labelledby")
+            for summary in elements(page, "summary")
+        ]
+        expected = [
+            f"{summary.ancestors[-2].attributes['id']}-title {summary.attributes['id']}"
+            for summary in elements(page, "summary")
+        ]
+        assert named == expected
+
     def test_headings_stay_outside_panel_summaries(self, page):
         # Some screen readers drop the heading role of a summary's children.
         assert headings_inside(page, "summary") == []
+
+    def test_no_id_is_used_twice(self, page):
+        used = ids(page)
+        assert sorted(used) == sorted(dict.fromkeys(used))
+
+    def test_every_role_and_project_keeps_the_id_the_data_gives_it(self, page, store):
+        given = [w.id for w in store.resume.work]
+        given += [project.id for project in work_projects(store)]
+        below_tiles = entries(page, level=2) + entries(page, level=3)
+        assert sorted(e.attributes["id"] for e in below_tiles) == sorted(given)
+
+    def test_every_listed_entry_keeps_the_id_the_data_gives_it(self, page, store):
+        resume = store.resume
+        listed = [*resume.publications, *resume.patents, *resume.education]
+        listed += [*resume.certificates, *resume.languages]
+        assert not_among([entry.id for entry in listed], ids(page)) == []
+
+    def test_every_link_inside_the_page_leads_somewhere(self, page):
+        targets = [
+            link.attributes["href"][1:]
+            for link in elements(page, "a")
+            if link.attributes.get("href", "").startswith("#")
+        ]
+        assert not_among(targets, ids(page)) == []
+
+    def test_tiles_come_in_the_order_a_cv_is_read(self, page):
+        assert tile_ids(page) == in_reading_order(tile_ids(page))
+
+    def test_trail_lists_the_tiles_in_the_same_order(self, page):
+        index = [link.attributes["href"] for link in links_within(page, ".trail-index")]
+        assert index == [f"#{tile}" for tile in tile_ids(page)]
 
     def test_contact_details_stay_out_of_the_head_metadata(self, page, store):
         info = store.resume.personal_info
@@ -231,9 +243,9 @@ class PageContract:
         assert present(private, render_html(store)) == []
 
     def test_structured_data_links_only_to_profiles_the_page_shows(self, page):
-        shown = {link.attributes.get("href") for link in elements(page, "a")}
+        shown = [link.attributes.get("href", "") for link in elements(page, "a")]
         linked = structured_data(page)["mainEntity"].get("sameAs", [])
-        assert set(linked) <= shown
+        assert not_among(linked, shown) == []
 
 
 class TestPageContractOnFixtureData(PageContract):
@@ -256,13 +268,201 @@ class TestPageContractOnRealData(PageContract):
     def store(self, real_store) -> ResumeStore:
         return real_store
 
+    def test_every_section_of_the_cv_has_its_tile(self, page):
+        assert tile_ids(page) == list(SECTION_ORDER)
 
-# --- Contact details ---
+    def test_roles_run_newest_first(self, page, store):
+        started = {w.id: w.start_date for w in store.resume.work}
+        experience = panel_of(page, entry_with_id(page, "experience"))
+        in_experience = [
+            started[role.attributes["id"]]
+            for role in entries(page, level=2)
+            if any(ancestor is experience for ancestor in role.ancestors)
+        ]
+        assert in_experience == sorted(in_experience, reverse=True)
 
 
-class TestContactDetails:
+# --- Section order ---
+
+
+class TestSectionOrder:
+    def test_showcase_page_orders_the_sections_it_has(self, page):
+        assert tile_ids(page) == [
+            "profile",
+            "experience",
+            "research",
+            "patents",
+            "skills",
+            "education",
+            "activities",
+            "languages",
+        ]
+
+    def test_resume_with_every_section_gets_every_tile_in_order(
+        self, minimal_resume, minimal_semantics
+    ):
+        full, _ = page_holding("", minimal_resume, minimal_semantics, enrich=True)
+        assert tile_ids(full) == list(SECTION_ORDER)
+
+    def test_tiles_are_numbered_in_the_order_they_come(self, page):
+        numbers = [tile.attributes["data-ref"] for tile in entries(page, level=1)]
+        assert numbers == ["01", "02", "03", "04", "05", "06", "07", "08"]
+
+    def test_section_the_data_leaves_empty_has_no_tile(self, minimal_store):
+        page = parse_page(render_html(minimal_store))
+        left_empty = ["courses", "leadership", "interests"]
+        assert not_among(left_empty, tile_ids(page)) == left_empty
+
+
+# --- The intro ---
+
+
+@pytest.fixture
+def dated_page(showcase_store) -> Page:
+    """The showcase page of a release whose tag says what day it is."""
+    return parse_page(render_html(showcase_store, release_tag="2026.09.14"))
+
+
+class TestIntro:
     def test_ask_me_stands_in_for_the_email_address_and_phone_number(self, page):
-        assert "Ask me" in text_inside(page, "section")
+        assert "Contact Ask me" in texts_within(page, ".fact")
+
+    def test_ask_me_links_to_the_profile_for_getting_in_touch(self, page):
+        contact = [
+            link.attributes.get("href")
+            for link in matching(page, ".fact-text")
+            if text_of(page, link) == "Ask me"
+        ]
+        assert contact == ["https://linkedin.com/in/test"]
+
+    @pytest.mark.parametrize(
+        "fact",
+        [
+            f"Latest Senior Engineer Acme Corp · Jun{EN_DASH}Dec 2022",
+            f"Before Test University 2018{EN_DASH}2020 · Researcher",
+            f"Ph.D. Computer Science Test University · 2014{EN_DASH}2018",
+            "Based in Boston, MA",
+        ],
+    )
+    def test_facts_are_read_off_the_data(self, page, fact):
+        assert fact in texts_within(page, ".fact")
+
+    def test_intro_opens_with_the_first_sentences_of_the_summary(self, page):
+        assert texts_within(page, ".intro-lede") == [
+            "I build widgets. I also parse them."
+        ]
+
+    def test_career_line_marks_each_employer_where_it_first_appears(self, page):
+        assert texts_within(page, ".career-line") == [
+            "2018 Test University 2019 Acme Corp"
+        ]
+
+    def test_name_is_the_one_top_heading(self, page):
+        assert texts_within(page, "h1") == ["Test Candidate"]
+
+    def test_pdf_link_sits_with_the_profile_links(self, page):
+        assert texts_within(page, ".intro-links") == ["CV as PDF GitHub LinkedIn"]
+
+
+class TestKeyFigures:
+    def test_key_figures_count_what_the_data_holds(self, dated_page):
+        assert texts_within(dated_page, ".key-figures") == [
+            "Key figures 42 citations 1 publication 1 patent granted "
+            "8 years since the first role"
+        ]
+
+    def test_years_in_the_field_need_a_dated_release(self, page):
+        # The renderer reads no clock: only a release tag says what year it is.
+        assert texts_within(page, ".key-figures") == [
+            "Key figures 42 citations 1 publication 1 patent granted"
+        ]
+
+    def test_each_key_figure_links_to_where_it_comes_from(self, dated_page):
+        sources = [
+            link.attributes["href"] for link in links_within(dated_page, ".key-figures")
+        ]
+        assert sources == [
+            "#publications",
+            "#publications",
+            "#patents",
+            "#work-testuni-2020",
+        ]
+
+
+@pytest.mark.integration
+class TestKeyFiguresOnRealData:
+    def test_key_figures_match_the_data(self, real_store):
+        resume = real_store.resume
+        page = parse_page(render_html(real_store))
+        assert texts_within(page, ".key-figure-value") == [
+            str(sum(p.citations for p in resume.publications)),
+            str(len(resume.publications)),
+            str(len(resume.patents)),
+        ]
+
+
+# --- Tiles and their highlights ---
+
+
+class TestTiles:
+    @pytest.mark.parametrize(
+        ("tile", "face"),
+        [
+            pytest.param(
+                "experience",
+                f"Experience Latest Senior Engineer Acme Corp · Jun{EN_DASH}Dec 2022 "
+                f"2019{EN_DASH}2022 Acme Corp 2 roles",
+                id="latest role, then the employer with most roles",
+            ),
+            pytest.param(
+                "research",
+                "Research and publications 42 citations Deep NLP for Widgets ACL 2019",
+                id="most cited paper",
+            ),
+            pytest.param(
+                "patents",
+                "Patents 2022 Widget Generation Method granted",
+                id="patents by title",
+            ),
+            pytest.param(
+                "education",
+                f"Education 2014{EN_DASH}2018 Ph.D., Computer Science Test University",
+                id="first degree",
+            ),
+            pytest.param("languages", "Languages English native", id="languages"),
+            pytest.param("profile", "Profile and goals", id="short summary"),
+        ],
+    )
+    def test_tile_shows_its_title_and_highlights_before_it_opens(
+        self, page, tile, face
+    ):
+        assert face_text(page, entry_with_id(page, tile)) == face
+
+    @pytest.mark.parametrize(
+        ("tile", "label"),
+        [
+            ("experience", f"2 roles · 2019{EN_DASH}2022"),
+            ("research", "1 role · 1 publication · 42 citations"),
+            ("patents", "1 patent granted"),
+            ("education", "1 degree"),
+            ("languages", "1 language"),
+            ("profile", "Full profile"),
+        ],
+    )
+    def test_tile_control_says_what_the_section_holds(self, page, tile, label):
+        assert panel_label(page, entry_with_id(page, tile)) == label
+
+    def test_profile_tile_holds_the_whole_summary(self, page):
+        profile = panel_of(page, entry_with_id(page, "profile"))
+        assert text_of(page, profile) == (
+            "Full profile I build widgets. I also parse them."
+        )
+
+    @pytest.mark.parametrize(
+        ("tile", "levels"), [("experience", "3"), ("research", "3"), ("patents", "1")]
+    )
+    def test_tile_says_how_many_levels_open_under_it(self, page, tile, levels):
+        assert entry_with_id(page, tile).attributes["data-depth"] == levels
 
 
 # --- Roles, their outcomes and their panels ---
@@ -270,33 +470,59 @@ class TestContactDetails:
 
 class TestRoleEntries:
     def test_role_names_its_team_beside_the_title(self, page):
-        assert "Senior Engineer, Search Quality" in text_outside(page, "details")
+        assert "Senior Engineer, Search Quality" in texts_within(page, "h3")
 
     def test_month_dates_read_as_month_names(self, page):
-        assert f"Jun{EN_DASH}Dec 2022" in visible_text(page)
+        assert f"Jun{EN_DASH}Dec 2022" in texts_within(page, ".entry-period")
 
-    def test_role_tags_are_joined_by_a_real_middle_dot(self, page):
-        assert "Tech Lead \u00b7 ML Engineer" in visible_text(page)
+    def test_role_names_its_employer_before_its_dates(self, page):
+        assert f"Acme Corp Jun{EN_DASH}Dec 2022" in texts_within(page, ".entry-meta")
 
-    def test_each_project_leads_with_an_outcome_outside_its_panel(self, page):
+    def test_role_tags_are_listed_one_by_one(self, page):
+        role = entry_with_id(page, "work-acme-2023")
+        assert "Tech Lead ML Engineer" in face_text(page, role)
+
+    def test_each_project_leads_with_an_outcome_on_the_face_of_its_role(self, page):
         leading = [
             "Cut build time by 40%.",
             "Raised precision & recall by 5%.",
             "Adopted by 12 teams.",
         ]
-        assert absent(leading, text_outside(page, "details")) == []
+        role = entry_with_id(page, "work-acme-2023")
+        assert absent(leading, face_text(page, role)) == []
 
-    def test_outcomes_beyond_the_third_wait_in_their_project_panel(self, page):
-        waiting = ["Won the tooling award.", "Retired two legacy models."]
-        assert absent(waiting, text_inside(page, "details")) == []
+    @pytest.mark.parametrize(
+        ("project", "waiting"),
+        [
+            ("proj-widget", "Won the tooling award."),
+            ("proj-ranker", "Retired two legacy models."),
+        ],
+    )
+    def test_outcomes_beyond_the_third_wait_in_their_project_panel(
+        self, page, project, waiting
+    ):
+        panel = panel_of(page, entry_with_id(page, project))
+        assert waiting in text_of(page, panel)
 
-    def test_goals_and_methods_are_one_action_away(self, page):
-        depth = [
-            "Goal: Cut the build time of widgets.",
-            "Approach: Compiles widgets ahead of time.",
-            "Goal: Rank widgets by relevance.",
-        ]
-        assert absent(depth, text_inside(page, "details")) == []
+    @pytest.mark.parametrize(
+        ("project", "row"),
+        [
+            ("proj-widget", "Goal Cut the build time of widgets."),
+            ("proj-widget", "Approach Compiles widgets ahead of time."),
+            ("proj-ranker", "Goal Rank widgets by relevance."),
+            ("proj-widget", "Notes Launched v1.0."),
+            ("proj-widget", "Stack python ml"),
+        ],
+    )
+    def test_goals_and_methods_are_one_action_inside_their_project(
+        self, page, project, row
+    ):
+        panel = panel_of(page, entry_with_id(page, project))
+        assert row in text_of(page, panel)
+
+    def test_unlabelled_description_leads_its_project_panel(self, page):
+        panel = panel_of(page, entry_with_id(page, "proj-farm"))
+        assert text_of(page, panel) == "method Runs every build."
 
     def test_summary_stands_in_only_for_a_role_without_outcomes(self, page):
         text = visible_text(page)
@@ -311,16 +537,48 @@ class TestRoleEntries:
             "1 project: goals, methods",
         ],
     )
-    def test_panel_label_says_what_it_holds_and_how_much(self, page, label):
-        assert label in texts_of(page, "summary")
+    def test_role_panel_label_says_what_it_holds_and_how_much(self, page, label):
+        assert label in panel_labels(page, level=2)
+
+    @pytest.mark.parametrize(
+        ("project", "label"),
+        [
+            ("proj-widget", "goal, method, 1 outcome, notes, stack"),
+            ("proj-ranker", "goal, 1 outcome, stack"),
+            ("proj-farm", "method"),
+            ("proj-thesis", "goal, method"),
+        ],
+    )
+    def test_project_panel_label_says_what_it_holds(self, page, project, label):
+        assert panel_label(page, entry_with_id(page, project)) == label
+
+    def test_role_without_projects_has_nothing_to_open(self, minimal_store):
+        page = parse_page(render_html(minimal_store))
+        assert panel_of(page, entry_with_id(page, "work-testuni-2020")) is None
+
+    def test_figures_in_outcomes_are_wrapped_for_marking(self, page):
+        role = entry_with_id(page, "work-acme-2023")
+        marked = [
+            text_of(page, figure)
+            for figure in matching(page, ".figure")
+            if any(ancestor is role for ancestor in figure.ancestors)
+        ]
+        assert marked == ["40%", "5%", "12"]
+
+    def test_dated_entry_carries_its_place_on_the_career_scale(self, page):
+        role = entry_with_id(page, "work-acme-2019")
+        placed = re.fullmatch(
+            r"--from:(0\.\d{4});--to:(0\.\d{4})", role.attributes["style"]
+        )
+        assert placed and float(placed[1]) < float(placed[2])
 
     def test_degree_names_the_thesis_written_for_it(self, page):
-        assert THESIS in text_inside(page, ".edu-card")
+        assert THESIS in text_inside(page, ".degree")
 
     def test_thesis_stays_on_the_page_without_the_overlay(self, showcase_store):
         page = parse_page(render_html(showcase_store, enrich=False))
-        assert THESIS in text_inside(page, "details")
-        assert THESIS not in text_inside(page, ".edu-card")
+        assert THESIS in faces(page, level=3)
+        assert THESIS not in text_inside(page, ".degree")
 
 
 # --- Publications ---
@@ -352,7 +610,25 @@ class TestPublicationList:
         assert publications_listed(page) == ["Deep NLP for Widgets"]
 
     def test_undated_publication_shows_its_venue_alone(self, page):
-        assert "Widget Workshop" in texts_of(page, ".achievement-meta")
+        assert "Widgets Without a Date Widget Workshop" in texts_within(
+            page, ".publication"
+        )
+
+    def test_publication_shows_venue_date_citations_and_source(self, page):
+        assert (
+            "Deep NLP for Widgets ACL 2019 2019 42 citations Widget Builder"
+            in texts_within(page, ".publication")
+        )
+
+    def test_publication_links_to_the_project_it_came_from(self, page):
+        sources = [
+            link.attributes["href"] for link in matching(page, ".publication-source")
+        ]
+        assert sources == ["#proj-widget"]
+
+    def test_publication_carries_its_share_of_the_most_cited(self, page):
+        shares = [paper.attributes["style"] for paper in matching(page, ".publication")]
+        assert shares == ["--share:0.0000", "--share:1.0000", "--share:0.0000"]
 
 
 # --- Head metadata ---
@@ -403,221 +679,3 @@ class TestHeadMetadata:
     def test_calendar_release_tag_dates_the_page(self, minimal_store, tag, expected):
         page = parse_page(render_html(minimal_store, release_tag=tag))
         assert structured_data(page).get("dateModified") == expected
-
-
-# --- Free text, printed as written ---
-
-
-# For each way the page hands a value on, fields from across the page that
-# must be found there: the checks only cover the fields they can find.
-FIELDS_READ_BACK = {
-    "text": {
-        "personal_info.name",
-        "personal_info.summary",
-        "work[0].roles[1]",
-        "work[0].highlights[0]",
-        "work[0].projects[0].achievements[0]",
-        "work[0].projects[0].achievements[2]",
-        "work[0].projects[1].goal",
-        "work[0].projects[0].keywords[0]",
-        "work[1].summary",
-        "work[2].projects[0].name",
-        "publications[0].name",
-        "patents[0].title",
-        "skills[0].skills[1].keywords[0]",
-        "education[0].study_type",
-        "leadership[0].items[0].description",
-        "languages[0].fluency",
-        "book_reviews[0].author",
-        "projects[0].url",
-        "conferences[0].name",
-        "memberships[1].organization",
-        "interests[0].keywords[0]",
-    },
-    "tab title": {"personal_info.name"},
-    "attribute values": {
-        "personal_info.name",
-        "personal_info.label",
-        "personal_info.summary",
-        "personal_info.profiles[0].url",
-        "personal_info.profiles[2].url",
-        "projects[0].url",
-    },
-    "structured data": {
-        "personal_info.name",
-        "personal_info.label",
-        "personal_info.summary",
-        "personal_info.profiles[1].url",
-        "institutions[1].name",
-        "skills[0].skills[0].keywords[1]",
-        "languages[0].language",
-    },
-}
-
-
-class TestHostileText:
-    """Whatever a value holds, the browser takes it for text and never for markup.
-
-    Every free-text field holds the hostile text at once. The release tag
-    takes it too: the one value that reaches the page from outside the data.
-    """
-
-    @pytest.fixture(params=PAGE_VARIANTS)
-    def pages(
-        self, request, minimal_resume, minimal_semantics
-    ) -> tuple[Page, Page, dict[str, str]]:
-        """The hostile page, the same page holding plain text, each field's value."""
-        variant = {"enrich": request.param == "enriched"}
-        hostile, values = page_holding(
-            HOSTILE_MARKUP, minimal_resume, minimal_semantics, **variant
-        )
-        plain, _ = page_holding("", minimal_resume, minimal_semantics, **variant)
-        return hostile, plain, values
-
-    @pytest.mark.parametrize("part", FIELDS_READ_BACK)
-    def test_every_field_reads_as_written(self, part, pages):
-        hostile, plain, values = pages
-        misread = fields_not_printed_as_written(
-            read_part(hostile, part), read_part(plain, part), values
-        )
-        assert misread == []
-
-    @pytest.mark.parametrize("part", FIELDS_READ_BACK)
-    def test_fields_from_across_the_page_can_be_read_back(self, part, pages):
-        _, plain, values = pages
-        found = fields_on_the_page(read_part(plain, part), values)
-        assert FIELDS_READ_BACK[part] <= set(found)
-
-    def test_hostile_text_adds_no_element_or_attribute(self, pages):
-        hostile, plain, _ = pages
-        assert hostile.misnested == ()
-        assert outline(hostile) == outline(plain)
-
-    def test_structured_data_block_holds_no_character_that_could_end_it(self, pages):
-        # A browser ends the block at "</script" wherever it stands, inside a
-        # JSON string too, and "<!--" changes where it looks for that end.
-        hostile, _, _ = pages
-        (block,) = script_blocks(hostile, json_ld=True)
-        assert "<" not in block
-
-    def test_release_tag_reads_as_written_in_the_head_and_the_footer(
-        self, minimal_store
-    ):
-        page = parse_page(render_html(minimal_store, release_tag=HOSTILE_MARKUP))
-        assert meta_content(page, "cv-release-tag") == HOSTILE_MARKUP
-        assert f"Release {HOSTILE_MARKUP}" in text_inside(page, "footer")
-
-    @pytest.mark.parametrize(
-        ("name", "initials"),
-        [
-            pytest.param("<Ana> &Co", "<&", id="markup"),
-            pytest.param("\"Ana\" 'Co'", "\"'", id="quotes"),
-            pytest.param("#Ana %Co", "#%", id="url syntax"),
-        ],
-    )
-    def test_icon_draws_the_initials_as_written(
-        self, name, initials, minimal_resume, minimal_semantics
-    ):
-        personal_info = minimal_resume.personal_info.model_copy(update={"name": name})
-        named = minimal_resume.model_copy(update={"personal_info": personal_info})
-        page = parse_page(render_html(ResumeStore(named, minimal_semantics)))
-        assert icon_text(page) == initials
-
-
-# --- Styles and script: the same for any data ---
-
-
-AA_NORMAL_TEXT = 4.5
-
-# Custom properties of the default theme: what text is drawn in, and on what.
-TEXT_COLORS = ("ink", "ink-muted", "accent")
-SURFACES = ("bg", "bg-card", "accent-bg")
-
-
-class TestStylesAndScript:
-    @pytest.mark.parametrize("surface", SURFACES)
-    @pytest.mark.parametrize("text", TEXT_COLORS)
-    def test_default_theme_text_meets_aa_contrast(self, page, text, surface):
-        palette = default_palette(stylesheet(page))
-        assert contrast(palette[text], palette[surface]) >= AA_NORMAL_TEXT
-
-    @pytest.mark.parametrize(
-        "construct",
-        [
-            pytest.param("scroll-snap", id="scroll snapping"),
-            pytest.param("infinite", id="endless animation"),
-            pytest.param("max-height", id="height limit on open panels"),
-        ],
-    )
-    def test_styles_leave_out(self, page, construct):
-        assert construct not in stylesheet(page)
-
-    def test_keyboard_focus_is_outlined(self, page):
-        (focus_style,) = [
-            body
-            for selector, body in screen_rules(stylesheet(page))
-            if selector == ":focus-visible"
-        ]
-        assert "outline" in {name for name, _ in declarations(focus_style)}
-
-    def test_motion_yields_to_the_reduced_motion_preference(self, page):
-        assert "prefers-reduced-motion" in stylesheet(page)
-
-    def test_page_offers_no_font_picker(self, page):
-        assert elements(page, "select") == []
-
-    def test_script_does_not_count_numbers_up(self, page):
-        assert "requestAnimationFrame" not in script(page)
-
-
-class TestPrint:
-    def test_print_names_the_typeset_pdf(self, page):
-        assert "https://example.com/cv.pdf" in text_inside(page, ".print-only")
-
-    def test_print_keeps_sections_and_panel_labels(self, page):
-        hidden = selectors_hidden(print_rules(stylesheet(page)))
-        dropped = [s for s in hidden if re.search(r"section|details|summary", s)]
-        assert dropped == []
-
-    def test_print_overrides_the_theme_the_picker_set(self, page):
-        (palette,) = [
-            body
-            for selector, body in print_rules(stylesheet(page))
-            if selector == ":root"
-        ]
-        overridden = re.findall(r"(--[\w-]+)\s*:[^;]*!important", palette)
-        assert {"--bg", "--bg-card", "--ink", "--ink-muted", "--accent"} <= set(
-            overridden
-        )
-
-
-# --- Static site ---
-
-SITE_SETTINGS = Path(__file__).parents[1] / "deploy/site/settings/config.toml"
-
-
-class TestStaticSite:
-    def test_html_is_revalidated_on_each_visit(self):
-        settings = tomllib.loads(SITE_SETTINGS.read_text())
-        html_headers = [
-            rule["headers"]
-            for rule in settings["advanced"]["headers"]
-            if rule["source"] == "**/*.html"
-        ]
-        assert html_headers == [{"Cache-Control": "no-cache"}]
-
-
-# --- Fixtures ---
-
-
-@pytest.fixture
-def page(showcase_store) -> Page:
-    """The showcase data rendered, for every class that does not supply its own."""
-    return parse_page(render_html(showcase_store))
-
-
-@pytest.fixture
-def showcase_store(minimal_resume, minimal_semantics) -> ResumeStore:
-    return ResumeStore(
-        with_outcomes(minimal_resume), with_thesis_supervision(minimal_semantics)
-    )

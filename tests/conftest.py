@@ -41,6 +41,9 @@ from cv_forge.models.semantics import (
     TopicAnnotation,
     TopicTaxonomy,
 )
+from cv_forge.render.renderers import render_html
+from tests.support.html_page import Page, parse_page
+from tests.support.html_page_data import with_outcomes, with_thesis_supervision
 
 
 def _resolve_data_dir() -> Path | None:
@@ -318,6 +321,23 @@ def minimal_semantics(minimal_taxonomy) -> SemanticOverlay:
 @pytest.fixture
 def minimal_store(minimal_resume, minimal_semantics) -> ResumeStore:
     return ResumeStore(minimal_resume, minimal_semantics)
+
+
+# --- The HTML page of the showcase resume ---
+
+
+@pytest.fixture
+def showcase_store(minimal_resume, minimal_semantics) -> ResumeStore:
+    """The minimal resume plus the outcomes, goals, teams and thesis it lacks."""
+    return ResumeStore(
+        with_outcomes(minimal_resume), with_thesis_supervision(minimal_semantics)
+    )
+
+
+@pytest.fixture
+def page(showcase_store) -> Page:
+    """The showcase resume rendered as the public page."""
+    return parse_page(render_html(showcase_store))
 
 
 # --- Tier 2: Real data fixtures (session-scoped) ---

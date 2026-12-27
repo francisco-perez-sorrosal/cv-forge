@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from urllib.parse import unquote
 from xml.etree import ElementTree
@@ -24,17 +24,28 @@ VOID_ELEMENTS = frozenset(
 HEADINGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
 
 
-@dataclass(frozen=True)
+# Elements that sit inside a line of text. Any other element starts and ends
+# a block, which a reader sees as a break between the words around it.
+INLINE_ELEMENTS = frozenset(
+    "a abbr b cite code em i mark q s small span strong sub sup time u".split()
+)
+
+
+# A node is itself, not its content: two nodes are equal only when they are
+# the same node, and a node prints without the chain of everything around it.
+@dataclass(frozen=True, eq=False)
 class Element:
     tag: str
     attributes: dict[str, str]
-    ancestors: tuple[Element, ...]
+    ancestors: tuple[Element, ...] = field(repr=False)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Text:
+    """A run of text. It starts with a space when a reader sees a break before it."""
+
     content: str
-    ancestors: tuple[Element, ...]
+    ancestors: tuple[Element, ...] = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -54,23 +65,32 @@ class _PageParser(HTMLParser):
         self.texts: list[Text] = []
         self.misnested: list[str] = []
         self._open: list[Element] = []
+        # Whether a break (white space, or the edge of a block) has passed
+        # since the last text: inline markup alone joins words, as on screen.
+        self._after_break = False
 
     def handle_starttag(self, tag, attrs):
         attributes = {name: value or "" for name, value in attrs}
         element = Element(tag, attributes, tuple(self._open))
         self.elements.append(element)
+        self._after_break |= tag not in INLINE_ELEMENTS
         if tag not in VOID_ELEMENTS:
             self._open.append(element)
 
     def handle_endtag(self, tag):
+        self._after_break |= tag not in INLINE_ELEMENTS
         if not self._open or self._open[-1].tag != tag:
             self.misnested.append(tag)
             return
         self._open.pop()
 
     def handle_data(self, data):
-        if data.strip():
-            self.texts.append(Text(data, tuple(self._open)))
+        if not data.strip():
+            self._after_break = True
+            return
+        content = f" {data}" if self._after_break else data
+        self.texts.append(Text(content, tuple(self._open)))
+        self._after_break = False
 
 
 def parse_page(markup: str) -> Page:
@@ -89,10 +109,22 @@ def _squash(text: str) -> str:
 
 
 def _matches(element: Element, selector: str) -> bool:
-    """Whether *element* is the tag, or carries the ``.class``, *selector* names."""
+    """Whether *element* is what *selector* names.
+
+    A selector is a tag (``details``), a class (``.entry``), an attribute
+    (``[hidden]``) or an attribute with its value (``[data-level=2]``).
+    """
     if selector.startswith("."):
         return selector[1:] in element.attributes.get("class", "").split()
+    if selector.startswith("["):
+        name, _, value = selector[1:-1].partition("=")
+        return name in element.attributes and value in ("", element.attributes[name])
     return element.tag == selector
+
+
+def matching(page: Page, selector: str) -> list[Element]:
+    """Every element *selector* names, in document order."""
+    return [e for e in page.elements if _matches(e, selector)]
 
 
 def elements(page: Page, tag: str, **attributes: str) -> list[Element]:
@@ -111,19 +143,37 @@ def _is_visible(text: Text) -> bool:
     )
 
 
+def _read(texts) -> str:
+    """The words of *texts* as a reader gets them, breaks and all."""
+    return _squash("".join(t.content for t in texts))
+
+
 def visible_text(page: Page) -> str:
-    return _squash(" ".join(t.content for t in page.texts if _is_visible(t)))
+    return _read(t for t in page.texts if _is_visible(t))
 
 
 def text_inside(page: Page, selector: str) -> str:
-    return _squash(" ".join(t.content for t in page.texts if _is_inside(t, selector)))
+    return _read(t for t in page.texts if _is_inside(t, selector))
 
 
 def text_outside(page: Page, selector: str) -> str:
-    outside = [
-        t.content for t in page.texts if _is_visible(t) and not _is_inside(t, selector)
-    ]
-    return _squash(" ".join(outside))
+    return _read(
+        t for t in page.texts if _is_visible(t) and not _is_inside(t, selector)
+    )
+
+
+def _within(node: Element | Text, element: Element) -> bool:
+    return any(ancestor is element for ancestor in node.ancestors)
+
+
+def text_of(page: Page, element: Element) -> str:
+    """Everything a reader gets from inside one *element*."""
+    return _read(t for t in page.texts if _within(t, element))
+
+
+def texts_within(page: Page, selector: str) -> list[str]:
+    """The whole text of each element *selector* names, in document order."""
+    return [text_of(page, element) for element in matching(page, selector)]
 
 
 def texts_of(page: Page, selector: str) -> list[str]:
@@ -135,12 +185,21 @@ def texts_of(page: Page, selector: str) -> list[str]:
     ]
 
 
+def links_within(page: Page, selector: str) -> list[Element]:
+    """The links inside the elements *selector* names, in document order."""
+    return [
+        link
+        for link in elements(page, "a")
+        if any(_matches(ancestor, selector) for ancestor in link.ancestors)
+    ]
+
+
 def first_children(page: Page, tag: str) -> list[str]:
     """The tag of the first child element of every *tag* element."""
     return [
         child.tag
         for parent, child in zip(page.elements, page.elements[1:])
-        if parent.tag == tag and child.ancestors[-1:] == (parent,)
+        if parent.tag == tag and child.ancestors and child.ancestors[-1] is parent
     ]
 
 
@@ -179,26 +238,98 @@ def present(unwanted: list[str], text: str) -> list[str]:
     return [item for item in unwanted if item in text]
 
 
+def not_among(items: list[str], pool: list[str]) -> list[str]:
+    """The *items* that are not, whole, one of *pool*."""
+    return [item for item in items if item not in pool]
+
+
 def not_appearing_once(expected: list[str], text: str) -> list[tuple[str, int]]:
     counts = [(item, text.count(_squash(item))) for item in expected]
     return [(item, count) for item, count in counts if count != 1]
 
 
-# --- Panels and the publication list ---
+# --- Entries, their faces and their panels ---
+
+# An entry is a tile, a role or a project: an element that carries its level.
+ENTRY_LEVELS = (1, 2, 3)
 
 
-def labelled_panels(page: Page) -> list[tuple[str, str]]:
-    """(label, text held) of every disclosure panel on the page."""
+def entries(page: Page, level: int | None = None) -> list[Element]:
+    """The entries of the page, or only those of one *level*."""
+    selector = "[data-level]" if level is None else f"[data-level={level}]"
+    return matching(page, selector)
+
+
+def entry_with_id(page: Page, entry_id: str) -> Element:
+    (entry,) = [e for e in entries(page) if e.attributes.get("id") == entry_id]
+    return entry
+
+
+def panel_of(page: Page, entry: Element) -> Element | None:
+    """The disclosure an entry opens: the <details> among its children, if any."""
+    panels = [
+        e
+        for e in page.elements
+        if e.tag == "details" and e.ancestors and e.ancestors[-1] is entry
+    ]
+    return panels[0] if panels else None
+
+
+def _enclosing_entry(element: Element) -> Element | None:
+    """The nearest entry around *element*."""
+    around = [a for a in element.ancestors if "data-level" in a.attributes]
+    return around[-1] if around else None
+
+
+def parent_level(entry: Element) -> int:
+    """The level of the entry around *entry*; 0 for a tile of the overview."""
+    parent = _enclosing_entry(entry)
+    return int(parent.attributes["data-level"]) if parent else 0
+
+
+def face_text(page: Page, entry: Element) -> str:
+    """What an entry shows before its own panel is opened."""
+    panel = panel_of(page, entry)
+    return _read(
+        t for t in page.texts if _within(t, entry) and not (panel and _within(t, panel))
+    )
+
+
+def faces(page: Page, level: int) -> str:
+    """The faces of every entry of one *level*, read one after another."""
+    return " ".join(face_text(page, entry) for entry in entries(page, level))
+
+
+def panel_label(page: Page, entry: Element) -> str:
+    """The words of the control that opens an entry's panel."""
+    panel = panel_of(page, entry)
+    (summary,) = [
+        e for e in page.elements if e.tag == "summary" and e.ancestors[-1] is panel
+    ]
+    return text_of(page, summary)
+
+
+def panel_labels(page: Page, level: int) -> list[str]:
+    return [
+        panel_label(page, entry)
+        for entry in entries(page, level)
+        if panel_of(page, entry)
+    ]
+
+
+def labelled_panels(page: Page, levels: tuple[int, ...]) -> list[tuple[str, str]]:
+    """(label, text held) of the panel of every entry on one of *levels*."""
     panels = []
-    for details in elements(page, "details"):
-        inside = [t for t in page.texts if any(a is details for a in t.ancestors)]
-        label = [t.content for t in inside if _is_inside(t, "summary")]
-        held = [t.content for t in inside if not _is_inside(t, "summary")]
-        panels.append((_squash(" ".join(label)), _squash(" ".join(held))))
+    for entry in (e for level in levels for e in entries(page, level)):
+        panel = panel_of(page, entry)
+        if panel:
+            label = panel_label(page, entry)
+            held = text_of(page, panel).removeprefix(label)
+            panels.append((label, held))
     return panels
 
 
-_OUTCOMES_IN_LABEL = re.compile(r"(\d+) more outcomes?\b")
+_OUTCOMES_IN_LABEL = re.compile(r"(\d+) (?:more )?outcomes?\b")
 
 
 def labels_miscounting(outcomes: list[str], panels: list[tuple[str, str]]) -> list[str]:
@@ -216,21 +347,13 @@ def _outcomes_stated(label: str) -> int:
 
 
 def publications_listed(page: Page) -> list[str]:
-    """Titles in the list headed 'Publications', in reading order."""
-    titles = [t for t in page.texts if _matches(t.ancestors[-1], ".achievement-title")]
-    return [
-        _squash(t.content) for t in titles if _heading_before(page, t) == "Publications"
-    ]
+    """Titles in the publication list, in reading order."""
+    return texts_within(page, ".publication-title")
 
 
-def _heading_before(page: Page, text: Text) -> str:
-    """The last heading the page shows before *text*."""
-    headings = [
-        t
-        for t in page.texts[: page.texts.index(text)]
-        if t.ancestors[-1].tag in HEADINGS
-    ]
-    return _squash(headings[-1].content) if headings else ""
+def ids(page: Page) -> list[str]:
+    """Every id the page gives an element, in document order."""
+    return [e.attributes["id"] for e in page.elements if "id" in e.attributes]
 
 
 # --- Styles, script and head metadata ---
@@ -254,6 +377,18 @@ def script_blocks(page: Page, *, json_ld: bool) -> list[str]:
 
 def script(page: Page) -> str:
     return "\n".join(script_blocks(page, json_ld=False))
+
+
+def head_script(page: Page) -> str:
+    """The script the browser runs before it paints anything."""
+    (block,) = [
+        t.content
+        for t in page.texts
+        if _is_inside(t, "script")
+        and _is_inside(t, "head")
+        and t.ancestors[-1].attributes.get("type") != "application/ld+json"
+    ]
+    return block
 
 
 def structured_data(page: Page) -> dict:
@@ -326,108 +461,43 @@ FETCHING_ATTRIBUTES = ("src", "srcset", "poster", "data")
 # A quoted target is taken whole, so a ``url()`` written inside a data URI is
 # not mistaken for a second fetch.
 _CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)""")
+# A string in the script that names a file to fetch.
+_SCRIPT_FILE = re.compile(r"""["']([^"'\s]+\.(?:js|mjs|css|woff2?|json))["']""")
+# A file of the site itself: under assets/, named from where the page stands.
+_OWN_ASSET = re.compile(r"assets/(?!.*\.\.)[\w./-]+")
 
 
-def loads_beyond_the_page(page: Page) -> list[str]:
-    """Everything the browser would fetch that is not carried in the page itself."""
+def fetched(page: Page) -> list[str]:
+    """Everything the page can make a browser fetch, carried in the page or not."""
     styles = stylesheet(page)
-    fetched = [
+    targets = [
         e.attributes[name]
         for e in page.elements
         for name in FETCHING_ATTRIBUTES
         if name in e.attributes
     ]
-    fetched += [
+    targets += [
         e.attributes["href"]
         for e in page.elements
         if e.tag == "link" and "href" in e.attributes
     ]
-    fetched += ["".join(target) for target in _CSS_URL.findall(styles)]
-    fetched += re.findall(r"@import\s+[\"']([^\"']+)", styles)
-    fetched += re.findall(r"https?://[^\s\"']+", script(page))
-    return [target for target in fetched if not target.startswith("data:")]
+    targets += ["".join(target) for target in _CSS_URL.findall(styles)]
+    targets += re.findall(r"@import\s+[\"']([^\"']+)", styles)
+    targets += re.findall(r"https?://[^\s\"']+", script(page))
+    targets += _SCRIPT_FILE.findall(script(page))
+    return targets
 
 
-# --- Style rules ---
-
-_CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
-
-
-def _blocks(css: str) -> list[tuple[str, str]]:
-    """(prelude, body) of every top-level ``prelude { body }`` block in *css*."""
-    blocks, depth, prelude_start, body_start = [], 0, 0, 0
-    for position, character in enumerate(css):
-        if character == "{":
-            if depth == 0:
-                prelude = _squash(css[prelude_start:position])
-                body_start = position + 1
-            depth += 1
-        elif character == "}":
-            depth -= 1
-            if depth == 0:
-                blocks.append((prelude, css[body_start:position]))
-                prelude_start = position + 1
-    return blocks
+def own_assets(page: Page) -> list[str]:
+    """The files of its own site the page may fetch, by the address it names."""
+    return [target for target in fetched(page) if _OWN_ASSET.fullmatch(target)]
 
 
-def _rules(css: str, *, for_print: bool) -> list[tuple[str, str]]:
-    """(selector, declarations) of the style rules that apply on one medium.
+def loads_from_elsewhere(page: Page) -> list[str]:
+    """What the browser would fetch from anywhere but the page or its own assets.
 
-    Keyframes are left out: they describe a passing state, not a resting one.
+    An address is the site's own only when it is relative and stays under
+    ``assets/``: a scheme, a host, a leading slash or a ``..`` all leave it.
     """
-    rules = []
-    for prelude, body in _blocks(_CSS_COMMENT.sub("", css)):
-        if prelude.startswith("@media"):
-            if ("print" in prelude) == for_print:
-                rules += _blocks(body)
-        elif not prelude.startswith("@") and not for_print:
-            rules.append((prelude, body))
-    return rules
-
-
-def screen_rules(css: str) -> list[tuple[str, str]]:
-    return _rules(css, for_print=False)
-
-
-def print_rules(css: str) -> list[tuple[str, str]]:
-    return _rules(css, for_print=True)
-
-
-def declarations(body: str) -> set[tuple[str, str]]:
-    pairs = (d.split(":", 1) for d in body.split(";") if ":" in d)
-    return {
-        (name.strip(), value.replace("!important", "").strip()) for name, value in pairs
-    }
-
-
-# Declarations that keep an element from being seen.
-HIDING_DECLARATIONS = frozenset(
-    {("opacity", "0"), ("visibility", "hidden"), ("display", "none")}
-    | {("content-visibility", "hidden"), ("max-height", "0"), ("height", "0")}
-)
-
-
-def selectors_hidden(rules: list[tuple[str, str]]) -> list[str]:
-    return [
-        selector for selector, body in rules if declarations(body) & HIDING_DECLARATIONS
-    ]
-
-
-def default_palette(css: str) -> dict[str, str]:
-    """Custom property name -> hex color, as the stylesheet's ``:root`` sets them."""
-    (root,) = [body for selector, body in screen_rules(css) if selector == ":root"]
-    return dict(re.findall(r"--([\w-]+)\s*:\s*(#[0-9a-fA-F]{6})\b", root))
-
-
-def _luminance(color: str) -> float:
-    """Relative luminance of a ``#rrggbb`` color, as WCAG 2 defines it."""
-    channels = [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
-    red, green, blue = (
-        c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels
-    )
-    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
-
-
-def contrast(color: str, other: str) -> float:
-    lighter, darker = sorted((_luminance(color), _luminance(other)), reverse=True)
-    return (lighter + 0.05) / (darker + 0.05)
+    carried = [t for t in fetched(page) if not t.startswith("data:")]
+    return [target for target in carried if not _OWN_ASSET.fullmatch(target)]
