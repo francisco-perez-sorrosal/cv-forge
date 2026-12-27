@@ -346,11 +346,19 @@ class TestStylesAndScript:
         [
             pytest.param("scroll-snap", id="scroll snapping"),
             pytest.param("infinite", id="endless animation"),
-            pytest.param("max-height", id="height limit on open panels"),
         ],
     )
     def test_styles_leave_out(self, page, construct):
         assert construct not in stylesheet(page)
+
+    def test_no_rule_limits_the_height_of_what_it_styles(self, page):
+        """A panel opens to its full height; a short window may still be asked about."""
+        limiting = [
+            selector
+            for selector, body in screen_rules(stylesheet(page))
+            if any(name == "max-height" for name, _ in declarations(body))
+        ]
+        assert limiting == []
 
     def test_base_layer_gives_way_to_any_theme_rule(self, page):
         assert stylesheet(page).count("@layer base {") == 1
