@@ -520,6 +520,10 @@
   font-size: 17px; font-weight: 580; line-height: 1.35; letter-spacing: -0.008em; text-wrap: pretty;
 }
 :root[data-theme="blueprint"] :is(.publication-date, .patent-date)::before { content: "\00A0\00B7\00A0"; }
+/*{# Where a paper or a degree came from is a quiet line under it: smaller,
+   its link ruled faintly until the pointer is on it. #}*/
+:root[data-theme="blueprint"] :is(.publication-source, .degree-thesis) { font-size: 13px; }
+:root[data-theme="blueprint"] :is(.publication-source a, .degree-thesis):not(:hover) { text-decoration-color: var(--hair); }
 :root[data-theme="blueprint"] :is(.publication-source, .degree-thesis)::before {
   content: "\21B3"; display: inline-block; margin-right: 6px;
 }
