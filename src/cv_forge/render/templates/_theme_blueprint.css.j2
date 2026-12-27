@@ -1,23 +1,17 @@
 /* ===================================================================
    Theme "blueprint": Plan set.
-   The CV as an architect's drawing set on blueprint blue: a fixed drafting
-   grid, technical capitals for every label, one chalk yellow for what is
-   open. A tile is a sheet, a numbered marker opens an enlarged detail, and
-   a detail holds its own. Hairlines are construction lines and are ruled
-   here; the effects ink the measures over them. Every selector starts with
-   :root[data-theme="blueprint"].
+   The CV as an architect's drawing set: a drafting grid on blueprint blue,
+   technical capitals for labels, one chalk yellow for what is open. A tile
+   is a sheet, a numbered marker opens an enlarged detail, and a detail
+   holds its own. Hairlines are construction lines, ruled here; the effects
+   ink the measures over them.
    Text tokens (--ink*, --accent) keep 4.5:1 on --ground and every
-   --surface*, the brightest of them a grid line under the text
-   (--surface-grid), and --on-mark on --mark: tests compute it from these
-   values.
+   --surface*, the brightest a grid line under the text (--surface-grid),
+   and --on-mark on --mark: tests compute it from these values.
    =================================================================== */
 @font-face {
   font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap;
   src: url("assets/fonts/inter-5.3.2/inter-latin-wght-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: swap;
-  src: url("assets/fonts/ibm-plex-mono-2.5.0/IBMPlexMono-Regular-Latin1.woff2") format("woff2");
 }
 @font-face {
   font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500; font-display: swap;
@@ -29,7 +23,7 @@
   --ink: #f4f7fc; --ink-soft: #c6d3ea; --accent: #ffd23f; --line: #9dafcd;
   --mark: #ffd23f; --on-mark: #0b2550;
   --hair: rgba(244, 247, 252, 0.27); --faint: rgba(244, 247, 252, 0.14);
-  /* A ruled line, a construction line, and a line in the color of its text. */
+  /* A ruled line, a construction line, a line in the color of its text. */
   --rule: linear-gradient(var(--line), var(--line));
   --thin: linear-gradient(var(--hair), var(--hair));
   --pen: linear-gradient(currentColor, currentColor);
@@ -42,11 +36,12 @@
 
 /* --- The sheet: a fixed grid, a border with centre ticks --- */
 :root[data-theme="blueprint"] body {
-  /* The sheet: its margin outside the border, the padding inside, the rail,
-     and all of it that stands beside the drawing (--chrome). */
-  --edge: 14px; --pad: 46px; --rail: 268px; --chrome: 372px;
-  /* A detail: its marker, the column a title keeps clear for it, how far a
-     panel steps in, where its leader runs, and the measure beside a date. */
+  /* Set here, not on the root, so narrower sheets can change them. The
+     sheet: margin outside the border, padding inside, the rail, and all of
+     it that stands beside the drawing (--chrome). A detail: its marker, the
+     column a title keeps clear for it, how far a panel steps in, where its
+     leader runs, the measure beside a date. */
+  --edge: 14px; --pad: 46px; --rail: 268px; --chrome: 372px; --tile: 18px;
   --marker: 44px; --gap: 16px; --header: calc(var(--marker) + var(--gap));
   --indent: var(--header); --leader: 22px; --measure: 300px; --dates: 104px;
   padding: 0 calc(var(--chrome) - var(--pad)) 96px var(--pad);
@@ -77,7 +72,7 @@
 
 /* --- Lettering: technical capitals for every label --- */
 :root[data-theme="blueprint"] :where(.intro-kicker, .intro-specialties li, .intro-facts dt, .intro-quote figcaption,
-  .pdf-link, .career-line, .bp-scale, .key-figures h2, .key-figure-label, .highlight-label, .entry > details > summary,
+  .pdf-link, .career-line, .bp-scale, .key-figures h2, .key-figure-label, .highlight-label, summary,
   .entry-period, .degree-period, .publication-citations, .spec dt, .skill-level, .row-mark, .patent-status,
   .course-format, .trail-count, .trail-status, .trail button, .colophon),
 :root[data-theme="blueprint"] :where(.overview, .roles, .publications, .entry-tags[aria-label], .trail, .trail-tools)::before {
@@ -166,8 +161,8 @@
 :root[data-theme="blueprint"] .intro-kicker::after {
   content: "\00A0\00A0/\00A0\00A0Plan set\00A0\00A0/\00A0\00A0Sheet A-00";
 }
-/* The name is lettered between guide lines: the cap height and the baseline
-   of each of its two lines, run out to the border on the left. */
+/* The name is lettered between guide lines, cap height and baseline of each
+   of its two lines, run out to the border on the left. */
 :root[data-theme="blueprint"] .intro-name {
   margin: 26px 0 0 calc(var(--edge) - var(--pad)); padding-left: calc(var(--pad) - var(--edge));
   font-size: min(122px, calc((100vw - var(--chrome)) * 0.135));
@@ -192,16 +187,17 @@
   font-size: clamp(19px, 1.75vw, 24px); font-weight: 430; line-height: 1.4; letter-spacing: -0.006em;
   text-wrap: pretty;
 }
-:root[data-theme="blueprint"] .intro-facts { margin-top: 30px; gap: 0 28px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:root[data-theme="blueprint"] .intro-facts {
+  margin-top: 30px; gap: 0 28px; grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 :root[data-theme="blueprint"] .fact { padding: 10px 0 16px; border-top-color: var(--line); }
 :root[data-theme="blueprint"] .fact dd { position: relative; margin-top: 7px; }
 :root[data-theme="blueprint"] .fact-text {
   font-size: 17.5px; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; text-decoration: none;
 }
-:root[data-theme="blueprint"] a.fact-text:hover { text-decoration: underline; }
 :root[data-theme="blueprint"] .fact-detail { margin-top: 3px; font-size: 14px; line-height: 1.35; }
-/* A fact that leads into the page carries the marker of the detail it
-   leads to, numbered by the effects; the whole fact is the way in. */
+/* A fact that leads into the page carries the marker of its detail,
+   numbered by the effects; the whole fact is the way in. */
 :root[data-theme="blueprint"] .fact dd:has(> [href^="#"]) { min-height: var(--marker); padding-left: var(--header); }
 :root[data-theme="blueprint"] .fact [href^="#"]::after { content: ""; position: absolute; inset: 0; }
 :root[data-theme="blueprint"] .fact dd:has(> [href^="#"]):not(:has(> .bp-mk))::before {
@@ -220,12 +216,12 @@
   margin-top: 44px; max-width: 30em;
   font-size: clamp(18px, 1.6vw, 21px); font-weight: 450; line-height: 1.4; text-wrap: balance;
 }
-:root[data-theme="blueprint"] .intro-quote figcaption { margin-top: 8px; font-size: 11px; }
+:root[data-theme="blueprint"] .intro-quote figcaption { margin-top: 8px; }
 
-/* The career line: a dimension line from the first year to the present.
-   Each employer is flagged where it begins. An entry late on the scale is
-   set to the left of its flag (--late is 1), so it stays on the sheet. The
-   flag poles run down to the line and are cut there. */
+/* The career line: a dimension line from the first year to the present,
+   each employer flagged where it begins. An entry late on the scale is set
+   to the left of its flag (--late is 1), so it stays on the sheet. The flag
+   poles run down to the line and are cut there. */
 :root[data-theme="blueprint"] .career-line {
   position: relative; display: block; overflow: hidden; margin-top: 40px; padding: 6px 0 0;
   border-top: 0; border-bottom: 1px solid var(--hair);
@@ -242,15 +238,24 @@
 }
 :root[data-theme="blueprint"] .career-line time { line-height: 24px; color: var(--ink); }
 :root[data-theme="blueprint"] .career-line a { text-decoration: none; }
-/* The scale under it, inked by the effects: one division, one year. */
+
+/* --- What the effects draw: runs between dots, the scale, the chalk --- */
+:root[data-theme="blueprint"] :is(.bp-measure, .bp-scale, .bp-chalk, .bp-ring) { overflow: visible; pointer-events: none; }
+:root[data-theme="blueprint"] :is(.bp-measure, .bp-scale) line { stroke: currentColor; stroke-width: 1.25; }
+:root[data-theme="blueprint"] :is(.bp-measure, .bp-scale) circle { fill: currentColor; }
+:root[data-theme="blueprint"] .bp-measure {
+  position: absolute; left: 0; top: 50%; width: var(--measure); height: 12px; margin-top: -6px;
+}
 :root[data-theme="blueprint"] .bp-scale {
-  display: block; width: 100%; height: 30px; margin-top: -6px; overflow: visible;
+  display: block; width: 100%; height: 30px; margin-top: -6px; color: var(--ink);
   background: repeating-linear-gradient(90deg, var(--hair) 0 1px, transparent 1px calc(100% / var(--years))) 0 6px / 100% 5px no-repeat;
 }
-:root[data-theme="blueprint"] .bp-scale line { stroke: var(--ink); stroke-width: 1.25; }
-:root[data-theme="blueprint"] .bp-scale circle { fill: var(--ink); }
 :root[data-theme="blueprint"] .bp-scale circle:last-of-type { fill: var(--accent); }
 :root[data-theme="blueprint"] .bp-scale text { fill: var(--ink-soft); }
+:root[data-theme="blueprint"] .bp-chalk { position: absolute; left: -3px; bottom: -4px; width: calc(100% + 6px); height: 8px; }
+:root[data-theme="blueprint"] .bp-ring {
+  position: absolute; left: -18px; top: -9px; width: calc(100% + 36px); height: calc(100% + 18px);
+}
 
 /* --- Key figures --- */
 :root[data-theme="blueprint"] main { gap: 0; padding-bottom: 0; }
@@ -265,10 +270,6 @@
   letter-spacing: -0.05em;
 }
 :root[data-theme="blueprint"] .key-figure-label { max-width: 14ch; }
-:root[data-theme="blueprint"] .bp-ring {
-  position: absolute; left: -18px; top: -9px; width: calc(100% + 36px); height: calc(100% + 18px);
-  overflow: visible; pointer-events: none;
-}
 
 /* --- The drawing index: one sheet per tile, in pairs --- */
 :root[data-theme="blueprint"] .overview {
@@ -277,25 +278,22 @@
 :root[data-theme="blueprint"] .overview::before {
   content: "Drawing index"; grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--line);
 }
-:root[data-theme="blueprint"] .entry[data-level="1"] {
+:root[data-theme="blueprint"] section.entry {
   counter-increment: sheet; grid-column: span 5; grid-template-rows: auto 1fr auto; gap: 0;
-  padding: 16px 18px 0; background: none;
+  padding: var(--tile) var(--tile) 0; background: none;
 }
-:root[data-theme="blueprint"] .entry[data-level="1"]:is(:nth-child(4n + 2), :nth-child(4n + 3)) { grid-column: span 7; }
-/* A sheet that is open takes the row, and so does the one left alone
-   beside it. */
-:root[data-theme="blueprint"] .entry[data-level="1"]:is(:last-child:nth-child(odd), :has(> [open]), :nth-child(odd):has(+ * > [open])),
-:root[data-theme="blueprint"] .entry[data-level="1"]:nth-child(odd):has(> [open]) + * { grid-column: 1 / -1; }
-:root[data-theme="blueprint"] .entry[data-level="1"]:has(> details:not([open]) > summary:hover) { border-color: var(--ink); }
+:root[data-theme="blueprint"] section.entry:is(:nth-child(4n + 2), :nth-child(4n + 3)) { grid-column: span 7; }
+/* An open sheet takes the row, and so does the one left alone beside it. */
+:root[data-theme="blueprint"] section.entry:is(:last-child:nth-child(odd), :has(> [open]), :nth-child(odd):has(+ * > [open])),
+:root[data-theme="blueprint"] section.entry:nth-child(odd):has(> [open]) + * { grid-column: 1 / -1; }
+:root[data-theme="blueprint"] section.entry:has(> details:not([open]) > summary:hover) { border-color: var(--ink); }
 :root[data-theme="blueprint"] .entry[data-morphing] { z-index: 3; background-color: var(--ground); }
-/* Its corners overshoot, as on a frame ruled by hand. */
-:root[data-theme="blueprint"] .entry[data-level="1"] > [open]::after {
+/* Its frame is ruled past the corners, as by hand. */
+:root[data-theme="blueprint"] section.entry > [open]::after {
   content: ""; position: absolute; inset: -11px; pointer-events: none;
   background:
-    var(--rule) 0 10px / 9px 1px no-repeat, var(--rule) 10px 0 / 1px 9px no-repeat,
-    var(--rule) 100% 10px / 9px 1px no-repeat, var(--rule) calc(100% - 10px) 0 / 1px 9px no-repeat,
-    var(--rule) 0 calc(100% - 10px) / 9px 1px no-repeat, var(--rule) 10px 100% / 1px 9px no-repeat,
-    var(--rule) 100% calc(100% - 10px) / 9px 1px no-repeat, var(--rule) calc(100% - 10px) 100% / 1px 9px no-repeat;
+    var(--rule) 0 10px / 100% 1px no-repeat, var(--rule) 0 calc(100% - 10px) / 100% 1px no-repeat,
+    var(--rule) 10px 0 / 1px 100% no-repeat, var(--rule) calc(100% - 10px) 0 / 1px 100% no-repeat;
 }
 
 /* --- Detail markers: number over sheet. A circle says it opens. --- */
@@ -315,9 +313,9 @@
   content: "A-" counter(sheet, decimal-leading-zero); top: calc(var(--marker) * 0.5 + 16px);
   font-size: 9px; transition: color 0.2s;
 }
-:root[data-theme="blueprint"] .entry[data-level="1"]::before { content: "A"; left: 18px; top: 16px; }
-:root[data-theme="blueprint"] .entry[data-level="1"]::after {
-  content: attr(data-ref); left: 18px; top: calc(var(--marker) * 0.5 + 20px);
+:root[data-theme="blueprint"] section.entry::before { content: "A"; left: var(--tile); top: var(--tile); }
+:root[data-theme="blueprint"] section.entry::after {
+  content: attr(data-ref); left: var(--tile); top: calc(var(--marker) * 0.5 + var(--tile) + 4px);
 }
 :root[data-theme="blueprint"] .entry:has(> details:not([open]) > summary:hover)::before { color: var(--accent); }
 :root[data-theme="blueprint"] .entry:has(> [open])::before {
@@ -340,10 +338,10 @@
 :root[data-theme="blueprint"] .entry:not([data-level="2"]) > .entry-title {
   display: flex; align-items: center; min-height: var(--marker);
 }
-:root[data-theme="blueprint"] .entry[data-level="1"] > .entry-title {
+:root[data-theme="blueprint"] section.entry > .entry-title {
   font-size: clamp(25px, 2.4vw, 33px); font-weight: 750; line-height: 1.05; letter-spacing: -0.03em;
 }
-:root[data-theme="blueprint"] .entry[data-level="1"]:has(> [open]) > .entry-title {
+:root[data-theme="blueprint"] section.entry:has(> [open]) > .entry-title {
   font-size: clamp(28px, 3.3vw, 46px); letter-spacing: -0.035em;
 }
 :root[data-theme="blueprint"] .entry-highlights {
@@ -353,49 +351,50 @@
 :root[data-theme="blueprint"] .entry-highlights li {
   display: grid; align-content: start; gap: 2px 10px; padding: 8px 0; border-top: 1px solid var(--faint);
 }
-:root[data-theme="blueprint"] .entry-highlights li:has(> .highlight-label) { grid-template-columns: 104px minmax(0, 1fr); }
+:root[data-theme="blueprint"] .entry-highlights li:has(> .highlight-label) { grid-template-columns: var(--dates) minmax(0, 1fr); }
 :root[data-theme="blueprint"] .highlight-label { padding-top: 4px; }
 :root[data-theme="blueprint"] :is(.highlight-text, .highlight-detail) { grid-column: -2 / -1; }
 :root[data-theme="blueprint"] .highlight-text { font-size: 17px; font-weight: 450; line-height: 1.38; text-wrap: pretty; }
-:root[data-theme="blueprint"] li:has(> .highlight-detail) > .highlight-text {
+:root[data-theme="blueprint"] li:has(> .highlight-label, > .highlight-detail) > .highlight-text {
   font-weight: 620; line-height: 1.3; letter-spacing: -0.01em;
 }
 :root[data-theme="blueprint"] .highlight-detail { font-size: 14.5px; line-height: 1.35; }
 
 /* --- The control: says what the detail holds, and opens it --- */
-:root[data-theme="blueprint"] .entry > details > summary {
+:root[data-theme="blueprint"] summary {
   display: inline-flex; align-items: center; gap: 12px; padding: 4px 0; line-height: 16px;
   color: var(--ink);
 }
-:root[data-theme="blueprint"] .entry > details > summary::after {
+:root[data-theme="blueprint"] summary::after {
   content: ""; flex: none; width: 13px; height: 13px;
   background: var(--pen) 50% / 100% 1.5px no-repeat, var(--pen) 50% / 1.5px 100% no-repeat;
 }
-:root[data-theme="blueprint"] .entry > [open] > summary::after { background-size: 100% 1.5px, 0 0; }
-:root[data-theme="blueprint"] .entry > details > summary:hover,
-:root[data-theme="blueprint"] .entry > [open] > summary { color: var(--accent); }
-:root[data-theme="blueprint"] .entry[data-level="1"] > details { align-self: end; margin: 14px -18px 0; }
-:root[data-theme="blueprint"] .entry[data-level="1"] > details > summary {
-  display: flex; justify-content: space-between; width: auto; padding: 11px 18px;
+:root[data-theme="blueprint"] [open] > summary::after { background-size: 100% 1.5px, 0 0; }
+:root[data-theme="blueprint"] :is(summary:hover, [open] > summary) { color: var(--accent); }
+/* A closed entry is ringed whole when its control has the focus. */
+@supports selector(:has(a)) {
+  :root[data-theme="blueprint"] details:not([open]) > summary:focus-visible { outline: 0; }
+}
+:root[data-theme="blueprint"] section.entry > details { align-self: end; margin: 14px calc(-1 * var(--tile)) 0; }
+:root[data-theme="blueprint"] section.entry > details > summary {
+  display: flex; justify-content: space-between; width: auto; padding: 11px var(--tile);
   border-top: 1px solid var(--hair);
 }
 :root[data-theme="blueprint"] .entry-body { gap: 0; margin-top: 0; padding-top: 8px; }
-:root[data-theme="blueprint"] .entry[data-level="1"] > details > .entry-body { padding: 4px 18px 20px; }
+:root[data-theme="blueprint"] section.entry > details > .entry-body { padding: 4px var(--tile) var(--tile); }
 
 /* --- Roles and projects: details, each with its leader --- */
 :root[data-theme="blueprint"] :is(.roles, .projects, .outcomes, .spec, .publications, .patents, .degrees, .rows) { gap: 0; }
 :root[data-theme="blueprint"] .roles::before { content: "Each line measures a role in time"; padding: 8px 0; }
-:root[data-theme="blueprint"] .entry:not([data-level="1"]) {
-  gap: 0; padding: 12px 0; border-left: 0; border-top: 1px solid var(--hair);
-}
-:root[data-theme="blueprint"] .entry:not([data-level="1"]):has(> [open]) {
+:root[data-theme="blueprint"] article.entry { gap: 0; padding: 12px 0; border-left: 0; border-top: 1px solid var(--hair); }
+:root[data-theme="blueprint"] article.entry:has(> [open]) {
   background:
     var(--rule) var(--leader) calc(var(--marker) + 12px) / 1px calc(100% - var(--marker) - 24px) no-repeat,
     var(--rule) var(--leader) calc(100% - 12px) / 9px 1px no-repeat;
   animation: blueprint-leader 0.4s ease-out backwards;
 }
 @keyframes blueprint-leader { from { background-size: 1px 0%, 0 1px; } }
-:root[data-theme="blueprint"] .entry:not([data-level="1"]) > .entry-title {
+:root[data-theme="blueprint"] article.entry > .entry-title {
   font-size: 18px; font-weight: 620; line-height: 1.25; letter-spacing: -0.012em;
 }
 :root[data-theme="blueprint"] .entry-meta {
@@ -403,7 +402,7 @@
   margin: 2px 0 0 var(--header); font-size: 14.5px; line-height: 1.35;
 }
 /* The measure: a date or a count at the end of its line, and beside it a
-   construction line the full width of the scale, which the effects ink. */
+   construction line the width of the scale, which the effects ink. */
 :root[data-theme="blueprint"] :is(.entry-period, .degree-period, .publication-citations) {
   position: relative; margin-left: auto; padding-left: calc(var(--measure) + 16px);
   min-width: calc(var(--measure) + 16px + var(--dates));
@@ -414,12 +413,6 @@
   content: ""; position: absolute; left: 0; top: 50%; width: var(--measure); height: 9px; margin-top: -4.5px;
   background: var(--thin) 0 50% / 100% 1px no-repeat, var(--thin) 0 0 / 1px 100% no-repeat, var(--thin) 100% 0 / 1px 100% no-repeat;
 }
-:root[data-theme="blueprint"] .bp-measure {
-  position: absolute; left: 0; top: 50%; width: var(--measure); height: 12px; margin-top: -6px;
-  overflow: visible;
-}
-:root[data-theme="blueprint"] .bp-measure line { stroke: currentColor; stroke-width: 1.25; }
-:root[data-theme="blueprint"] .bp-measure circle { fill: currentColor; }
 :root[data-theme="blueprint"] .entry:has(> [open]) > .entry-meta .bp-measure { color: var(--accent); }
 :root[data-theme="blueprint"] .entry[data-level="2"] > :not(.entry-title, .entry-meta),
 :root[data-theme="blueprint"] .entry[data-level="3"] > details { margin-left: var(--indent); }
@@ -440,7 +433,7 @@
 :root[data-theme="blueprint"] .entry-tags { gap: 6px; }
 :root[data-theme="blueprint"] .entry-tags li {
   padding: 3px 11px; border-color: var(--line); border-radius: 14px;
-  font: 400 12.5px/1.4 var(--font-mono);
+  font: 500 12.5px/1.4 var(--font-mono);
 }
 :root[data-theme="blueprint"] .entry-tags[aria-label]::before { content: attr(aria-label); align-self: center; margin-right: 6px; }
 :root[data-theme="blueprint"] .outcomes { max-width: 46em; }
@@ -452,10 +445,6 @@
   box-shadow: inset 0 -2px 0 var(--accent);
 }
 :root[data-theme="blueprint"] .outcomes .figure:has(> svg) { box-shadow: none; }
-:root[data-theme="blueprint"] .bp-chalk {
-  position: absolute; left: -3px; bottom: -4px; width: calc(100% + 6px); height: 8px;
-  overflow: visible; pointer-events: none;
-}
 :root[data-theme="blueprint"] .spec { margin-top: 6px; }
 :root[data-theme="blueprint"] .spec > div {
   grid-template-columns: 8.5rem minmax(0, 1fr); gap: 4px var(--gap); padding: 12px 0;
@@ -475,8 +464,8 @@
   margin-bottom: 6px; font-size: 19px; font-weight: 650; line-height: 1.25; letter-spacing: -0.015em;
 }
 
-/* Lists: papers, patents, degrees. The title, then a line of particulars
-   that ends in the measure, then where it came from. */
+/* Papers, patents, degrees: the title, a line of particulars that ends in
+   the measure, then where it came from. */
 :root[data-theme="blueprint"] .publications::before {
   content: "Each line measures citations, against the most cited"; padding: 4px 0 8px;
 }
@@ -498,7 +487,8 @@
 
 /* Courses by year and plain rows run in columns where the sheet is wide. */
 :root[data-theme="blueprint"] .courses > div { grid-template-columns: 56px minmax(0, 1fr); }
-:root[data-theme="blueprint"] .courses ul { display: block; columns: 280px 2; column-gap: 36px; }
+:root[data-theme="blueprint"] .courses dd { max-width: none; }
+:root[data-theme="blueprint"] .courses ul { display: block; columns: 270px 3; column-gap: 36px; }
 :root[data-theme="blueprint"] .rows.conferences { display: block; columns: 250px 3; column-gap: 36px; }
 :root[data-theme="blueprint"] :is(.course, .rows li) { break-inside: avoid; padding: 4px 0; font-size: 15.5px; line-height: 1.4; }
 :root[data-theme="blueprint"] .rows li { padding: 7px 0; border-top: 1px solid var(--faint); }
@@ -512,8 +502,8 @@
 }
 :root[data-theme="blueprint"] .colophon p:first-child { flex: 1 1 20em; }
 
-/* --- Narrower sheets: the index runs across the top and the title block
-   becomes a strip along the foot --- */
+/* --- Narrower sheets: the index across the top, the title block a strip
+   along the foot --- */
 @media (max-width: 1099px) {
   :root[data-theme="blueprint"] body { --pad: 26px; --chrome: 52px; --measure: 200px; padding-bottom: 132px; }
   :root[data-theme="blueprint"] .trail {
@@ -533,10 +523,10 @@
   }
   :root[data-theme="blueprint"] .trail-tools::before { padding: 0 4px 0 12px; }
   :root[data-theme="blueprint"] .trail-path {
-    display: flex; flex: 1 1 0; min-width: 0; min-height: 0; padding: 0 8px; overflow-x: auto; scrollbar-width: none;
+    display: flex; flex: 1 1 0; min-width: 0; min-height: 0; padding: 4px 8px;
     font: 13.5px/1.3 var(--font-body); letter-spacing: 0; text-transform: none;
   }
-  :root[data-theme="blueprint"] .trail-path li:nth-child(n) { display: flex; flex: none; padding: 0; }
+  :root[data-theme="blueprint"] .trail-path li:nth-child(n) { display: flex; padding: 0; }
   :root[data-theme="blueprint"] .trail-path li + li::before { content: "\203A"; }
   :root[data-theme="blueprint"] .trail-path li:nth-child(n) a { max-width: 22ch; padding: 0; line-height: 24px; white-space: nowrap; }
   :root[data-theme="blueprint"] .trail-count:not(:empty) { padding: 0 12px; }
@@ -544,37 +534,30 @@
     min-height: 48px; padding: 0 14px; border-top: 0; border-left: 1px solid var(--line);
   }
   :root[data-theme="blueprint"] .trail-status:not(:empty) { flex: 0 0 100%; padding: 6px 12px; }
+  :root[data-theme="blueprint"] section.entry:nth-child(n) { grid-column: span 6; }
   :root[data-theme="blueprint"] .entry[data-level="3"] { --measure: 160px; }
 }
 
 /* --- A phone: one column, the measure under its date --- */
 @media (max-width: 720px) {
   :root[data-theme="blueprint"] body {
-    --edge: 6px; --pad: 20px; --chrome: 40px; --marker: 38px; --gap: 12px; --indent: 22px; --leader: 9px;
+    --edge: 6px; --pad: 20px; --chrome: 40px; --tile: 14px;
+    --marker: 38px; --gap: 12px; --indent: 22px; --leader: 9px; --dates: 92px;
     padding-bottom: 150px; font-size: 16.5px;
   }
-  :root[data-theme="blueprint"] .trail { padding-top: 18px; }
   :root[data-theme="blueprint"] .trail-index { flex-basis: 100%; }
-  /* The strip in two rows: what is showing, then the three controls. */
-  :root[data-theme="blueprint"] .trail-path { flex-basis: calc(100% - 160px); min-height: 32px; align-items: center; }
+  /* The strip in rows: what is showing, then the count and the controls. */
+  :root[data-theme="blueprint"] .trail-tools::before { content: none; }
+  :root[data-theme="blueprint"] .trail-path { flex: 0 0 100%; padding: 4px 6px 4px 12px; }
   :root[data-theme="blueprint"] .trail-tools button[data-action] {
-    flex: 1 1 30%; min-height: 40px; padding: 0 4px; border-top: 1px solid var(--line);
+    flex: 1 1 0; min-height: 40px; padding: 0 4px; border-top: 1px solid var(--line);
   }
-  :root[data-theme="blueprint"] .trail-tools button[data-action="open-all"] { border-left: 0; }
-  :root[data-theme="blueprint"] .intro { grid-template-columns: minmax(0, 1fr); padding-top: 20px; }
+  :root[data-theme="blueprint"] .trail-count:empty + button { border-left: 0; }
+  :root[data-theme="blueprint"] :is(.intro, .intro-facts) { grid-template-columns: minmax(0, 1fr); }
+  :root[data-theme="blueprint"] .intro { padding-top: 20px; }
   :root[data-theme="blueprint"] .intro-kicker::after { content: "\00A0\00A0/\00A0\00A0Sheet A-00"; }
-  :root[data-theme="blueprint"] :is(.intro-name, .intro-title) { margin-top: 16px; }
   :root[data-theme="blueprint"] .intro-specialties { grid-column: 1; margin-top: 12px; }
-  :root[data-theme="blueprint"] :is(.intro-lede, .intro-facts) { margin-top: 22px; }
-  :root[data-theme="blueprint"] .intro-facts { grid-template-columns: minmax(0, 1fr); }
-  :root[data-theme="blueprint"] :is(.key-figures, .overview) { margin-top: 44px; }
-  :root[data-theme="blueprint"] .entry[data-level="1"]:nth-child(n) { grid-column: 1 / -1; padding: 14px 14px 0; }
-  :root[data-theme="blueprint"] .entry[data-level="1"]::before { left: 14px; top: 14px; }
-  :root[data-theme="blueprint"] .entry[data-level="1"]::after { left: 14px; top: calc(var(--marker) * 0.5 + 18px); }
-  :root[data-theme="blueprint"] .entry[data-level="1"] > details { margin: 12px -14px 0; }
-  :root[data-theme="blueprint"] .entry[data-level="1"] > details > summary { padding: 11px 14px; }
-  :root[data-theme="blueprint"] .entry[data-level="1"] > details > .entry-body { padding: 4px 14px 16px; }
-  :root[data-theme="blueprint"] .entry-highlights li:has(> .highlight-label) { grid-template-columns: 92px minmax(0, 1fr); }
+  :root[data-theme="blueprint"] section.entry:nth-child(n) { grid-column: 1 / -1; }
   :root[data-theme="blueprint"] .entry[data-level="3"] { grid-template-columns: minmax(0, 1fr); }
   :root[data-theme="blueprint"] .entry[data-level="3"] > .entry-meta { margin-left: var(--header); }
   :root[data-theme="blueprint"] :is(.entry-period, .degree-period, .publication-citations) {
@@ -583,6 +566,4 @@
   :root[data-theme="blueprint"] :is(.entry-period, .degree-period, .publication-citations)::before,
   :root[data-theme="blueprint"] .bp-measure { top: auto; bottom: 2px; margin: 0; }
   :root[data-theme="blueprint"] :is(.spec, .courses) > div { grid-template-columns: minmax(0, 1fr); }
-  :root[data-theme="blueprint"] .spec dt { padding-top: 0; }
-  :root[data-theme="blueprint"] .colophon { margin-top: 52px; }
 }
