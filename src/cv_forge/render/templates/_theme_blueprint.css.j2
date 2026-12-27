@@ -298,21 +298,25 @@
 }
 :root[data-theme="blueprint"] .key-figure-label { max-width: 14ch; }
 
-/*{# --- The drawing index: one sheet per tile, in pairs --- #}*/
+/*{# --- The drawing index: one sheet per tile. Sheets go two to a row and
+   fill it, the wider place to the one that holds more: the second, then
+   every first of a pair. An odd count ends in a row of three. An open sheet
+   takes a row and whatever it leaves alone fills its own: the second of its
+   pair is kept from joining the next one, so no pair below changes. --- #}*/
 :root[data-theme="blueprint"] .overview {
-  counter-reset: sheet; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 18px; align-items: stretch;
+  counter-reset: sheet; display: flex; flex-wrap: wrap; gap: 18px; align-items: stretch;
 }
 :root[data-theme="blueprint"] .overview::before {
-  content: "Drawing index"; grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--line);
+  content: "Drawing index"; flex: 0 0 100%; padding-top: 12px; border-top: 1px solid var(--line);
 }
 :root[data-theme="blueprint"] section.entry {
-  counter-increment: sheet; grid-column: span 5; grid-template-rows: auto 1fr auto; gap: 0;
+  counter-increment: sheet; flex: 5 1 40%; grid-template-rows: auto 1fr auto; gap: 0;
   padding: var(--tile) var(--tile) 0; background: none;
 }
-:root[data-theme="blueprint"] section.entry:is(:nth-child(4n + 2), :nth-child(4n + 3)) { grid-column: span 7; }
-/*{# An open sheet takes the row, and so does the one left alone beside it. #}*/
-:root[data-theme="blueprint"] section.entry:is(:last-child:nth-child(odd), :has(> [open]), :nth-child(odd):has(+ * > [open])),
-:root[data-theme="blueprint"] section.entry:nth-child(odd):has(> [open]) + * { grid-column: 1 / -1; }
+:root[data-theme="blueprint"] section.entry:where(:nth-child(2), :nth-child(2n + 3)) { flex: 7 1 56%; }
+:root[data-theme="blueprint"] section.entry:where(:nth-child(odd):nth-last-child(3), :nth-child(even):nth-last-child(2), :nth-child(odd):last-child) { flex: 1 1 30%; }
+:root[data-theme="blueprint"] section.entry:has(> [open]),
+:root[data-theme="blueprint"] section.entry:nth-child(odd):not(:nth-last-child(3)):has(> [open]) + * { flex-basis: 100%; }
 :root[data-theme="blueprint"] section.entry:has(> details:not([open]) > summary:hover) { border-color: var(--ink); }
 :root[data-theme="blueprint"] .entry[data-morphing] { z-index: 3; background-color: var(--ground); }
 /*{# Its frame is ruled past the corners, as by hand. #}*/
@@ -568,7 +572,7 @@
   :root[data-theme="blueprint"] .trail-tools button[data-action] {
     min-height: 40px; padding: 0 14px; border-top: 0; border-left: 1px solid var(--line);
   }
-  :root[data-theme="blueprint"] section.entry:nth-child(n) { grid-column: span 6; }
+  :root[data-theme="blueprint"] section.entry { flex: 1 1 40%; }
   :root[data-theme="blueprint"] .entry[data-level="3"] { --measure: 160px; }
 }
 
@@ -590,7 +594,7 @@
   :root[data-theme="blueprint"] :is(.intro, .intro-facts) { grid-template-columns: minmax(0, 1fr); }
   :root[data-theme="blueprint"] .intro-kicker::after { content: "\00A0\00A0/\00A0\00A0Sheet A-00"; }
   :root[data-theme="blueprint"] .intro-specialties { grid-column: 1; margin-top: calc(12px - var(--step)); }
-  :root[data-theme="blueprint"] section.entry:nth-child(n) { grid-column: 1 / -1; }
+  :root[data-theme="blueprint"] section.entry { flex-basis: 100%; }
   :root[data-theme="blueprint"] .entry[data-level="3"] { grid-template-columns: minmax(0, 1fr); }
   :root[data-theme="blueprint"] .entry[data-level="3"] > .entry-meta { margin-left: var(--header); }
   :root[data-theme="blueprint"] :is(.entry-period, .degree-period, .publication-citations) {
