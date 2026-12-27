@@ -57,7 +57,7 @@ class TestSheetIndex:
     def test_every_sheet_is_dotted_in_the_index_when_open(self, page):
         sheets = [entry.attributes["id"] for entry in entries(page, level=1)]
         dotted = re.findall(
-            r':has\(#([\w-]+) > \[open\]\) \[href="#\1"\]::after', stylesheet(page)
+            r':has\(#([\w-]+) > \[open\]\) \[href="#\1"\]', stylesheet(page)
         )
         assert sheets, "expected the page to hold sheets"
         assert not_among(sheets, dotted) == []

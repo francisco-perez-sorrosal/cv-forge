@@ -123,17 +123,18 @@
   content: ""; width: 9px; height: 9px; border: 1px solid var(--line); border-radius: 50%;
 }
 /*{# A sheet that is open is dotted in the index. #}*/
-:root[data-theme="blueprint"]:has(#profile > [open]) [href="#profile"]::after,
-:root[data-theme="blueprint"]:has(#experience > [open]) [href="#experience"]::after,
-:root[data-theme="blueprint"]:has(#research > [open]) [href="#research"]::after,
-:root[data-theme="blueprint"]:has(#patents > [open]) [href="#patents"]::after,
-:root[data-theme="blueprint"]:has(#skills > [open]) [href="#skills"]::after,
-:root[data-theme="blueprint"]:has(#education > [open]) [href="#education"]::after,
-:root[data-theme="blueprint"]:has(#courses > [open]) [href="#courses"]::after,
-:root[data-theme="blueprint"]:has(#leadership > [open]) [href="#leadership"]::after,
-:root[data-theme="blueprint"]:has(#activities > [open]) [href="#activities"]::after,
-:root[data-theme="blueprint"]:has(#languages > [open]) [href="#languages"]::after,
-:root[data-theme="blueprint"]:has(#interests > [open]) [href="#interests"]::after {
+:root[data-theme="blueprint"] .trail-index :is(
+  :root:has(#profile > [open]) [href="#profile"],
+  :root:has(#experience > [open]) [href="#experience"],
+  :root:has(#research > [open]) [href="#research"],
+  :root:has(#patents > [open]) [href="#patents"],
+  :root:has(#skills > [open]) [href="#skills"],
+  :root:has(#education > [open]) [href="#education"],
+  :root:has(#courses > [open]) [href="#courses"],
+  :root:has(#leadership > [open]) [href="#leadership"],
+  :root:has(#activities > [open]) [href="#activities"],
+  :root:has(#languages > [open]) [href="#languages"],
+  :root:has(#interests > [open]) [href="#interests"])::after {
   background: var(--mark); border-color: var(--mark);
 }
 
