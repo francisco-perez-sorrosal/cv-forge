@@ -153,6 +153,15 @@ class TestPanels:
     def test_year_of_a_course_stands_on_the_line_of_its_first_course(self):
         assert declared(" .courses > div", "align-items") == ["baseline"]
 
+    def test_patent_status_is_set_as_text_with_no_mark_on_it(self):
+        set_on_status = {
+            name
+            for prelude, body in screen_rules(STYLES)
+            if ".patent-status" in prelude
+            for name, _ in declarations(body)
+        }
+        assert set_on_status & {"rotate", "border", "animation"} == set()
+
 
 class TestPenKeepsPaceWithThePage:
     """The engine opens a panel in under half a second: the pen is part of it."""
