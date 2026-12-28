@@ -1,7 +1,8 @@
 ---
-id: dec-draft-7c41e9b2
+id: dec-010
+draft_id: dec-draft-7c41e9b2
 title: List the hosted server in the MCP registry again, published by the deploy workflow
-status: proposed
+status: accepted
 category: architectural
 date: 2026-12-28
 summary: The official MCP registry lists the deployed server by its address, with no bundle and no copy of the CV. `deploy-mcp.yml` publishes `server.json` after a verified deploy, logging in with GitHub's identity token, and marks earlier versions deprecated.
