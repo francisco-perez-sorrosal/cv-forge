@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections import OrderedDict
 from types import SimpleNamespace
 
+import pytest
+
 from cv_forge.data.store import ResumeStore
 from cv_forge.models.resume import PatentStatus
 from cv_forge.models.tailoring import (
@@ -28,6 +30,7 @@ from cv_forge.render.renderers import (
     render_markdown,
     render_sections,
     render_tailored_latex,
+    render_typst,
     render_work_entry,
 )
 
@@ -296,6 +299,18 @@ class TestPeriodFilter:
     def test_no_start(self):
         obj = SimpleNamespace(start_date="", end_date="2023")
         assert _period_filter(obj) == ""
+
+
+class TestPatentStatusInTypesetDocuments:
+    @pytest.mark.parametrize("render", [render_latex, render_typst])
+    @pytest.mark.parametrize("status", list(PatentStatus))
+    def test_status_is_a_whole_word(
+        self, minimal_resume, minimal_semantics, render, status
+    ):
+        patent = minimal_resume.patents[0].model_copy(update={"status": status})
+        resume = minimal_resume.model_copy(update={"patents": [patent]})
+        source = render(ResumeStore(resume, minimal_semantics))
+        assert status.value.capitalize() in source
 
 
 class TestPatentStatusFilter:

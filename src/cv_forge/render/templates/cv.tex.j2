@@ -41,7 +41,7 @@
 \section{Patents}
 
 {% for p in resume.patents %}
-\cventry{{ "{" }}{{ p.date | latex_escape }}{{ "}" }}{{ "{" }}{{ p.number | latex_escape }}{{ "}" }}{{ "{" }}{{ p.title | latex_escape }}{{ "}" }}{{ "{" }}{{ "App" if p.status.value == "application" else "Pat" }}{{ "}" }}{}{}
+\cventry{{ "{" }}{{ p.date | latex_escape }}{{ "}" }}{{ "{" }}{{ p.number | latex_escape }}{{ "}" }}{{ "{" }}{{ p.title | latex_escape }}{{ "}" }}{{ "{" }}{{ p.status.value | capitalize }}{{ "}" }}{}{}
 {% endfor %}
 {% endif %}
 
