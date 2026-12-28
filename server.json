@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.francisco-perez-sorrosal/cv",
+  "title": "Francisco Perez-Sorrosal's CV",
+  "description": "Francisco Perez-Sorrosal's CV: always the latest published version, as text, data or PDF",
+  "version": "1.0.16",
+  "websiteUrl": "https://fps-cv.wasmer.app/",
+  "repository": {
+    "url": "https://github.com/francisco-perez-sorrosal/cv-forge",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://fps-cv-mcp.wasmer.app/mcp"
+    }
+  ],
+  "_meta": {
+    "io.modelcontextprotocol.registry/publisher-provided": {
+      "latestPdf": "https://github.com/francisco-perez-sorrosal/cv/releases/latest/download/FranciscoPerezSorrosal_CV.pdf"
+    }
+  }
+}

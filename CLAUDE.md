@@ -61,7 +61,7 @@ scripts/release.sh minor --dry-run # show what would change
 scripts/release.sh 1.0.0           # tag a specific version
 ```
 
-Version is the single source of truth in `pyproject.toml`; `release.sh` propagates it into both `plugin.json` files.
+Version is the single source of truth in `pyproject.toml`; `release.sh` propagates it into both `plugin.json` files and `server.json`, the MCP registry listing that `deploy-mcp.yml` publishes after a verified deploy.
 
 ## Data Layer and MCP Server
 
@@ -157,6 +157,7 @@ Complete deployment runbooks: `README_DEV.md` (local and CI deploy, native exten
 - Every value a `.typ.j2` template prints goes through one of two filters, chosen by where it lands. In markup, `typst_escape` (in `render/escaping.py`) escapes every character the lexer reads as syntax (`\`, `#`, `$`, `@`, `<`, `>`, `*`, `_`, `` ` ``, `~`, `[`, `]`, the comment openers `//` and `/*`, `-?`, and the `=`, `-`, `+`, `/`, `1.` markers that only count at the start of a line) and writes a URL as an explicit `#link("...");`. It leaves quotes, `--`, `---` and `...` to Typst's typography. Inside a string literal (`#link("...")`, the `social` entries of the preamble) the filter is `typst_string`
 - `render_typst()` defaults to `enrich=True` (like markdown), unlike LaTeX which always uses `enrich=False`. This means the Typst work entry partial renders project links when enriched
 - `render_tailored_typst()` uses `enrich=False` (like tailored LaTeX) — tailored output stays focused on job relevance
+- The package prints icons as Font Awesome characters, which are empty boxes where those fonts are not installed. `_preamble.typ.j2` replaces them with embedded SVG drawings (`icon-drawings`). A new `social` entry with another icon needs its drawing there
 - The `moderner-cv` package is resolved client-side by Typst's package manager on first compile. No server-side dependency
 - `cv.typ.j2` includes the `_preamble.typ.j2` and `_work_entry.typ.j2` partials
 

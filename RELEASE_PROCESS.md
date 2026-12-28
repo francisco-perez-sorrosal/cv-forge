@@ -20,7 +20,7 @@ scripts/release.sh patch --dry-run # preview only
 
 1. **Validates** the working tree is clean
 2. **Bumps** `pyproject.toml`'s `[project].version`
-3. **Propagates** the version into both `plugin.json` files (consumer + maintainer plugins)
+3. **Propagates** the version into both `plugin.json` files (consumer + maintainer plugins) and `server.json` (the MCP registry listing)
 4. **Commits** the version changes
 5. **Tags** the commit as `v<version>` (e.g., `v0.0.6`)
 6. **Re-points** the moving `v<MAJOR>` alias (e.g., `v0`) to the new tag
@@ -37,9 +37,9 @@ If you prefer not to use `release.sh`:
 
 ```bash
 # 1. Edit pyproject.toml and update [project].version
-# 2. Manually edit both plugin.json files
+# 2. Manually edit both plugin.json files and server.json
 # 3. Commit
-git add pyproject.toml plugins/cv/.claude-plugin/plugin.json plugins/cv-forge/.claude-plugin/plugin.json
+git add pyproject.toml plugins/cv/.claude-plugin/plugin.json plugins/cv-forge/.claude-plugin/plugin.json server.json
 git commit -m "chore(release): 0.0.6"
 
 # 4. Tag
@@ -60,6 +60,13 @@ When a `v*` tag is pushed, `.github/workflows/deploy-mcp.yml` automatically:
 4. Uploads the bundle to Wasmer Edge app `fps-cv-mcp`
 5. Polls `/healthz` to verify the server is live
 6. Reports success or failure
+7. Publishes `server.json` to the official MCP registry as `io.github.francisco-perez-sorrosal/cv` and marks the earlier versions deprecated (job `registry`)
+
+The registry job needs no secret: `mcp-publisher login github-oidc` uses the workflow's own identity. The listing holds the server's address, not a copy of the CV, so publishing a new CV does not require a new listing. Check it with:
+
+```bash
+curl -s "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.francisco-perez-sorrosal%2Fcv/versions/latest"
+```
 
 **Requirements:**
 - `WASMER_TOKEN` secret must be set in this repo's GitHub Settings > Secrets and variables > Actions
@@ -227,7 +234,7 @@ This triggers a new publish with the reverted data.
 
 | Tag pattern | Repository | Workflow triggered | Result |
 |-------------|------------|-------------------|--------|
-| `vX.Y.Z` (SemVer) | `cv-forge` | `.github/workflows/deploy-mcp.yml` | Builds and deploys the MCP server to `fps-cv-mcp` Wasmer app |
+| `vX.Y.Z` (SemVer) | `cv-forge` | `.github/workflows/deploy-mcp.yml` | Builds and deploys the MCP server to `fps-cv-mcp` Wasmer app, then updates the MCP registry listing |
 | `v<MAJOR>` alias | `cv-forge` | None — consumed by the `cv` plugin and marketplace only | Points to the latest `vX.Y.Z` release; no workflow trigger |
 | `YYYY.MM.DD[.N]` (CalVer) | `cv` | `.github/workflows/publish.yml` (calls `cv-forge`'s reusable workflow) | Renders CV in all formats, publishes eight release assets, deploys HTML to `fps-cv` Wasmer app |
 

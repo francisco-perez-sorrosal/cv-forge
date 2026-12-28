@@ -133,9 +133,11 @@ fi
 
 info "Version: $CURRENT_VERSION -> $NEW_VERSION (tag $TAG, alias $MAJOR_ALIAS)"
 
-PLUGIN_MANIFESTS=(
+# server.json is the MCP registry listing, which deploy-mcp.yml publishes.
+VERSIONED_MANIFESTS=(
     "plugins/cv/.claude-plugin/plugin.json"
     "plugins/cv-forge/.claude-plugin/plugin.json"
+    "server.json"
 )
 
 # ---- Dry run: report and stop -----------------------------------------------
@@ -143,11 +145,11 @@ PLUGIN_MANIFESTS=(
 if [ "$DRY_RUN" -eq 1 ]; then
     info "[DRY RUN] Would write version=\"$NEW_VERSION\" to: pyproject.toml"
     info "[DRY RUN] Would write __version__=\"$NEW_VERSION\" to: src/cv_forge/__init__.py"
-    for manifest in "${PLUGIN_MANIFESTS[@]}"; do
+    for manifest in "${VERSIONED_MANIFESTS[@]}"; do
         info "[DRY RUN] Would set \"version\": \"$NEW_VERSION\" in: $manifest"
     done
     info "[DRY RUN] Would run: pixi install (refreshes pixi.lock's own cv-forge version entry)"
-    info "[DRY RUN] Would run: git add pyproject.toml pixi.lock ${PLUGIN_MANIFESTS[*]}"
+    info "[DRY RUN] Would run: git add pyproject.toml pixi.lock ${VERSIONED_MANIFESTS[*]}"
     info "[DRY RUN] Would run: git commit -m \"chore(release): $TAG\""
     info "[DRY RUN] Would run: git tag $TAG"
     info "[DRY RUN] Would run: git tag -f $MAJOR_ALIAS $TAG"
@@ -200,9 +202,9 @@ with open(path, "w") as f:
     f.write(new_content)
 PY
 
-# ---- Write version into both plugin manifests, right after "name" ----------
+# ---- Write version into the plugin manifests and the registry listing -------
 
-for manifest in "${PLUGIN_MANIFESTS[@]}"; do
+for manifest in "${VERSIONED_MANIFESTS[@]}"; do
     info "Updating $manifest..."
     # A text-line edit, not a json.load/json.dump round-trip: dumping with
     # indent=2 also expands short inline arrays (keywords, skills) onto
@@ -246,7 +248,7 @@ pixi install >/dev/null || error "pixi install failed while refreshing pixi.lock
 # ---- Commit, tag, push -------------------------------------------------------
 
 info "Committing version bump..."
-git add pyproject.toml pixi.lock "$PACKAGE_INIT" "${PLUGIN_MANIFESTS[@]}"
+git add pyproject.toml pixi.lock "$PACKAGE_INIT" "${VERSIONED_MANIFESTS[@]}"
 git commit -m "chore(release): $TAG"
 
 info "Tagging $TAG and re-pointing $MAJOR_ALIAS..."
