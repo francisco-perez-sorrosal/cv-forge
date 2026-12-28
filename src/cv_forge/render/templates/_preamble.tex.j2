@@ -51,8 +51,12 @@
 {% if address_lines %}
 \address{{ "{" }}{{ address_lines | map("latex_escape") | join("}{") }}{{ "}" }}
 {% endif %}
-\phone[mobile]{Ask through LinkedIn}
+{% if contact_link %}
+{# moderncv links whatever \email holds to "mailto:". The stand-in is not an
+   address, so the line links to the profile a reader can write to. #}
+\renewcommand*{\emaillink}[2][]{\href{{ "{" }}{{ contact_link | latex_url }}{{ "}" }}{% raw %}{#2}{% endraw %}}
 \email{{ "{" }}{{ contact_stand_in | latex_escape }}{{ "}" }}
+{% endif %}
 {% for p in resume.personal_info.profiles %}
 {% if p.network == "LinkedIn" and p.username %}
 \social[linkedin]{{ "{" }}{{ p.username | latex_escape }}{{ "}" }}

@@ -252,6 +252,23 @@ class TestDocumentHeader:
             r"\email{Ask me}"
         ]
 
+    def test_ask_me_links_to_the_profile_and_not_to_an_address(self, minimal_store):
+        source = render_latex(minimal_store)
+        assert _lines_starting_with(r"\renewcommand*{\emaillink}", source) == [
+            r"\renewcommand*{\emaillink}[2][]{\href{https://linkedin.com/in/test}{#2}}"
+        ]
+
+    def test_header_has_no_phone_line(self, minimal_store):
+        assert _lines_starting_with(r"\phone", render_latex(minimal_store)) == []
+
+    def test_no_contact_line_without_a_profile_to_write_to(
+        self, minimal_resume, minimal_semantics
+    ):
+        source = _latex_with_personal_info(
+            minimal_resume, minimal_semantics, profiles=[]
+        )
+        assert _lines_starting_with(r"\email", source) == []
+
     @pytest.mark.parametrize("variant", LATEX_VARIANTS)
     def test_email_address_stays_out_of_the_document(self, variant, minimal_store):
         assert "test@example.com" not in _latex_sources(minimal_store)[variant]

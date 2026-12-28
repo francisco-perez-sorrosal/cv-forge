@@ -53,7 +53,9 @@ class TestRenderMarkdown:
 
     def test_ask_me_stands_in_for_the_email_address(self, minimal_store):
         # The stand-in closes the contact line.
-        assert "Ask me\n" in render_markdown(minimal_store)
+        assert "[Ask me](https://linkedin.com/in/test)\n" in render_markdown(
+            minimal_store
+        )
 
 
 # --- render_latex ---

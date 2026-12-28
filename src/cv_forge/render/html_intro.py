@@ -204,11 +204,18 @@ def _place_fact(info: PersonalInfo) -> Fact | None:
 
 
 def _contact_fact(info: PersonalInfo, stand_in: str) -> Fact | None:
-    """The stand-in where an address or number would be, linked to a profile if any."""
-    if not (info.email or info.phone):
-        return None
-    profile = next((p for p in info.profiles if p.network == CONTACT_NETWORK), None)
-    return Fact(label="Contact", text=stand_in, url=profile.url if profile else "")
+    """The stand-in where an address would be, linked to where a reader can write."""
+    link = contact_link(info)
+    return Fact(label="Contact", text=stand_in, url=link) if link else None
+
+
+def contact_link(info: PersonalInfo) -> str:
+    """Address of the profile a reader can write to, or '' when the data has none.
+
+    It does not depend on the data holding an email address or a phone number:
+    neither is shown, and neither needs to be there.
+    """
+    return next((p.url for p in info.profiles if p.network == CONTACT_NETWORK), "")
 
 
 # --- Key figures ---

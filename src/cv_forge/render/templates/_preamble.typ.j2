@@ -10,10 +10,12 @@
   name: [{{ resume.personal_info.name | typst_escape }}],
   subtitle: [{{ resume.personal_info.label | typst_escape }}],
   social: (
-{# The email address stays out of the document: "Ask me" stands in for it and links to the LinkedIn profile. #}
+{# No address in the document: "Ask me" links to the profile a reader can write to. #}
+{% if contact_link %}
+    contact: ("envelope", "{{ contact_link | typst_string }}", "{{ contact_stand_in | typst_string }}"),
+{% endif %}
 {% for p in resume.personal_info.profiles %}
 {% if p.network == "LinkedIn" and p.username %}
-    contact: ("envelope", "https://linkedin.com/in/{{ p.username | typst_string }}", "{{ contact_stand_in | typst_string }}"),
     linkedin: "{{ p.username | typst_string }}",
 {% elif p.network == "GitHub" and p.username %}
     github: "{{ p.username | typst_string }}",

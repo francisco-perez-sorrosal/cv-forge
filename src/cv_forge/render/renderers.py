@@ -16,7 +16,7 @@ from jinja2 import Environment, FileSystemLoader
 from cv_forge.data.store import ResumeStore
 from cv_forge.models.resume import InstitutionType, Location, Resume, WorkEntry
 from cv_forge.models.tailoring import TailoringSpec
-from cv_forge.render import html_overview, html_text
+from cv_forge.render import html_intro, html_overview, html_text
 from cv_forge.render.dates import MONTH_NAMES as _MONTH_NAMES
 from cv_forge.render.dates import parse_date as _parse_date
 from cv_forge.render.escaping import (
@@ -143,8 +143,9 @@ def _template_context(store: ResumeStore, enrich: bool) -> dict:
         if b.location.region:
             loc += f", {b.location.region}"
         contact_parts.append(loc)
-    if b.email or b.phone:
-        contact_parts.append(CONTACT_STAND_IN)
+    contact_link = html_intro.contact_link(b)
+    if contact_link:
+        contact_parts.append(f"[{CONTACT_STAND_IN}]({contact_link})")
 
     profile_links = [f"[{p.network}]({p.url})" for p in b.profiles if p.url]
 
@@ -167,6 +168,7 @@ def _template_context(store: ResumeStore, enrich: bool) -> dict:
         "total_citations": total_citations,
         "contact_parts": contact_parts,
         "contact_stand_in": CONTACT_STAND_IN,
+        "contact_link": contact_link,
         "profile_links": profile_links,
         "project_links": project_links,
         "skill_levels": skill_levels,

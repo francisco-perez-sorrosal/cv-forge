@@ -450,7 +450,11 @@ class TestCallContractOnFixtureData(CallContract):
                 "url": "https://example.com/",
                 "profiles": [
                     Profile(network="GitHub", username="octo"),
-                    Profile(network="LinkedIn", username="octo-in"),
+                    Profile(
+                        network="LinkedIn",
+                        username="octo-in",
+                        url="https://linkedin.com/in/octo-in",
+                    ),
                 ],
             }
         )
