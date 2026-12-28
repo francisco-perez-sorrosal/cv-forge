@@ -506,8 +506,8 @@ packages:
   requires_python: '>=3.9,!=3.9.0,!=3.9.1'
 - pypi: .
   name: cv-forge
-  version: 1.0.17
-  sha256: 408ad3c1ccbbb95b70fb7dda3703a4e342599225f365488c55c924b701ffd7cb
+  version: 1.0.18
+  sha256: ab937b8a2c2111211a09ad473c9f6e687d246257c26540df591743ba772c8412
   requires_dist:
   - mcp>=2.2,<3
   - loguru>=0.7.3,<0.8
