@@ -1,5 +1,6 @@
 ---
-id: dec-draft-4b8e17c6
+id: dec-011
+draft_id: dec-draft-4b8e17c6
 title: Update citations from Google Scholar and patent statuses from Google Patents, on the maintainer's machine, before a release
 status: accepted
 category: architectural
