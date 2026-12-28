@@ -489,6 +489,42 @@ class TestCallContractOnFixtureData(CallContract):
         assert nested == references
 
 
+class TestHeaderIcons:
+    def test_icons_are_drawn_where_no_icon_font_is_installed(
+        self, minimal_resume, minimal_semantics, tmp_path, typst_package_cache
+    ):
+        # The compiler ignores system fonts here, as on a machine without Font
+        # Awesome, where an icon left as a character prints an empty box.
+        personal_info = minimal_resume.personal_info.model_copy(
+            update={
+                "url": "https://example.com/",
+                "profiles": [
+                    Profile(network="GitHub", username="octo"),
+                    Profile(
+                        network="LinkedIn",
+                        username="octo-in",
+                        url="https://linkedin.com/in/octo-in",
+                    ),
+                ],
+            }
+        )
+        resume = minimal_resume.model_copy(update={"personal_info": personal_info})
+        source = tmp_path / "cv.typ"
+        source.write_text(render_typst(ResumeStore(resume, minimal_semantics)))
+
+        result = _run_typst(
+            "compile",
+            [str(source), str(tmp_path / "page-{p}.svg")],
+            tmp_path,
+            typst_package_cache,
+        )
+
+        assert result.returncode == 0, result.stderr
+        first_page = (tmp_path / "page-1.svg").read_text(encoding="utf-8")
+        contact_github_linkedin_homepage = 4
+        assert first_page.count("<image") == contact_github_linkedin_homepage
+
+
 class TestCallContractOnFullyPopulatedData(CallContract):
     """Fills the optional sections and fields the minimal fixture leaves empty."""
 
