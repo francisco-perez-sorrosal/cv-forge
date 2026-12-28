@@ -24,7 +24,7 @@ src/cv_forge/
   render/          # Jinja2 renderers and templates (markdown, LaTeX, HTML, Typst)
   data/            # Data loading and refresh (snapshot, provider, release fetching)
   mcp/             # MCP server, resources, tools, ASGI app
-  cli/             # Console script: render, validate, export-schemas, fetch-snapshot, serve
+  cli/             # Console script: render, validate, update-data, export-schemas, fetch-snapshot, serve
   prompts/         # YAML prompt templates
 plugins/cv/        # Consumer plugin: MCP declaration + skills
 plugins/cv-forge/  # Maintainer plugin: edit, publish, deploy skills
@@ -77,6 +77,27 @@ pixi run cv-forge validate --data-dir <path>
 Validates `resume.yaml` and `resume-semantics.yaml` against the generated schemas and enforces cross-references (entry IDs, topic names, relationship targets).
 
 **Exit codes:** 0 = valid, 1 = invalid
+
+### Update Citations and Patents
+
+Bring the citation counts and patent statuses of a data directory up to date before a release.
+
+```bash
+pixi run cv-forge update-data --data-dir <path> --check   # say what is out of date
+pixi run cv-forge update-data --data-dir <path>           # write it
+```
+
+- **Citation counts** come from the Google Scholar profile that `personal_info.profiles` links to. A paper is matched by its published title. Sentences do not type a count: they write `{citations:<publication id>}` and the number is filled in when the data is loaded.
+- **Patent status** comes from Google Patents, at the address in the patent's `url`. When an application was granted, its number, year, status and `url` become those of the patent. For a new application, set `url` to the page of its publication, such as `https://patents.google.com/patent/US20240045911A1/en`.
+- The command also lists what it could not match and what the Scholar profile has and the data does not. It adds no paper or patent by itself.
+
+Google Scholar often refuses programs (HTTP 429). The command then changes nothing. Open the address it prints in a browser, save the page and pass it:
+
+```bash
+pixi run cv-forge update-data --data-dir <path> --scholar-page ~/Downloads/profile.html
+```
+
+**Exit codes:** 0 = up to date or updated, 1 = a page could not be read, 2 = no data directory, 4 = out of date (`--check`)
 
 ### Export Schemas
 

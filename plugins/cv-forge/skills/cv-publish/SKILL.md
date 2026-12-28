@@ -9,7 +9,7 @@ description: >
   Also handles a re-render of an existing tag (no data change) via the
   optional [tag] argument.
 argument-hint: "[tag]"
-allowed-tools: "Read, Bash(git status:*), Bash(git fetch:*), Bash(git tag:*), Bash(git push:*), Bash(gh workflow run:*), Bash(gh run list:*), Bash(gh run watch:*), Bash(gh release view:*), Bash(curl:*)"
+allowed-tools: "Read, Bash(cv-forge:*), Bash(pixi run:*), Bash(open:*), Bash(git status:*), Bash(git fetch:*), Bash(git diff:*), Bash(git add:*), Bash(git commit:*), Bash(git tag:*), Bash(git push:*), Bash(gh workflow run:*), Bash(gh run list:*), Bash(gh run watch:*), Bash(gh release view:*), Bash(curl:*)"
 disable-model-invocation: true
 ---
 
@@ -40,9 +40,23 @@ same error shape `cv-data-edit` uses for `cv_repo_path`.
    status` (`main` == `origin/main`), propose today's `YYYY.MM.DD` tag
    (`git tag -l '<date>*'` decides whether to append `.1`, `.2`, ...),
    `gh auth status` (report the logged-in login).
-2. **Confirm** -- the one gate, before anything is pushed: `Push it?
-   [y/N]`. On anything but `y`, stop with nothing changed.
-3. **Push** -- `git tag <tag> && git push origin <tag>`.
+   Then the public record: `cv-forge update-data --check --data-dir
+   <cv_repo_path>/cv-data` (resolve `cv-forge` as `cv-data-edit` does).
+   - Exit 0: citation counts and patent statuses are current.
+   - Exit 4: show every line it prints. They become part of the release.
+   - Exit 1: Google Scholar often refuses programs. `open` the address in the
+     message, ask the maintainer to save the page and run again with
+     `--scholar-page <file>`. Never try to get past the refusal. If they
+     would rather publish without it, say that the counts were not checked.
+   Repeat what it lists under "Needs a look" and "not in the data": those
+   need the maintainer, and nothing adds them.
+2. **Confirm** -- the one gate, before anything is changed or pushed: `Push
+   it? [y/N]`, naming the data commit too when there is one. On anything but
+   `y`, stop with nothing changed.
+3. **Push** -- when the data was out of date, first run `update-data` without
+   `--check`, `cv-forge validate`, show `git diff`, commit the changed files as
+   `data: Update citations and patent statuses` and `git push origin main`.
+   Then `git tag <tag> && git push origin <tag>`.
 4. **Poll for the run** -- `gh run list --repo francisco-perez-sorrosal/cv
    --workflow publish.yml --limit 1 --json databaseId,createdAt`, retried
    every few seconds for up to 60 s (a tag push returns no run id). If
@@ -66,6 +80,7 @@ Display shape (adapt values, keep the structure):
   Preflight · cv @ /Users/fperez/dev/cv
     ✓ working tree clean        ✓ main == origin/main
     ✓ tag 2026.09.13 is free    ✓ gh auth: fperezsorrosal
+    ✓ citations and patents up to date
   Proposed tag  2026.09.13      (CalVer, today, no same-day release exists)
   Push it? [y/N]
   ✓ pushed · publish.yml run 18234567 picked up after 6 s

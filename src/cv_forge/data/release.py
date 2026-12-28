@@ -135,7 +135,7 @@ RELEASE_MANIFEST_ASSET = "release.json"
 
 
 @lru_cache(maxsize=1)
-def _ca_context() -> ssl.SSLContext:
+def ca_context() -> ssl.SSLContext:
     """TLS context verifying against certifi's bundle.
 
     httpx2's default is the OS trust store (via truststore); the WASIX image
@@ -204,7 +204,7 @@ class GitHubReleaseFetcher:
             async with httpx2.AsyncClient(
                 timeout=self._timeout,
                 follow_redirects=True,
-                verify=_ca_context(),
+                verify=ca_context(),
             ) as client:
                 response = await client.get(url)
         except httpx2.TimeoutException as exc:

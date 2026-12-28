@@ -6,10 +6,16 @@ path" is unrepresentable. `CvDataSnapshot.parse()` is the only constructor
 that accepts raw bytes: it validates through the Pydantic models and raises
 before any instance exists, so no partially-parsed snapshot can exist
 either.
+
+A sentence in the data that states a paper's citation count names the paper,
+`{citations:<publication id>}`, and `parse()` writes the number in. The count
+is stored once, so no sentence can state an old one or another paper's.
 """
 
 from __future__ import annotations
 
+import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,6 +24,8 @@ import yaml
 
 from cv_forge.models.resume import Resume
 from cv_forge.models.semantics import SemanticOverlay
+
+_CITATIONS_OF = re.compile(r"\{citations:([^{}]*)\}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,8 +82,11 @@ class CvDataSnapshot:
         `semantics_bytes=None` yields an empty `SemanticOverlay`, matching
         "no semantic overlay found" for the optional file.
         """
-        resume = Resume.model_validate(yaml.safe_load(resume_bytes))
-        semantics = _parse_semantics(semantics_bytes)
+        raw = yaml.safe_load(resume_bytes)
+        publications = Resume.model_validate(raw).publications
+        counts = {publication.id: publication.citations for publication in publications}
+        resume = Resume.model_validate(_with_citations(raw, counts))
+        semantics = _parse_semantics(semantics_bytes, counts)
         return cls(
             resume=resume,
             semantics=semantics,
@@ -84,8 +95,27 @@ class CvDataSnapshot:
         )
 
 
-def _parse_semantics(semantics_bytes: bytes | None) -> SemanticOverlay:
+def _with_citations(value: object, counts: Mapping[str, int]) -> object:
+    """*value*, from a YAML file, with each paper's count where it is named."""
+    if isinstance(value, dict):
+        return {key: _with_citations(item, counts) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_with_citations(item, counts) for item in value]
+    if not isinstance(value, str):
+        return value
+
+    def count(reference: re.Match[str]) -> str:
+        if reference[1] not in counts:
+            raise ValueError(f"{reference[0]} names no publication of the resume")
+        return str(counts[reference[1]])
+
+    return _CITATIONS_OF.sub(count, value)
+
+
+def _parse_semantics(
+    semantics_bytes: bytes | None, counts: Mapping[str, int]
+) -> SemanticOverlay:
     if semantics_bytes is None:
         return SemanticOverlay()
-    raw = yaml.safe_load(semantics_bytes)
+    raw = _with_citations(yaml.safe_load(semantics_bytes), counts)
     return SemanticOverlay.model_validate(raw) if raw else SemanticOverlay()

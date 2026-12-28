@@ -1,6 +1,6 @@
 """Tests for CvDataSnapshot and the DataOrigin sum type -- parse-boundary invariants.
 
-Derived from SYSTEMS_PLAN.md § Architecture -> Data Structures (Invariant I1: a
+The invariant (a
 snapshot is always fully parsed and validated; `parse()` is the only boundary
 constructor) and the `DataOrigin` sum-type shape (`LocalDir | ReleaseAssets |
 BakedSnapshot`, mutually exclusive, no nullable-field combos). Written before
@@ -91,6 +91,39 @@ class TestParseBoundary:
 
 
 # --- DataOrigin sum type -- mutually exclusive variants ---
+
+
+class TestCitationsInSentences:
+    RESUME = b"""
+personal_info: {name: Test Candidate}
+publications:
+  - {id: pub-cogs-2010, name: Cogs, citations: 12}
+work:
+  - id: work-1
+    institution_id: inst-1
+    position: Engineer
+    start_date: "2010"
+    highlights: ["Cogs (Conf 2010, {citations:pub-cogs-2010} Citations)"]
+"""
+
+    def _parse(self, semantics: bytes, tmp_path):
+        return CvDataSnapshot.parse(self.RESUME, semantics, LocalDir(path=tmp_path))
+
+    def test_the_count_of_the_named_paper_is_written_in(self, tmp_path):
+        semantics = b"""
+relationships:
+  - sourceId: work-1
+    targetId: pub-cogs-2010
+    type: published-as
+    description: Cogs ({citations:pub-cogs-2010} citations)
+"""
+        snapshot = self._parse(semantics, tmp_path)
+        assert snapshot.resume.work[0].highlights == ["Cogs (Conf 2010, 12 Citations)"]
+        assert snapshot.semantics.relationships[0].description == "Cogs (12 citations)"
+
+    def test_a_paper_that_does_not_exist_is_an_error(self, tmp_path):
+        with pytest.raises(ValueError, match="pub-gone"):
+            self._parse(b"x: '{citations:pub-gone}'", tmp_path)
 
 
 class TestDataOriginVariants:

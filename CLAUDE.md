@@ -42,6 +42,7 @@ Each subcommand supports `--help` and `--json` for machine-readable output (wher
 
 - `render -f <fmt|all> [-o <dir>] --data-dir <dir> [--release-tag <tag>]` — Render CV data to markdown, LaTeX, HTML, Typst, or PDF. PDF requires `latexmk`. `--release-tag` embeds the tag in the HTML output only (`<meta name="cv-release-tag">`).
 - `validate --data-dir <dir>` — Check data directory against schemas and cross-references.
+- `update-data --data-dir <dir> [--check] [--scholar-page <file>]` — Bring citation counts (Google Scholar) and patent statuses (Google Patents) up to date in `resume.yaml`. Run it before a CV release.
 - `export-schemas` — Generate `schemas/*.schema.json` from Pydantic models.
 - `fetch-snapshot [--tag <release-tag>] [--output <dir>]` — Download a GitHub Release snapshot into a directory.
 - `serve [--transport stdio|http] [--port <port>]` — Run the MCP server locally. Bind host comes from the `HOST` env var (default `0.0.0.0`), not a flag.
@@ -66,6 +67,8 @@ Version is the single source of truth in `pyproject.toml`; `release.sh` propagat
 ## Data Layer and MCP Server
 
 **Data flow:** The MCP server loads CV data from GitHub Release assets (baked snapshot at startup, refreshed every 15 minutes). Override via `CV_DATA_DIR` environment variable to load from a local directory instead (useful for local development). When both a release snapshot and a local directory are available, the release snapshot takes precedence.
+
+**Public record:** `cv-forge update-data` edits single values of the YAML text in place (`data/update.py`) from what two public pages say (`data/public_record.py`). A paper is matched by its exact published title, ignoring case and punctuation; a patent is read at its own `url`, its Google Patents page. A sentence in the data that states a count writes `{citations:<publication id>}`; `CvDataSnapshot.parse` puts the number in, so counts are stored once. Scholar is not used for patent status because it lags grants by months. Scholar often refuses programs with HTTP 429: never disguise the client to get past it, pass a page saved from a browser with `--scholar-page`.
 
 **Environment variables** (all optional):
 - `CV_DATA_DIR` — Path to a local cv-data directory (defaults to sibling `cv-data/` directory at startup if present).

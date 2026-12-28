@@ -58,6 +58,11 @@ because `cv-forge` could not be found -- never skip it silently.
   `cv-forge validate` checks this (`xref.unknown_institution`, with a
   did-you-mean hint) -- the fallback `check-jsonschema` path does **not**,
   since JSON Schema has no foreign-key concept.
+- **Papers and patents**: write a paper's title exactly as published, since
+  `cv-forge update-data` finds its citation count by that title. Give a patent
+  the address of its Google Patents page as `url`; its status is read there.
+  Run `cv-forge update-data` for the numbers instead of typing them. In a
+  sentence, write `{citations:<publication id>}` where the count goes.
 - **Chronological order**: within `work`/`education`/`certificates`, most
   recent entry first.
 - **Date shape**: `start_date`/`end_date` on `work`, `education`,

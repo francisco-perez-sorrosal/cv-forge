@@ -135,6 +135,12 @@ The `cv` data repository uses **Calendar Versioning** (CalVer: `YYYY.MM.DD`). Re
 
 ### Workflow
 
+Before tagging, update the citation counts and patent statuses, review the diff and commit it in the `cv` repo. Publishing renders the data as it is in the tag: the workflow does not look anything up.
+
+```bash
+pixi run cv-forge update-data --data-dir ../cv/cv-data
+```
+
 1. **Tag a release in the `cv` repo:**
    ```bash
    git tag 2026.09.14

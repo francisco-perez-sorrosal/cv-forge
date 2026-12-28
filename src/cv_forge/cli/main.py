@@ -7,10 +7,8 @@ console script -- get an integer exit code either way. `argparse`'s own error
 paths (`--help`, `--version`, bad `choices`) still raise `SystemExit`; `main`
 is the only place that catches it and turns it back into a return value.
 
-Five real commands (`render`, `validate`, `export-schemas`, `fetch-snapshot`,
-`serve`) -- this module implements `render` and
-registers the other four as stubs that exit 2, so `--help` already shows the
-full grammar (M1.14/M1.16 fill the stub bodies in).
+Six commands: `render`, `validate`, `update-data`, `export-schemas`,
+`fetch-snapshot` and `serve`.
 
 No walk-up discovery: the old `PROJECT_ROOT = Path(__file__).parent.parent`
 pattern is retired, not relocated (§1.2). A data directory is named
@@ -33,7 +31,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from starlette.types import ASGIApp
@@ -46,8 +44,20 @@ from cv_forge.data.bootstrap import (
     describe_startup_error,
     load_snapshot_or_raise,
 )
-from cv_forge.data.local import LocalDataDirError, load_local_dir
+from cv_forge.data.local import (
+    RESUME_FILENAME,
+    SEMANTICS_FILENAME,
+    LocalDataDirError,
+    load_local_dir,
+)
 from cv_forge.data.provider import CvDataProvider, ReleaseFetcher
+from cv_forge.data.public_record import (
+    PageRefusedError,
+    PublicRecordError,
+    fetch_page,
+    parse_scholar_profile,
+    scholar_profile_url,
+)
 from cv_forge.data.release import (
     DEFAULT_CV_REPO,
     ArtifactUnavailable,
@@ -56,6 +66,7 @@ from cv_forge.data.release import (
 )
 from cv_forge.data.snapshot import DataOrigin, LocalDir
 from cv_forge.data.store import ResumeStore
+from cv_forge.data.update import DataUpdate, plan_update, read_patent_records
 from cv_forge.models.resume import Resume
 from cv_forge.models.semantics import SemanticOverlay
 from cv_forge.models.validation import Finding, validate_resume
@@ -85,6 +96,8 @@ EXAMPLES
   cv-forge render -f all --data-dir ../cv/cv-data -o ./out --json
   # Check data before opening a PR (same findings as the cv PR gate)
   cv-forge validate --data-dir ../cv/cv-data
+  # Before a release: the latest citation counts and patent statuses
+  cv-forge update-data --data-dir ../cv/cv-data
 """
 
 _TOP_LEVEL_HELP = (
@@ -198,6 +211,27 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     validate_parser.add_argument("--data-dir", default=None, metavar="DIR")
     validate_parser.set_defaults(func=_cmd_validate)
+
+    update_data_parser = subparsers.add_parser(
+        "update-data",
+        help="Update citation counts (Google Scholar) and patent statuses "
+        "(Google Patents) in a data directory",
+        parents=[common],
+    )
+    update_data_parser.add_argument("--data-dir", default=None, metavar="DIR")
+    update_data_parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Say what is out of date and exit 4 if anything is; write nothing",
+    )
+    update_data_parser.add_argument(
+        "--scholar-page",
+        default=None,
+        metavar="FILE",
+        help="Read the Scholar profile from a page saved from a browser, for "
+        "when Scholar turns the request away",
+    )
+    update_data_parser.set_defaults(func=_cmd_update_data)
 
     export_schemas_parser = subparsers.add_parser(
         "export-schemas",
@@ -535,6 +569,91 @@ def _print_validate_findings(findings: list[Finding]) -> None:
         "  To fix:  edit the fields above, then  cv-forge validate --data-dir <dir>",
         file=sys.stderr,
     )
+
+
+# --- update-data ---
+
+
+def _cmd_update_data(args: argparse.Namespace) -> int:
+    data_dir = args.data_dir or os.environ.get("CV_DATA_DIR")
+    if not data_dir:
+        _print_no_data_dir_error()
+        return 2
+    try:
+        snapshot = load_local_dir(Path(data_dir))
+    except LocalDataDirError as exc:
+        print(f"cv-forge: {exc}", file=sys.stderr)
+        return 2
+
+    paths = {
+        name: Path(data_dir) / name
+        for name in (RESUME_FILENAME, SEMANTICS_FILENAME)
+        if (Path(data_dir) / name).is_file()
+    }
+    try:
+        page = (
+            Path(args.scholar_page).read_bytes()
+            if args.scholar_page
+            else fetch_page(scholar_profile_url(snapshot.resume))
+        )
+        works = parse_scholar_profile(page)
+        patents = read_patent_records(snapshot.resume)
+    except (PublicRecordError, OSError) as exc:
+        _print_public_record_error(exc)
+        return 1
+
+    update = plan_update(
+        {name: path.read_bytes().decode() for name, path in paths.items()},
+        works,
+        patents,
+    )
+    outdated = bool(update.changes)
+    if outdated and not args.check:
+        paths[RESUME_FILENAME].write_bytes(update.resume_text.encode())
+
+    if args.json:
+        _print_json_envelope(
+            "update-data",
+            _origin_kind(snapshot.origin),
+            [asdict(change) for change in update.changes],
+            status="failed" if args.check and outdated else "ok",
+            findings=[{"severity": "warning", "message": n} for n in update.notes],
+        )
+    else:
+        _print_data_update(update, written=not args.check)
+    return 4 if args.check and outdated else 0
+
+
+def _print_data_update(update: DataUpdate, *, written: bool) -> None:
+    if update.changes:
+        print("Updated:" if written else "Out of date:")
+        for change in update.changes:
+            print(f"  {change.entry_id}  {change.field}: {change.old} -> {change.new}")
+    elif update.notes:
+        print("Nothing to change, but not everything could be settled.")
+    else:
+        print("Citation counts and patent statuses are up to date.")
+    for heading, lines in (
+        ("Needs a look:", update.notes),
+        ("On Google Scholar and not in the data:", update.unlisted),
+    ):
+        if lines:
+            print("\n".join((heading, *(f"  {line}" for line in lines))))
+
+
+def _print_public_record_error(exc: Exception) -> None:
+    print(
+        f"cv-forge: the public record could not be read; nothing was changed.\n  {exc}",
+        file=sys.stderr,
+    )
+    if isinstance(exc, PageRefusedError):
+        print(
+            "  The site turned the request away. To fix:  wait a few minutes and "
+            "try again,\n"
+            "    or, for Google Scholar, save your profile page from a browser and "
+            "pass it with  --scholar-page FILE",
+            file=sys.stderr,
+        )
 
 
 # --- export-schemas ---
