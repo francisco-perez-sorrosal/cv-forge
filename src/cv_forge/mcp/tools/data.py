@@ -96,8 +96,8 @@ def get_tailored_cv(
     tailoring_config: str = Field(
         description=(
             "JSON string of TailoringSpec. Controls section ordering, "
-            "entry emphasis (weight 0-2, 0=omit), profile override, "
-            "and page budget. See TailoringSpec schema for full field definitions."
+            "and which entries are left out (weight 0). See TailoringSpec schema "
+            "for full field definitions. profile_override is refused here."
         )
     ),
     format: Literal["latex", "typst"] = Field(
@@ -107,8 +107,8 @@ def get_tailored_cv(
 ) -> str:
     """Render a tailored CV from a TailoringSpec in LaTeX or Typst format.
 
-    The tailoring config controls section ordering, entry emphasis,
-    and profile override. Returns compilable source code.
+    The tailoring config selects and orders what the published CV says; it
+    cannot add text, so profile_override is refused. Returns compilable source.
     Use this tool after analyzing a job description to produce a targeted CV.
     """
     try:
@@ -116,6 +116,13 @@ def get_tailored_cv(
     except Exception as exc:
         schema = json.dumps(TailoringSpec.model_json_schema(), indent=2)
         return f"Invalid TailoringSpec: {exc}\n\nExpected JSON schema:\n{schema}"
+    # Anyone can call this server: text a caller wrote must not come back as
+    # the candidate's own CV.
+    if spec.profile_override:
+        raise ToolError(
+            "profile_override is not accepted: this server prints only what the "
+            "published CV says. Leave it empty; the published profile is used."
+        )
     store = get_store()
     logger.debug(f"Rendering tailored CV for '{spec.job_title}' at '{spec.company}'...")
     if format == "typst":

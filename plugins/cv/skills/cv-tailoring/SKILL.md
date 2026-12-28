@@ -57,7 +57,7 @@ Construct a `TailoringSpec` JSON from the Phase 2 analysis:
 - **`section_order`**: list of `SectionDirective` objects -- only include sections relevant to the target role; set `include: false` for irrelevant sections. Each has `section_name`, `include` (bool), and `position` (int, controls rendering order)
 - **`entry_emphasis`**: list of `EntryEmphasis` objects -- set `weight: 0` for entries that do not contribute to job fit (omitted from output), `weight: 1` for normal, `weight: 2` for highlighted. Each has `entry_id`, `weight`, and `reason`
 - **`keywords`**: list of `KeywordHighlight` objects with `term` and `weight` -- terms from the job description to emphasize in the CV
-- **`profile_override`**: tailored professional summary paragraph replacing the generic one (must use only existing CV content, rephrased for the role)
+- **`profile_override`**: leave it empty. The server refuses it, because it prints only what the published CV says
 - **`max_pages`**: 2 or 3 -- the page budget for the compiled CV
 - **`output_format`**: `"latex"` (default) or `"typst"`. Controls which template backend is used for rendering. LaTeX uses `moderncv`, Typst uses `moderner-cv`. Both produce compilable source for PDF generation
 
@@ -84,14 +84,14 @@ Construct a `TailoringSpec` JSON from the Phase 2 analysis:
 4. Check for errors:
    - **LaTeX**: read the `.log` file. On error: fix the LaTeX source, retry (max 2 retries)
    - **Typst**: errors are printed to stderr. On error: fix the `.typ` source, retry (max 2 retries)
-5. On success: verify page count is within `max_pages` budget. If over budget, reduce content (increase `weight: 0` entries or tighten `profile_override`) and recompile
+5. On success: verify page count is within `max_pages` budget. If over budget, reduce content (increase `weight: 0` entries) and recompile
 
 ### Step 6: Content Integrity Check
 
 Before delivering, verify:
 - No information was fabricated during transformation
 - All content in the rendered document exists in the original CV data
-- The `profile_override` only rephrases existing content, never invents claims
+- Nothing was added to the rendered document that the server did not print
 
 ### Step 7: Deliver Results
 

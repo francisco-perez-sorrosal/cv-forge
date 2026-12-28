@@ -83,7 +83,7 @@ Construct a TailoringSpec JSON object from the Phase 2 analysis:
 - `section_order`: Ordered list of sections to include. Each has `section_name`, `include` (true/false), `position` (0-indexed render order). Omit sections that add no value for this role.
 - `entry_emphasis`: Per-entry weight assignments. Use `weight: 0` to omit irrelevant entries. Use `weight: 2` to highlight the most relevant ones. Include `reason` for audit trail.
 - `keywords`: Job-relevant terms extracted from Phase 1 job deconstruction. Used as metadata for analysis and the markdown deliverable.
-- `profile_override`: Tailored professional summary rewritten from existing CV content (never fabricate).
+- `profile_override`: leave empty; the server refuses it and prints the published profile.
 - `max_pages`: Target page count (2 or 3). Use 2 for focused roles, 3 when broader experience is relevant.
 - `output_format`: `"latex"` (default) or `"typst"`. Choose based on user preference or tool availability. LaTeX produces a moderncv-styled PDF. Typst produces a moderner-cv-styled PDF with faster compilation.
 
@@ -110,7 +110,7 @@ Call `get_tailored_cv` with the TailoringSpec JSON. The tool returns compilable 
 Before delivering, verify:
 - No information was fabricated during transformation
 - All content in the rendered document exists in the original CV data
-- The profile_override only rephrases existing content
+- The profile is the published one, unchanged
 
 ## Deliverables Specification
 
