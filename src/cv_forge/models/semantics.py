@@ -288,3 +288,14 @@ class SemanticOverlay(BaseModel):
             if sp.entry_id:
                 ids.add(sp.entry_id)
         return ids
+
+    def all_referenced_topic_ids(self) -> set[str]:
+        """Collect all topic IDs the overlay uses, declared or not."""
+        return {
+            use.topic_id
+            for use in (
+                *(topic for ann in self.annotations for topic in ann.topics),
+                *self.temporal_relevance,
+                *self.skill_proficiency,
+            )
+        }

@@ -78,7 +78,11 @@ from cv_forge.data.update import DataUpdate, plan_update, read_patent_records
 from cv_forge.models.resume import Resume
 from cv_forge.models.semantics import SemanticOverlay
 from cv_forge.models.two_page import TwoPageSpec
-from cv_forge.models.validation import Finding, validate_resume
+from cv_forge.models.validation import (
+    Finding,
+    validate_overlay,
+    validate_resume,
+)
 from cv_forge.render.renderers import (
     CONTACT_STAND_IN,
     render_html,
@@ -599,6 +603,7 @@ def _cmd_validate(args: argparse.Namespace) -> int:
         return 2
 
     findings = validate_resume(snapshot.resume)
+    findings += validate_overlay(snapshot.resume, snapshot.semantics)
     if two_page := load_two_page_spec(Path(data_dir)):
         try:
             two_page_content(snapshot.resume, two_page, CONTACT_STAND_IN)

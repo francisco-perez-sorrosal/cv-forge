@@ -1,4 +1,4 @@
-"""Validation findings over a parsed `Resume`: cross-references and date shape.
+"""Validation findings over the parsed CV data: cross-references and date shape.
 
 Operates on already-parsed models, not raw YAML -- `CvDataSnapshot.parse()`
 (`cv_forge.data.snapshot`) is the boundary that turns bytes into typed
@@ -6,11 +6,11 @@ values; this module adds the invariants Pydantic's schema validation cannot
 express on its own:
 
 - **Cross-references** (`xref.*`): `institution_id` fields that name no
-  declared `Institution`. JSON Schema has no "foreign key" concept, so this
-  can only be checked once the whole document is parsed.
+  declared `Institution`, and overlay annotations that name no resume entry or
+  no topic of the taxonomy. JSON Schema has no "foreign key" concept, so these
+  can only be checked once the documents are parsed.
 - **Date shape** (`schema.*`): `start_date` on `work`/`education`/
-  `certificates` carries no Pydantic `pattern` constraint (see
-  `LEARNINGS.md` for why one isn't added at the model level -- `Conference`
+  `certificates` carries no Pydantic `pattern` constraint (`Conference`
   reuses the same field name for a different date grammar, so a single
   shared pattern would either under- or over-constrain one of the two
   families). This check restores the constraint at the layer that knows
@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from cv_forge.models.resume import Resume
+from cv_forge.models.semantics import SemanticOverlay
 
 Severity = Literal["error", "warning"]
 
@@ -71,6 +72,38 @@ def validate_resume(resume: Resume) -> list[Finding]:
             )
             findings.extend(_check_start_date_shape(section, index, entry))
     return findings
+
+
+def validate_overlay(resume: Resume, overlay: SemanticOverlay) -> list[Finding]:
+    """Entries and topics the overlay names that do not exist."""
+    entry_ids = resume.all_entry_ids()
+    topic_ids = {topic.id for topic in overlay.taxonomy.topics}
+    return [
+        *_unknown_names(
+            "entry", overlay.all_referenced_ids(), entry_ids, "a declared entry id"
+        ),
+        *_unknown_names(
+            "topic",
+            overlay.all_referenced_topic_ids(),
+            topic_ids,
+            "a topic of the taxonomy",
+        ),
+    ]
+
+
+def _unknown_names(
+    kind: Literal["entry", "topic"], named: set[str], known: set[str], expected: str
+) -> list[Finding]:
+    return [
+        Finding(
+            severity="error",
+            code=f"xref.unknown_{kind}",
+            pointer="/resume-semantics.yaml",
+            message=f'"{name}" is not {expected}',
+            hint=_did_you_mean(name, known),
+        )
+        for name in sorted(named - known)
+    ]
 
 
 def _sections_with_institution_refs(resume: Resume) -> list[tuple[str, list]]:
