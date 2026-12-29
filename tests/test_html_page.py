@@ -13,6 +13,7 @@ import re
 import pytest
 
 from cv_forge.data.store import ResumeStore
+from cv_forge.models.resume import Profile
 from cv_forge.render.renderers import render_html
 from tests.support.html_page import (
     ENTRY_LEVELS,
@@ -573,6 +574,41 @@ class TestFooter:
             if text_of(page, link) == "Test's structured CV data"
         ]
         assert sources == ["https://github.com/francisco-perez-sorrosal/cv"]
+
+
+class TestTwoPageCv:
+    @pytest.fixture
+    def page(self, minimal_resume, minimal_semantics) -> Page:
+        info = minimal_resume.personal_info
+        documents = [
+            Profile(network="CV PDF", url="https://example.com/cv.pdf"),
+            Profile(network="Two-page CV PDF", url="https://example.com/2.pdf"),
+        ]
+        resume = minimal_resume.model_copy(
+            update={
+                "personal_info": info.model_copy(
+                    update={"profiles": [*info.profiles, *documents]}
+                )
+            }
+        )
+        return parse_page(render_html(ResumeStore(resume, minimal_semantics)))
+
+    def test_short_cv_comes_first_and_the_full_one_second(self, page):
+        first, second, *_ = links_within(page, ".intro-links")
+        assert (text_of(page, first), first.attributes["href"]) == (
+            "Two-page CV",
+            "https://example.com/2.pdf",
+        )
+        assert text_of(page, second) == "Full CV as PDF"
+
+    def test_trail_opens_the_short_cv(self, page):
+        (pdf,) = matching(page, ".trail-pdf")
+        assert pdf.attributes["href"] == "https://example.com/2.pdf"
+        assert pdf.attributes["aria-label"] == "Two-page CV as PDF"
+
+    def test_documents_are_not_given_as_profiles_of_the_person(self, page):
+        same_as = structured_data(page)["mainEntity"]["sameAs"]
+        assert [url for url in same_as if url.endswith(".pdf")] == []
 
 
 # --- The page on the wire ---

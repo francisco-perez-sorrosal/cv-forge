@@ -9,10 +9,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import yaml
+
 from cv_forge.data.snapshot import CvDataSnapshot, LocalDir
+from cv_forge.models.two_page import TwoPageSpec
 
 RESUME_FILENAME = "resume.yaml"
 SEMANTICS_FILENAME = "resume-semantics.yaml"
+TWO_PAGE_FILENAME = "two-page.yaml"
 
 
 class LocalDataDirError(FileNotFoundError):
@@ -38,3 +42,15 @@ def load_local_dir(path: Path) -> CvDataSnapshot:
         semantics_bytes=semantics_bytes,
         origin=LocalDir(path=path),
     )
+
+
+def load_two_page_spec(path: Path) -> TwoPageSpec | None:
+    """What the two-page CV says, or None when the directory holds no such file.
+
+    Read only to render and validate: the server never needs it, so it is not
+    part of the snapshot.
+    """
+    spec_path = path / TWO_PAGE_FILENAME
+    if not spec_path.is_file():
+        return None
+    return TwoPageSpec.model_validate(yaml.safe_load(spec_path.read_bytes()))

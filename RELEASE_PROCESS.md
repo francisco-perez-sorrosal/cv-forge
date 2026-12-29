@@ -29,7 +29,7 @@ scripts/release.sh patch --dry-run # preview only
 The push to `origin` **triggers** `.github/workflows/deploy-mcp.yml`, which:
 - Builds the MCP server app for Wasmer Edge
 - Deploys to the `fps-cv-mcp` Wasmer Edge app
-- Publishes release assets (eight files)
+- Publishes release assets (nine files)
 
 ### Manual Workflow
 
@@ -90,17 +90,17 @@ The reusable publish workflow (`.github/workflows/publish.yml`, invoked by the `
 
 ### Release Assets
 
-The publish workflow (in the `cv` repository) generates eight stable assets under `releases/latest/download/`:
+The publish workflow (in the `cv` repository) generates nine stable assets under `releases/latest/download/`:
 
 | Asset | Format | Purpose |
 |-------|--------|---------|
-| `resume.md` | Markdown | Full CV for AI consumption |
-| `resume.tex` | LaTeX (moderncv) | Full CV for local compilation |
-| `resume.html` | HTML | Interactive CV for web browsers |
-| `resume.typst` | Typst (moderner-cv) | Full CV for Typst compilation |
-| `resume.pdf` | PDF | Compiled full CV |
-| `resume-tailored.tex` | LaTeX (tailored) | Tailored template (requires TailoringSpec) |
-| `resume-tailored.typst` | Typst (tailored) | Tailored template (requires TailoringSpec) |
+| `FranciscoPerezSorrosal_CV_2pages.pdf` | PDF | The two-page CV, linked first on the site |
+| `FranciscoPerezSorrosal_CV.pdf` | PDF | The full CV |
+| `FranciscoPerezSorrosal_CV.html` | HTML | The web page |
+| `FranciscoPerezSorrosal_CV.md` | Markdown | Full CV for AI consumption |
+| `FranciscoPerezSorrosal_CV.tex` | LaTeX (moderncv) | Full CV for local compilation |
+| `FranciscoPerezSorrosal_CV.typ` | Typst (moderner-cv) | Full CV for local compilation |
+| `resume.yaml`, `resume-semantics.yaml` | YAML | The data, as the MCP server reads it |
 | `release.json` | JSON | Release metadata and asset manifest |
 
 These assets are **stable and version-free** — they are always available under `releases/latest/download/`.
@@ -173,7 +173,7 @@ pixi run cv-forge update-data --data-dir ../cv/cv-data
    - Runs `cv-forge render -f all --release-tag <ref>` against `cv-data/` — the tag is embedded in the HTML output's `<meta name="cv-release-tag" content="<ref>">` and footer line
    - Compiles the PDF with `latexmk`
    - Builds `release.json` with asset hashes and URLs
-   - Uploads the eight assets to the GitHub Release
+   - Uploads the nine assets to the GitHub Release
    - Deploys the HTML site to Wasmer static site app `fps-cv`
    - Verifies the site is live by fetching `/` and asserting the `cv-release-tag` meta tag carries the pushed ref (REQ-06)
    - Fails unless all steps succeed
@@ -242,7 +242,7 @@ This triggers a new publish with the reverted data.
 |-------------|------------|-------------------|--------|
 | `vX.Y.Z` (SemVer) | `cv-forge` | `.github/workflows/deploy-mcp.yml` | Builds and deploys the MCP server to `fps-cv-mcp` Wasmer app, then updates the MCP registry listing |
 | `v<MAJOR>` alias | `cv-forge` | None — consumed by the `cv` plugin and marketplace only | Points to the latest `vX.Y.Z` release; no workflow trigger |
-| `YYYY.MM.DD[.N]` (CalVer) | `cv` | `.github/workflows/publish.yml` (calls `cv-forge`'s reusable workflow) | Renders CV in all formats, publishes eight release assets, deploys HTML to `fps-cv` Wasmer app |
+| `YYYY.MM.DD[.N]` (CalVer) | `cv` | `.github/workflows/publish.yml` (calls `cv-forge`'s reusable workflow) | Renders CV in all formats, publishes nine release assets, deploys HTML to `fps-cv` Wasmer app |
 
 **Note:** The `v1` alias (moving major version tag in `cv-forge`) is consumed by the consumer plugin's MCP URL and the publish workflow's reusable workflow reference (`@v1`). It is never a published release tag itself — only the latest `v1.x.x` SemVer release is deployed.
 
@@ -275,7 +275,7 @@ curl -s https://fps-cv.wasmer.app/ | head -20
 Verify GitHub Release assets are present:
 
 ```bash
-curl -I https://github.com/francisco-perez-sorrosal/cv/releases/latest/download/resume.pdf
+curl -I https://github.com/francisco-perez-sorrosal/cv/releases/latest/download/FranciscoPerezSorrosal_CV.pdf
 ```
 
 ## Troubleshooting

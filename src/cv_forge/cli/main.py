@@ -34,9 +34,15 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from pydantic import BaseModel
 from starlette.types import ASGIApp
 
 from cv_forge import __version__ as CV_FORGE_VERSION
+from cv_forge.cli.two_page_pdf import (
+    TYPST,
+    DoesNotFitError,
+    compile_two_page_pdf,
+)
 from cv_forge.data.bootstrap import (
     InvalidCvDataError,
     InvalidRefreshIntervalError,
@@ -47,8 +53,10 @@ from cv_forge.data.bootstrap import (
 from cv_forge.data.local import (
     RESUME_FILENAME,
     SEMANTICS_FILENAME,
+    TWO_PAGE_FILENAME,
     LocalDataDirError,
     load_local_dir,
+    load_two_page_spec,
 )
 from cv_forge.data.provider import CvDataProvider, ReleaseFetcher
 from cv_forge.data.public_record import (
@@ -69,23 +77,28 @@ from cv_forge.data.store import ResumeStore
 from cv_forge.data.update import DataUpdate, plan_update, read_patent_records
 from cv_forge.models.resume import Resume
 from cv_forge.models.semantics import SemanticOverlay
+from cv_forge.models.two_page import TwoPageSpec
 from cv_forge.models.validation import Finding, validate_resume
 from cv_forge.render.renderers import (
+    CONTACT_STAND_IN,
     render_html,
     render_latex,
     render_markdown,
     render_typst,
 )
+from cv_forge.render.two_page.content import TwoPageSpecError, two_page_content
 
 ASSET_STEM = "FranciscoPerezSorrosal_CV"
+TWO_PAGE_ASSET = f"{ASSET_STEM}_2pages.pdf"
 DEFAULT_RENDER_OUT = Path("rendered-cv")
 DEFAULT_SCHEMAS_OUT = Path("schemas")
 LATEXMK = "latexmk"
 JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
 FETCH_SNAPSHOT_ASSETS = ("resume.yaml", "resume-semantics.yaml", "release.json")
-_SCHEMA_FILES: dict[str, type[Resume] | type[SemanticOverlay]] = {
+_SCHEMA_FILES: dict[str, type[BaseModel]] = {
     "resume.schema.json": Resume,
     "semantics.schema.json": SemanticOverlay,
+    "two-page.schema.json": TwoPageSpec,
 }
 
 _EXAMPLES = """\
@@ -128,6 +141,9 @@ _FORMATS: dict[str, FormatSpec] = {
     "pdf": FormatSpec("pdf", render_latex, compiled=True),
 }
 ALL_FORMATS = ("md", "html", "tex", "typst", "pdf")
+# Not in the registry: it renders a selection the data directory may not hold,
+# so `all` includes it only when `two-page.yaml` is there.
+TWO_PAGE_FORMAT = "two-page"
 
 
 # --- Entry point ---
@@ -185,7 +201,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--format",
         required=True,
         metavar="FMT",
-        help="Comma list of formats (md,html,tex,typst,pdf) or 'all'",
+        help="Comma list of formats (md,html,tex,typst,pdf,two-page) or 'all'",
     )
     render_parser.add_argument(
         "-o",
@@ -328,7 +344,7 @@ def _cmd_render(args: argparse.Namespace) -> int:
     if formats is None:
         print(
             f"cv-forge: unknown format in '{args.format}' "
-            f"(choose from {', '.join(_FORMATS)}, or 'all')",
+            f"(choose from {', '.join((*_FORMATS, TWO_PAGE_FORMAT))}, or 'all')",
             file=sys.stderr,
         )
         return 2
@@ -348,6 +364,21 @@ def _cmd_render(args: argparse.Namespace) -> int:
         print(f"cv-forge: {exc}", file=sys.stderr)
         return 2
     store = ResumeStore(snapshot.resume, snapshot.semantics)
+    wanted = args.format == "all" or TWO_PAGE_FORMAT in formats
+    two_page = load_two_page_spec(Path(data_dir)) if wanted else None
+    if args.format == "all" and two_page:
+        formats = (*formats, TWO_PAGE_FORMAT)
+    if TWO_PAGE_FORMAT in formats:
+        if two_page is None:
+            print(
+                f"cv-forge: {TWO_PAGE_FILENAME} not found in {data_dir} "
+                "(it says what the two-page CV holds)",
+                file=sys.stderr,
+            )
+            return 2
+        if shutil.which(TYPST) is None:
+            _print_missing_typst_error()
+            return 5
 
     if args.out == "-":
         return _render_to_stdout(
@@ -356,10 +387,22 @@ def _cmd_render(args: argparse.Namespace) -> int:
 
     out_dir = Path(args.out) if args.out else DEFAULT_RENDER_OUT
     out_dir.mkdir(parents=True, exist_ok=True)
-    outputs = [
-        _output_entry(fmt, _render_format(fmt, store, out_dir, args.release_tag))
-        for fmt in formats
-    ]
+    try:
+        outputs = [
+            _output_entry(
+                fmt,
+                _render_two_page(store, two_page, out_dir)
+                if fmt == TWO_PAGE_FORMAT
+                else _render_format(fmt, store, out_dir, args.release_tag),
+            )
+            for fmt in formats
+        ]
+    except TwoPageSpecError as exc:
+        _print_validate_findings(_two_page_findings(exc))
+        return 3
+    except DoesNotFitError as exc:
+        print(f"cv-forge: {exc}", file=sys.stderr)
+        return 3
 
     if args.json:
         _print_json_envelope(
@@ -377,7 +420,7 @@ def _resolve_formats(raw: str) -> tuple[str, ...] | None:
     if raw == "all":
         return ALL_FORMATS
     formats = tuple(f.strip() for f in raw.split(","))
-    if not formats or any(f not in _FORMATS for f in formats):
+    if not formats or any(f not in _FORMATS and f != TWO_PAGE_FORMAT for f in formats):
         return None
     return formats
 
@@ -389,7 +432,7 @@ def _render_to_stdout(
     json_requested: bool,
     release_tag: str | None = None,
 ) -> int:
-    if json_requested or len(formats) != 1 or formats[0] == "pdf":
+    if json_requested or len(formats) != 1 or formats[0] in ("pdf", TWO_PAGE_FORMAT):
         print(
             "cv-forge: -o - requires exactly one non-pdf format and no --json",
             file=sys.stderr,
@@ -419,6 +462,11 @@ def _render_format(
     path = out_dir / f"{ASSET_STEM}.{spec.extension}"
     path.write_bytes(content)
     return path
+
+
+def _render_two_page(store: ResumeStore, spec: TwoPageSpec, out_dir: Path) -> Path:
+    content = two_page_content(store.resume, spec, CONTACT_STAND_IN)
+    return compile_two_page_pdf(content, out_dir / TWO_PAGE_ASSET)
 
 
 def _render_and_compile_pdf(store: ResumeStore, out_dir: Path) -> Path:
@@ -526,6 +574,15 @@ def _print_missing_latexmk_error() -> None:
     )
 
 
+def _print_missing_typst_error() -> None:
+    print(
+        "cv-forge: cannot produce the two-page PDF -- typst is not on PATH.\n"
+        "  To fix:  pixi run -e dev cv-forge render ...    "
+        "# the dev environment brings it",
+        file=sys.stderr,
+    )
+
+
 # --- validate ---
 
 
@@ -542,6 +599,11 @@ def _cmd_validate(args: argparse.Namespace) -> int:
         return 2
 
     findings = validate_resume(snapshot.resume)
+    if two_page := load_two_page_spec(Path(data_dir)):
+        try:
+            two_page_content(snapshot.resume, two_page, CONTACT_STAND_IN)
+        except TwoPageSpecError as exc:
+            findings += _two_page_findings(exc)
     if args.json:
         _print_json_envelope(
             "validate",
@@ -553,6 +615,18 @@ def _cmd_validate(args: argparse.Namespace) -> int:
     elif findings:
         _print_validate_findings(findings)
     return 3 if findings else 0
+
+
+def _two_page_findings(error: TwoPageSpecError) -> list[Finding]:
+    return [
+        Finding(
+            severity="error",
+            code="two_page.unresolved",
+            pointer=f"/{TWO_PAGE_FILENAME}",
+            message=problem,
+        )
+        for problem in error.problems
+    ]
 
 
 def _print_validate_findings(findings: list[Finding]) -> None:

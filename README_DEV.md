@@ -123,7 +123,7 @@ pixi run cv-forge fetch-snapshot [--tag <tag>] [--output <dir>]
 
 **Defaults:** `--tag latest`, `--output .`
 
-Downloads the eight release assets into the specified directory.
+Downloads the data assets (`resume.yaml`, `resume-semantics.yaml`, `release.json`) into the specified directory.
 
 ### Serve
 

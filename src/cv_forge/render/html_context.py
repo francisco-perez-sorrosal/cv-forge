@@ -18,8 +18,10 @@ from cv_forge.render.html_themes import theme_context
 
 # Outcomes a role shows without its panel being opened.
 VISIBLE_OUTCOMES_PER_ROLE = 3
-# The profile entry that carries the address of the typeset PDF.
+# The profile entries that carry the addresses of the typeset PDFs.
 CV_PDF_NETWORK = "CV PDF"
+TWO_PAGE_PDF_NETWORK = "Two-page CV PDF"
+_DOCUMENTS = frozenset({CV_PDF_NETWORK, TWO_PAGE_PDF_NETWORK})
 
 _FIRST_SENTENCE = re.compile(r".*?[.!?](?=\s|$)", re.DOTALL)
 
@@ -42,6 +44,7 @@ def html_page_context(
     return {
         "release_tag": release_tag,
         "pdf_link": pdf_link(info),
+        "two_page_link": pdf_link(info, TWO_PAGE_PDF_NETWORK),
         "shown_profiles": profiles,
         "page_description": page_description(info),
         "structured_data": structured_data(resume, profiles, release_tag),
@@ -72,13 +75,13 @@ def html_page_context(
 
 
 def shown_profiles(info: PersonalInfo) -> list[Profile]:
-    """The profiles the page links to by name; the PDF has its own link."""
-    return [p for p in info.profiles if p.url and p.network != CV_PDF_NETWORK]
+    """The profiles the page links to by name; the PDFs have their own links."""
+    return [p for p in info.profiles if p.url and p.network not in _DOCUMENTS]
 
 
-def pdf_link(info: PersonalInfo) -> str:
-    """Address of the typeset PDF, or '' when the data names none."""
-    return next((p.url for p in info.profiles if p.network == CV_PDF_NETWORK), "")
+def pdf_link(info: PersonalInfo, document: str = CV_PDF_NETWORK) -> str:
+    """Address of a typeset PDF, or '' when the data names none."""
+    return next((p.url for p in info.profiles if p.network == document), "")
 
 
 def page_description(info: PersonalInfo) -> str:

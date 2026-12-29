@@ -4,10 +4,10 @@ Exact commands for `cv-publish`'s step 6 (both invocation shapes converge
 here once a tag and a completed run exist). Run every check; report the
 *first* one that fails, not just the last.
 
-## What "8/8 assets" means
+## What "9/9 assets" means
 
 Per `SYSTEMS_PLAN.md § Cross-Repo Contract §3`, a successful release carries
-exactly these eight assets, byte-for-byte matching `release.json`'s
+exactly these nine assets, byte-for-byte matching `release.json`'s
 `assets` map:
 
 1. `resume.yaml`
@@ -17,10 +17,11 @@ exactly these eight assets, byte-for-byte matching `release.json`'s
 5. `FranciscoPerezSorrosal_CV.typ`
 6. `FranciscoPerezSorrosal_CV.md`
 7. `FranciscoPerezSorrosal_CV.html`
-8. `release.json` (the manifest itself -- not verified against itself; it is
+8. `FranciscoPerezSorrosal_CV_2pages.pdf`
+9. `release.json` (the manifest itself -- not verified against itself; it is
    the reference)
 
-"8/8" means: all seven non-manifest assets are present as release assets,
+"9/9" means: all eight non-manifest assets are present as release assets,
 and each one's `sha256` (computed locally) equals the value `release.json`
 records for it. A count without the hash check is not verification --
 GitHub can list a truncated or corrupted upload as "present".
@@ -32,7 +33,7 @@ GitHub can list a truncated or corrupted upload as "present".
 ```sh
 gh release view <tag> --repo francisco-perez-sorrosal/cv --json assets \
   --jq '.assets | length'
-# expect: 8
+# expect: 9
 ```
 
 **2. Fetch `release.json` and each asset, compare hashes:**
@@ -47,7 +48,8 @@ curl -sL -o /tmp/release.json \
 for asset in resume.yaml resume-semantics.yaml \
              FranciscoPerezSorrosal_CV.pdf FranciscoPerezSorrosal_CV.tex \
              FranciscoPerezSorrosal_CV.typ FranciscoPerezSorrosal_CV.md \
-             FranciscoPerezSorrosal_CV.html; do
+             FranciscoPerezSorrosal_CV.html \
+             FranciscoPerezSorrosal_CV_2pages.pdf; do
   curl -sL -o "/tmp/$asset" \
     "https://github.com/francisco-perez-sorrosal/cv/releases/download/<tag>/$asset"
   local_sha=$(shasum -a 256 "/tmp/$asset" | cut -d' ' -f1)

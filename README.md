@@ -118,26 +118,27 @@ The two repositories share no code — only two pinned artifacts (a reusable Git
 
 The latest compiled CV is published as:
 - **HTML (interactive)** — https://fps-cv.wasmer.app/
-- **PDF** — GitHub Release asset at `releases/latest/download/resume.pdf`
-- **LaTeX (moderncv)** — GitHub Release asset at `releases/latest/download/resume.tex`
-- **Typst (moderner-cv)** — GitHub Release asset at `releases/latest/download/resume.typst`
-- **Markdown** — GitHub Release asset at `releases/latest/download/resume.md`
+- **Two-page PDF** — GitHub Release asset at `releases/latest/download/FranciscoPerezSorrosal_CV_2pages.pdf`
+- **PDF** — GitHub Release asset at `releases/latest/download/FranciscoPerezSorrosal_CV.pdf`
+- **LaTeX (moderncv)** — GitHub Release asset at `releases/latest/download/FranciscoPerezSorrosal_CV.tex`
+- **Typst (moderner-cv)** — GitHub Release asset at `releases/latest/download/FranciscoPerezSorrosal_CV.typ`
+- **Markdown** — GitHub Release asset at `releases/latest/download/FranciscoPerezSorrosal_CV.md`
 
 All assets are regenerated every time the CV data is updated.
 
 ## Release Assets
 
-Each release contains eight stable, version-free assets:
+Each release contains nine stable, version-free assets:
 
 | Asset | Format | Purpose |
 |-------|--------|---------|
-| `resume.md` | Markdown | Full CV for AI consumption |
-| `resume.tex` | LaTeX (moderncv) | Full CV for local compilation |
-| `resume.html` | HTML | Interactive CV for web browsers |
-| `resume.typst` | Typst (moderner-cv) | Full CV for Typst compilation |
-| `resume.pdf` | PDF | Compiled full CV |
-| `resume-tailored.tex` | LaTeX (tailored) | Tailored template (requires TailoringSpec) |
-| `resume-tailored.typst` | Typst (tailored) | Tailored template (requires TailoringSpec) |
+| `FranciscoPerezSorrosal_CV_2pages.pdf` | PDF | The two-page CV, linked first on the site |
+| `FranciscoPerezSorrosal_CV.pdf` | PDF | The full CV |
+| `FranciscoPerezSorrosal_CV.html` | HTML | The web page |
+| `FranciscoPerezSorrosal_CV.md` | Markdown | Full CV for AI consumption |
+| `FranciscoPerezSorrosal_CV.tex` | LaTeX (moderncv) | Full CV for local compilation |
+| `FranciscoPerezSorrosal_CV.typ` | Typst (moderner-cv) | Full CV for local compilation |
+| `resume.yaml`, `resume-semantics.yaml` | YAML | The data, as the MCP server reads it |
 | `release.json` | JSON | Release metadata and asset manifest |
 
 For developer documentation and deployment details, see [README_DEV.md](README_DEV.md) and [RELEASE_PROCESS.md](RELEASE_PROCESS.md).

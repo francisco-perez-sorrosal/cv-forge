@@ -67,7 +67,7 @@ same error shape `cv-data-edit` uses for `cv_repo_path`.
    --exit-status`. On failure, do not just say "publish failed" -- fall
    through to step 6 and report the *first* missing or mismatched asset (or
    the failing job/step) plus the run URL.
-6. **Verify** -- exact commands and what "8/8 assets" means:
+6. **Verify** -- exact commands and what "9/9 assets" means:
    [references/publish-verification.md](references/publish-verification.md).
 7. **Report** -- the display shape below, always including the MCP
    staleness line (REQ-10's up-to-15-minute refresh window) so "I
@@ -86,9 +86,9 @@ Display shape (adapt values, keep the structure):
   ✓ pushed · publish.yml run 18234567 picked up after 6 s
   ⠋ rendering pdf,tex,typst,md,html …                              2m11s
   ✓ run succeeded
-  Release 2026.09.13 — 8/8 assets, every sha256 == release.json
+  Release 2026.09.13 — 9/9 assets, every sha256 == release.json
     resume.yaml 61.2 kB ✓   resume-semantics.yaml 14.8 kB ✓   …CV.pdf 198.4 kB ✓
-    .tex ✓  .typ ✓  .md ✓  .html ✓   release.json 1.1 kB —
+    .tex ✓  .typ ✓  .md ✓  .html ✓  _2pages.pdf ✓   release.json 1.1 kB —
   Site   GET https://fps-cv.wasmer.app/  200 · tag 2026.09.13 in page   ✓
   MCP    serving 2026.09.12 — picks this up within 15 min (REQ-10), no action needed
 ```

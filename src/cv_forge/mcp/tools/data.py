@@ -133,7 +133,7 @@ def get_tailored_cv(
 @mcp.tool(annotations=READ_ONLY_TOOL)
 def get_link(
     name: str = Field(
-        description="Network name (e.g. 'LinkedIn', 'GitHub', 'Google Scholar', 'Twitter', 'CV PDF'). Use list_links() to see all available."
+        description="Network name (e.g. 'LinkedIn', 'GitHub', 'Google Scholar', 'Twitter', 'CV PDF', 'Two-page CV PDF'). Use list_links() to see all available."
     ),
 ) -> str:
     """Return a profile or document link by network name."""

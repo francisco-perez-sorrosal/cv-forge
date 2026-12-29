@@ -38,8 +38,13 @@
   </dl>
   {% endif %}
   <ul class="intro-links" aria-label="Profiles">
+    {# The short CV is what most readers came for: it goes first and takes the
+       strong link, and the full one becomes a link like the others. #}
+    {% if two_page_link %}
+    <li><a class="pdf-link" href="{{ two_page_link }}" target="_blank" rel="noopener">Two-page CV</a></li>
+    {% endif %}
     {% if pdf_link %}
-    <li><a class="pdf-link" href="{{ pdf_link }}" target="_blank" rel="noopener">CV as PDF</a></li>
+    <li><a{% if not two_page_link %} class="pdf-link"{% endif %} href="{{ pdf_link }}" target="_blank" rel="noopener">{{ "Full CV as PDF" if two_page_link else "CV as PDF" }}</a></li>
     {% endif %}
     {% for p in shown_profiles %}
     <li><a href="{{ p.url }}" target="_blank" rel="noopener">{{ p.network }}</a></li>

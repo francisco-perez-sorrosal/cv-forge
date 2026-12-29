@@ -4,8 +4,8 @@
 <nav class="trail" aria-label="Sections">
   <a class="trail-home" href="#top">{{ resume.personal_info.name }}</a>
   {# The typeset CV, one click away wherever the reader is. #}
-  {% if pdf_link %}
-  <a class="trail-pdf" href="{{ pdf_link }}" target="_blank" rel="noopener" aria-label="CV as PDF">PDF</a>
+  {% if two_page_link or pdf_link %}
+  <a class="trail-pdf" href="{{ two_page_link or pdf_link }}" target="_blank" rel="noopener" aria-label="{{ "Two-page CV as PDF" if two_page_link else "CV as PDF" }}">PDF</a>
   {% endif %}
   <ol class="trail-index">
     {% for section in sections %}

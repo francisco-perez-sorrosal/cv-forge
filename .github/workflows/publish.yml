@@ -109,10 +109,16 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
+          # A ref from before the two-page CV has no such file: it still
+          # republishes, without that PDF.
+          formats="${{ inputs.formats }}"
+          if [ "$formats" != "all" ] && [ -f "cv-src/${{ inputs.data-path }}/two-page.yaml" ]; then
+            formats="$formats,two-page"
+          fi
           # pixi runs the task from the manifest's directory (cv-forge/), so
           # every path handed to the CLI must be absolute.
           pixi run -e dev --manifest-path cv-forge/pyproject.toml \
-            cv-forge render -f "${{ inputs.formats }}" \
+            cv-forge render -f "$formats" \
             --data-dir "$GITHUB_WORKSPACE/cv-src/${{ inputs.data-path }}" \
             --release-tag "${{ inputs.ref }}" \
             -o "$GITHUB_WORKSPACE/dist" --json > dist/render.json
@@ -132,6 +138,10 @@ jobs:
                    FranciscoPerezSorrosal_CV.html; do
             test -s "dist/$f" || { echo "::error::missing or empty asset dist/$f"; exit 1; }
           done
+          if [ -f "cv-src/${{ inputs.data-path }}/two-page.yaml" ]; then
+            test -s dist/FranciscoPerezSorrosal_CV_2pages.pdf \
+              || { echo "::error::missing or empty two-page PDF"; exit 1; }
+          fi
 
       - name: Build release.json (schema v1)
         env:
@@ -187,6 +197,9 @@ jobs:
                   FranciscoPerezSorrosal_CV.pdf FranciscoPerezSorrosal_CV.tex \
                   FranciscoPerezSorrosal_CV.typ FranciscoPerezSorrosal_CV.md \
                   FranciscoPerezSorrosal_CV.html release.json)
+          if [ -f FranciscoPerezSorrosal_CV_2pages.pdf ]; then
+            assets+=(FranciscoPerezSorrosal_CV_2pages.pdf)
+          fi
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             # Republish: tag/release/latest pointer unchanged, assets replaced.
             gh release upload "$TAG" "${assets[@]}" --repo "$REPO" --clobber

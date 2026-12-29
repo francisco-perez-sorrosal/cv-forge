@@ -40,7 +40,7 @@ pixi run -e dev python -m pytest             # run the test suite (dev environme
 
 Each subcommand supports `--help` and `--json` for machine-readable output (where applicable):
 
-- `render -f <fmt|all> [-o <dir>] --data-dir <dir> [--release-tag <tag>]` — Render CV data to markdown, LaTeX, HTML, Typst, or PDF. PDF requires `latexmk`. `--release-tag` embeds the tag in the HTML output only (`<meta name="cv-release-tag">`).
+- `render -f <fmt|all|two-page> [-o <dir>] --data-dir <dir> [--release-tag <tag>]` — Render CV data to markdown, LaTeX, HTML, Typst, or PDF. PDF requires `latexmk`. `--release-tag` embeds the tag in the HTML output only (`<meta name="cv-release-tag">`).
 - `validate --data-dir <dir>` — Check data directory against schemas and cross-references.
 - `update-data --data-dir <dir> [--check] [--scholar-page <file>]` — Bring citation counts (Google Scholar) and patent statuses (Google Patents) up to date in `resume.yaml`. Run it before a CV release.
 - `export-schemas` — Generate `schemas/*.schema.json` from Pydantic models.
@@ -95,11 +95,12 @@ Two repositories, one data-publishing boundary:
 
 **`cv` repository (data only):**
 - `cv-data/resume.yaml`, `resume-semantics.yaml` — Structured CV content and semantic overlay
-- `schemas/` — JSON Schema pair mirrored from this repo's schema exports
+- `cv-data/two-page.yaml` — What the two-page CV says: picks from `resume.yaml`, plus its summary
+- `schemas/` — JSON Schemas mirrored from this repo's schema exports
 - `.github/workflows/publish.yml` — Pushes a CalVer tag; invokes this repo's reusable workflow at `cv-forge/.github/workflows/publish.yml@v1`
 
 **`cv-forge` repository (machinery):**
-- GitHub Release assets (8 total): `resume.md`, `resume.tex`, `resume.html`, `resume.typst`, `resume.pdf`, `resume-tailored.tex`, `resume-tailored.typst`, `release.json`
+- GitHub Release assets (9 total): `FranciscoPerezSorrosal_CV.{pdf,tex,typ,md,html}`, `FranciscoPerezSorrosal_CV_2pages.pdf`, `resume.yaml`, `resume-semantics.yaml`, `release.json`
 - Reusable workflow at `.github/workflows/publish.yml` — implements the render, compile, upload, deploy pipeline
 - Deployment via `.github/workflows/deploy-mcp.yml` on `v*` tags
 - Wasmer Edge apps: `fps-cv-mcp` (MCP server), `fps-cv` (static HTML site)
@@ -163,6 +164,14 @@ Complete deployment runbooks: `README_DEV.md` (local and CI deploy, native exten
 - The package prints icons as Font Awesome characters, which are empty boxes where those fonts are not installed. `_preamble.typ.j2` replaces them with embedded SVG drawings (`icon-drawings`). A new `social` entry with another icon needs its drawing there
 - The `moderner-cv` package is resolved client-side by Typst's package manager on first compile. No server-side dependency
 - `cv.typ.j2` includes the `_preamble.typ.j2` and `_work_entry.typ.j2` partials
+
+## Two-page CV
+
+- `cv-data/two-page.yaml` (`models/two_page.py`) names what goes in; `render/two_page/content.py` resolves it against the resume; `render/two_page/cv.typ` lays it out from JSON, so data text is never parsed as Typst; `cli/two_page_pdf.py` compiles it at the largest type that fits two pages
+- A statement is named by its entry and its opening words, never by position. A pick, keyword or emphasis phrase that matches nothing stops `validate` and `render`: editing a sentence in `resume.yaml` may mean editing its pick
+- `render -f all` makes it only when the data directory holds `two-page.yaml`. It needs `typst`, which the `dev` environment brings (`pixi run -e dev`), and uses only the fonts in `render/two_page/fonts/`
+- The page and the trail link it first when the data has a `Two-page CV PDF` profile
+- CVs tailored to one job offer are private: they never enter this repository or `cv`
 
 ## HTML Page Gotchas
 

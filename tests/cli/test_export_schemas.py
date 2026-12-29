@@ -1,24 +1,18 @@
 """Tests for `cv-forge export-schemas`: generation and the drift gate.
 
-Written before `export-schemas`'s command body exists (M1.12 registered it as
-a stub that exits 2 "not implemented" and does not yet accept `-o`/`--check`)
--- derived from the schema-export-and-drift-gate behavioral spec and
-`INTERFACE_DESIGN.md §1.2-1.3`, not from reading the implementation.
-
 **Invocation contract** (fixed by `tests/cli/test_render.py`, reused here
 unchanged): `cv_forge.cli.main.main(argv) -> int`, called in-process.
 
 Contract under test: `export-schemas -o <dir>` writes exactly
-`resume.schema.json` and `semantics.schema.json`, generated from
-`Resume.model_json_schema()`/`SemanticOverlay.model_json_schema()` via
-`model_json_schema()` (§ Cross-Repo Contract item 2), with `$schema` set to
-the JSON Schema 2020-12 dialect URI. `--check` compares the on-disk pair
+`resume.schema.json`, `semantics.schema.json` and `two-page.schema.json`,
+generated from the models with `model_json_schema()` and `$schema` set to
+the JSON Schema 2020-12 dialect URI. `--check` compares the files on disk
 against a fresh generation and writes nothing either way; it exits `0` when
 they match and `4` on drift.
 
 Drift is simulated by editing the *written file* after a real generation --
 never by touching the Pydantic models themselves, since a genuine model
-change is out of this step's scope.
+change is not what these tests are about.
 """
 
 from __future__ import annotations
@@ -32,14 +26,15 @@ from cv_forge.models.semantics import SemanticOverlay
 JSON_SCHEMA_2020_12 = "https://json-schema.org/draft/2020-12/schema"
 
 
-class TestExportWritesExactlyTwoFiles:
-    def test_writes_only_the_two_named_schema_files(self, tmp_path):
+class TestExportWritesOneFilePerSchema:
+    def test_writes_only_the_named_schema_files(self, tmp_path):
         out_dir = tmp_path / "schemas"
         code = main(["export-schemas", "-o", str(out_dir)])
         assert code == 0
         assert sorted(p.name for p in out_dir.iterdir()) == [
             "resume.schema.json",
             "semantics.schema.json",
+            "two-page.schema.json",
         ]
 
 
