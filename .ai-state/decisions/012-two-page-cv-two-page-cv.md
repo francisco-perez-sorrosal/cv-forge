@@ -1,5 +1,6 @@
 ---
-id: dec-draft-7c2e91ab
+id: dec-012
+draft_id: dec-draft-7c2e91ab
 title: Publish a two-page CV whose content is a list of picks in the data repository
 status: accepted
 category: architectural
