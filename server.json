@@ -3,7 +3,7 @@
   "name": "io.github.francisco-perez-sorrosal/cv",
   "title": "Francisco Perez-Sorrosal's CV",
   "description": "Francisco Perez-Sorrosal's CV: always the latest published version, as text, data or PDF",
-  "version": "1.0.18",
+  "version": "1.0.19",
   "websiteUrl": "https://fps-cv.wasmer.app/",
   "repository": {
     "url": "https://github.com/francisco-perez-sorrosal/cv-forge",
