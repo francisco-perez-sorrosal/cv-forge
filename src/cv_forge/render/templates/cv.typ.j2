@@ -56,7 +56,8 @@
 *Publications in Top Conferences and Journals*
 {% for p in sorted_publications %}
 {% set cite_mark = " *" ~ (p.citations | string) ~ " Citations*" if p.citations else "" %}
-- _{{ p.name | typst_escape }}_. In {{ p.publisher | typst_escape }}{{ cite_mark }}
+{% set title = (p.name | typst_escape) if not p.url else '#link("' ~ (p.url | typst_string) ~ '")[' ~ (p.name | typst_escape) ~ ']' %}
+- _{{ title }}_. In {{ p.publisher | typst_escape }}{{ cite_mark }}
 {% endfor %}
 ]
 

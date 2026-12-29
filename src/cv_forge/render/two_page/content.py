@@ -217,6 +217,7 @@ def _publications(resume: Resume, ids: list[str]) -> list[dict[str, object]]:
         {
             "year": p.release_date[:4],
             "name": p.name,
+            "url": p.url,
             "publisher": p.publisher,
             "citations": p.citations,
             "well_cited": p.citations >= WELL_CITED,

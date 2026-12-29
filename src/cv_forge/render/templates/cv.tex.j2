@@ -58,7 +58,8 @@
 \begin{itemize}[leftmargin=*,noitemsep,topsep=0pt,parsep=3pt,partopsep=0pt]
 {% for p in sorted_publications %}
 {% set cite_mark = " \\textbf{" ~ p.citations ~ " Citations}" if p.citations else "" %}
-\item \textit{{ "{" }}{{ p.name | latex_escape }}{{ "}" }}. In {{ p.publisher | latex_escape }}{{ cite_mark }}
+{% set title %}{% if p.url %}\href{{ "{" }}{{ p.url | latex_url }}{{ "}{" }}{{ p.name | latex_escape }}{{ "}" }}{% else %}{{ p.name | latex_escape }}{% endif %}{% endset %}
+\item \textit{{ "{" }}{{ title }}{{ "}" }}. In {{ p.publisher | latex_escape }}{{ cite_mark }}
 {% endfor %}
 \end{itemize}
 }

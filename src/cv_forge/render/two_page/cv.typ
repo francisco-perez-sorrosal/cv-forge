@@ -91,7 +91,7 @@
 }
 #for p in c.publications {
   row(p.year, gap: near, breakable: false,
-    [#p.name. #quiet[#emph(p.publisher), #box(if p.well_cited [*cited #p.citations times*] else [cited #p.citations times])]])
+    [#p.name. #quiet[#if p.url != "" { to(p.url, emph(p.publisher)) } else { emph(p.publisher) }, #box(if p.well_cited [*cited #p.citations times*] else [cited #p.citations times])]])
 }
 
 == Skills

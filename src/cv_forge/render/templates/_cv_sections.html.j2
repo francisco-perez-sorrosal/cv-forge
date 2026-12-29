@@ -44,7 +44,7 @@
   <ol class="publications">
     {% for p in sorted_publications %}
     <li class="publication" id="{{ p.id }}"{% if citation_shares.get(p.id) %} style="{{ citation_shares[p.id] }}"{% endif %}>
-      <span class="publication-title">{{ p.name }}</span>
+      <span class="publication-title">{% if p.url %}<a href="{{ p.url }}" target="_blank" rel="noopener">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</span>
       <span class="publication-venue">{{ p.publisher }}</span>
       {% if publication_dates.get(p.id) %}
       <span class="publication-date">{{ publication_dates[p.id] }}</span>

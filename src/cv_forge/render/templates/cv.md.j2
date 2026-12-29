@@ -55,7 +55,7 @@
 {% for p in sorted_publications %}
 {% set pub_has_year = p.release_date and p.publisher.endswith(p.release_date) %}
 {% set cite = (" — **" ~ p.citations ~ " citations**") if p.citations else "" %}
-- {{ p.publisher }}{% if not pub_has_year %}, {{ p.release_date }}{% endif %}{{ cite }}: *{{ p.name }}*
+- {{ p.publisher }}{% if not pub_has_year %}, {{ p.release_date }}{% endif %}{{ cite }}: *{% if p.url %}[{{ p.name }}]({{ p.url }}){% else %}{{ p.name }}{% endif %}*
 {% endfor %}
 {% endif %}
 <!-- END_SECTION: Academic Research Experience -->
