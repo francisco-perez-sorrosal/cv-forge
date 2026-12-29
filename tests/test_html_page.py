@@ -564,6 +564,17 @@ class TestTrailLinks:
         assert matching(parse_page(render_html(minimal_store)), ".trail-pdf") == []
 
 
+class TestFooter:
+    def test_footer_links_the_data_the_page_is_generated_from(self, page):
+        assert "Generated from Test's structured CV data" in text_inside(page, "footer")
+        sources = [
+            link.attributes["href"]
+            for link in links_within(page, "footer")
+            if text_of(page, link) == "Test's structured CV data"
+        ]
+        assert sources == ["https://github.com/francisco-perez-sorrosal/cv"]
+
+
 # --- The page on the wire ---
 
 
