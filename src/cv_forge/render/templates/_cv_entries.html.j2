@@ -19,8 +19,16 @@
 {% set label = proj | project_label(left | length) %}
 <article class="entry" id="{{ proj.id }}" data-level="3" data-kind="project" data-ref="{{ ref }}" data-depth="{{ depths[proj.id] }}"{{ span_style(proj.id) }}>
   <h4 class="entry-title" id="{{ proj.id }}-title">{{ proj.name }}</h4>
-  {% if proj.start_date %}
-  <p class="entry-meta"><span class="entry-period">{{ proj | html_period }}</span></p>
+  {% if proj.start_date or proj.url %}
+  <p class="entry-meta">
+    {% if proj.start_date %}
+    <span class="entry-period">{{ proj | html_period }}</span>
+    {% endif %}
+    {% if proj.url %}
+    {# The span takes the separating dot, which would be underlined in the link. #}
+    <span><a href="{{ proj.url }}" target="_blank" rel="noopener">{{ proj.url.split("://")[-1].rstrip("/") }}</a></span>
+    {% endif %}
+  </p>
   {% endif %}
   {% if label %}
   <details>

@@ -12,7 +12,8 @@
 {% for p in w.projects %}
 {% set p_period = p | latex_period %}
 {% set show_p_period = p_period and p_period != period %}
-{% set p_header %}{% if show_p_period %}{{ p.name | latex_escape }} ({{ p_period | latex_escape }}){% else %}{{ p.name | latex_escape }}{% endif %}{% endset %}
+{% set p_name %}{% if p.url %}\href{{ "{" }}{{ p.url | latex_url }}{{ "}{" }}{{ p.name | latex_escape }}{{ "}" }}{% else %}{{ p.name | latex_escape }}{% endif %}{% endset %}
+{% set p_header %}{% if show_p_period %}{{ p_name }} ({{ p_period | latex_escape }}){% else %}{{ p_name }}{% endif %}{% endset %}
 \item \textbf{{ "{" }}{{ p_header }}{{ "}" }}:
 {%- if p.description and not p.description_label and p.goal %} {{ p.description | latex_escape }}{% endif %}
 {%- if p.goal %} \textbf{{ "{" }}Goal{{ "}" }} -- {{ p.goal | latex_escape }}{% endif %}

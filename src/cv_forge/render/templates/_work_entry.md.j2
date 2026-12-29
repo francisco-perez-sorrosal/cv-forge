@@ -18,7 +18,7 @@ Roles: {{ w.roles | join(", ") }}
 {% for p in w.projects %}
 {% set p_period = (" (" ~ (p | period) ~ ")") if p.start_date else "" %}
 
-**{{ p.name }}**{{ p_period }}
+**{% if p.url %}[{{ p.name }}]({{ p.url }}){% else %}{{ p.name }}{% endif %}**{{ p_period }}
 {% if p.goal %}
 
 {{ p.goal }}

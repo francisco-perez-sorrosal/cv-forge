@@ -20,10 +20,11 @@
 {% for p in w.projects %}
 {% set p_period = p | typst_period %}
 {% set show_p_period = p_period and p_period != period %}
+{% set p_name = (p.name | typst_escape) if not p.url else '#link("' ~ (p.url | typst_string) ~ '")[' ~ (p.name | typst_escape) ~ ']' %}
 {% if show_p_period %}
-{% set p_header = (p.name | typst_escape) ~ " (" ~ (p_period | typst_escape) ~ ")" %}
+{% set p_header = p_name ~ " (" ~ (p_period | typst_escape) ~ ")" %}
 {% else %}
-{% set p_header = p.name | typst_escape %}
+{% set p_header = p_name %}
 {% endif %}
 - *{{ p_header }}*:
 {%- if p.description and not p.description_label and p.goal %} {{ p.description | typst_escape }}{% endif %}
