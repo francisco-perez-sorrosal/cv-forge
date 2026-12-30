@@ -1,7 +1,8 @@
 ---
-id: dec-draft-be5e0701
+id: dec-013
+draft_id: dec-draft-be5e0701
 title: Tailor CVs in a local control center where an agent proposes and the person decides
-status: proposed
+status: accepted
 category: architectural
 date: 2026-12-30
 summary: "`cv-forge control` is a third driver: a local web page where the person talks with an agent that adapts the two-page CV to one job offer. The agent can only pick what the CV data says, through three tools that reach no file and no network. Approving, saving and publishing are clicks of the person."
