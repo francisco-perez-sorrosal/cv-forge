@@ -179,10 +179,8 @@ class TestTalking:
     def test_what_is_being_typed_survives_news(self, drafted):
         box = drafted.get_by_label("Message to Claude")
         box.fill("Half a thou")
-        press(drafted, "LaTeX")
-        expect(
-            drafted.get_by_role("button", name="LaTeX", exact=True)
-        ).to_have_attribute("aria-pressed", "true")
+        in_another_tab(drafted, "undo", on=2)
+        expect(drafted.get_by_role("button", name="Redo", exact=True)).to_be_enabled()
         expect(box).to_have_value("Half a thou")
 
     def test_unsent_words_wait_for_the_person_to_come_back(self, drafted):
