@@ -183,6 +183,8 @@ Complete deployment runbooks: `README_DEV.md` (local and CI deploy, native exten
 - A statement has the id `<entry id>#<digest of its words>`: rewording it in `resume.yaml` makes another statement, and an old version that names it says so instead of printing something else
 - The only words not in the CV data are the summary's. Each sentence cites what it rests on and may hold no figure its sources lack. A new sentence of the agent needs the person's tick before approval
 - The agent's tools (`agent/tools.py`) reach no file and no network, and none of them approves, vouches, publishes or withdraws. Keep it so: the offer it reads is text from strangers
+- `Shelf` (`control/finder/shelf.py`) is to the offers found what `Board` is to the ones worked on. The finder asks only public job-board APIs (Ashby, Greenhouse, Lever), keeps their answers on disk, and never looks before the person's first look
+- `control/match.py` holds the match of an offer with the CV. Its one figure, of 100, is worked out from the reading (partly counts half, required points count double) and never asked of the agent. It says how much of what is asked the CV data shows, not the chance of getting the job, and an unread offer has none
 - `agent/port.py` names no vendor. Only `agent/claude.py` imports the Claude Agent SDK
 - Private data lives in `~/.cv-forge/control` (`CV_CONTROL_DIR` moves it), readable by its owner only, never in a repository
 - A link is an app of its own on Wasmer, always named `cv-...`. Ask whether the name is taken before recording it: withdrawing deletes the app a link names

@@ -160,6 +160,8 @@ pixi run -e control cv-forge control --data-dir ../cv/cv-data [--port 8765] [--m
 - **What it writes** goes to `~/.cv-forge/control` (or `CV_CONTROL_DIR`): one SQLite file and a directory of approved CVs, readable only by you. Claude Code keeps its own transcript of each conversation, with the offer and the CV data, in the folder of `~/.claude/projects/` named after `~/.cv-forge/control/agent`. Delete both to forget everything
 - **Publishing** needs `WASMER_TOKEN` or a `wasmer` login. Each link is an app of its own. *Withdraw* deletes that app; a copy somebody saved is theirs
 - **CV data is read when it starts.** After editing `resume.yaml`, start it again
+- **Finding offers.** The Find sheet asks the job boards of the companies on a watchlist, which you change under *What to look for*. Any company on Ashby, Greenhouse or Lever can be added by pasting the link of one of its jobs. Unread offers are ordered by the words they share with the CV; reading one with Claude uses your subscription
+- **The match.** Each point an offer asks is wired to the work that shows it, or marked as a gap. The figure beside it is `100 × (points shown) / (points asked)`, where a point shown in part counts half and a required one counts double. Two readings of one offer can differ by a few points
 - The Claude login is for the person who owns it. To host the control center, or let others use it, it needs an API key and a sign-in
 
 Nothing else needs this environment: the server, the renderers and the publish job run without it.
