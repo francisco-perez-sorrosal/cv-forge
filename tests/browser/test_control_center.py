@@ -5,12 +5,12 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.browser.control_room import NEW_WORDS, QUESTION
+from tests.browser.control_room import NEW_WORDS
 from tests.browser.manners import assert_nothing_runs_off_the_side, complaints
 from tests.browser.views import DESKTOP, PHONE
 from tests.support.control_center import COBOL, OFFER, PYTHON
 
-TABS = ("Pages", "Content", "Offer", "Finish")
+LINKEDIN = "linkedin.com/jobs/view/42"
 # A draft is typeset several times over, which a busy machine does slowly.
 TYPESETTING = 60_000
 
@@ -19,8 +19,13 @@ def press(page: Page, name: str) -> None:
     page.get_by_role("button", name=name, exact=True).click()
 
 
-def turn_to(page: Page, tab: str) -> None:
-    page.get_by_role("tab", name=tab, exact=True).click()
+def turn_to(page: Page, step: str) -> None:
+    steps = page.get_by_role("navigation", name="Steps of this offer")
+    steps.get_by_role("link", name=step).click()
+
+
+def open_content(page: Page) -> None:
+    page.get_by_role("tab", name="Content").click()
 
 
 def say(page: Page, words: str) -> None:
@@ -29,13 +34,21 @@ def say(page: Page, words: str) -> None:
 
 
 def add_offer(page: Page, text: str = OFFER) -> None:
-    page.get_by_label("The offer").fill(text)
-    press(page, "Read it with Claude")
-    expect(page.get_by_text(QUESTION)).to_be_visible()
+    press(page, "Add one you have")
+    page.get_by_label("The offer", exact=True).fill(text)
+    page.get_by_label("Where it comes from").fill(LINKEDIN)
+    press(page, "Match it with my CV")
+    expect(page.get_by_role("button", name="Tailor my CV to it")).to_be_visible()
+
+
+def start_tailoring(page: Page, text: str = OFFER) -> None:
+    add_offer(page, text)
+    press(page, "Tailor my CV to it")
+    expect(page.get_by_role("heading", name="What decides this job?")).to_be_visible()
 
 
 def draft(page: Page) -> None:
-    add_offer(page)
+    start_tailoring(page)
     page.get_by_role("button", name=PYTHON.quote).click()
     press(page, "Draft my CV")
     drafted = page.get_by_text("It now leads with")
@@ -51,7 +64,7 @@ def drafted(enter) -> Page:
 
 @pytest.fixture
 def approved(drafted: Page) -> Page:
-    turn_to(drafted, "Finish")
+    press(drafted, "Approve and send")
     press(drafted, f"It is true: {NEW_WORDS}")
     press(drafted, "Approve this version")
     expect(drafted.get_by_text("You approved this version")).to_be_visible()
@@ -59,36 +72,42 @@ def approved(drafted: Page) -> Page:
 
 
 def sheet(page: Page):
-    return page.get_by_role("tabpanel")
+    return page.locator("#sheet")
 
 
 class TestTheJourney:
     def test_the_key_leaves_the_address(self, enter, room):
         page = enter()
-        expect(page.get_by_role("heading", name="A CV for each offer")).to_be_visible()
+        expect(page.get_by_role("heading", name="Your offers")).to_be_visible()
         assert page.url == f"{room.origin}/"
 
-    def test_reading_shows_what_the_offer_asks_in_its_words(self, enter):
+    def test_an_offer_brought_is_matched_and_says_where_it_was(self, enter):
         page = enter()
         add_offer(page)
         expect(page.get_by_role("heading", name="Engineer, Acme")).to_be_visible()
+        expect(page.get_by_text("From LinkedIn, added by you")).to_be_visible()
+        expect(page.locator("mark.no")).to_have_text(COBOL.quote)
+
+    def test_the_desk_asks_what_decides_the_job(self, enter):
+        page = enter()
+        start_tailoring(page)
         expect(page.get_by_role("button", name=COBOL.quote)).to_contain_text("Gap")
         expect(page.locator('[data-id="draft"]')).to_be_disabled()
 
     def test_a_draft_prints_and_can_be_undone_and_done_again(self, drafted):
         expect(sheet(drafted).get_by_role("img")).to_have_count(1)
-        turn_to(drafted, "Content")
+        open_content(drafted)
         expect(sheet(drafted)).to_contain_text(NEW_WORDS)
         drafted.locator('[data-id="undo-2"]').click()
         expect(sheet(drafted)).not_to_contain_text(NEW_WORDS)
         expect(drafted.get_by_text("Version 2, undone")).to_be_visible()
-        turn_to(drafted, "Pages")
+        drafted.get_by_role("tab", name="Pages").click()
         press(drafted, "Redo")
-        turn_to(drafted, "Content")
+        open_content(drafted)
         expect(sheet(drafted)).to_contain_text(NEW_WORDS)
 
     def test_nothing_is_approved_before_the_new_words_are(self, drafted):
-        turn_to(drafted, "Finish")
+        turn_to(drafted, "Send")
         expect(
             drafted.get_by_role("button", name="Approve this version")
         ).to_be_disabled()
@@ -122,13 +141,23 @@ class TestTheJourney:
         press(approved, "Publish it")
         expect(approved.locator(".link")).to_contain_text("cv-ana-for-hire")
 
-    def test_an_application_is_kept_on_its_sheet(self, approved):
+    def test_an_application_stands_at_the_end_of_the_line(self, approved):
         press(approved, "I applied")
-        approved.goto(approved.url.split("#")[0] + "#applications")
-        expect(
-            approved.get_by_role("cell", name="Engineer, Acme Madrid")
-        ).to_be_visible()
-        expect(approved.get_by_text("Applied on")).to_be_visible()
+        approved.get_by_role("link", name="Your offers").click()
+        applied = approved.get_by_role("region", name="Wait for an answer")
+        expect(applied.get_by_role("link", name="Engineer")).to_be_visible()
+        expect(applied.get_by_text("Applied on")).to_be_visible()
+
+    def test_an_offer_put_away_can_be_brought_back(self, enter):
+        page = enter()
+        start_tailoring(page)
+        page.get_by_role("link", name="Your offers").click()
+        shaping = page.get_by_role("region", name="Shape the CV")
+        press(page, "Put away: Engineer")
+        expect(shaping.get_by_role("link", name="Engineer")).to_have_count(0)
+        page.get_by_text("Put away: 1").click()
+        press(page, "Bring back: Engineer")
+        expect(shaping.get_by_role("link", name="Engineer")).to_be_visible()
 
 
 class TestTalking:
@@ -140,7 +169,7 @@ class TestTalking:
         expect(drafted.get_by_role("button", name="Send", exact=True)).to_be_visible()
 
     def test_a_statement_can_be_taken_into_the_message(self, drafted):
-        turn_to(drafted, "Content")
+        open_content(drafted)
         sheet(drafted).get_by_role("button", name="Ask about it").first.click()
         expect(drafted.get_by_label("Message to Claude")).to_be_focused()
         say(drafted, "Is this one strong?")
@@ -156,21 +185,22 @@ class TestTalking:
 
     def test_unsent_words_wait_for_the_person_to_come_back(self, drafted):
         drafted.get_by_label("Message to Claude").fill("Half a thou")
-        press(drafted, "← Cover")
-        drafted.goto(drafted.url.split("#")[0] + "#offers")
+        drafted.get_by_role("link", name="Your offers").click()
+        press(drafted, "Add one you have")
         drafted.get_by_label("The offer", exact=True).fill("Half a posting")
-        drafted.goto(drafted.url.split("#")[0] + "#applications")
-        drafted.goto(drafted.url.split("#")[0] + "#offers")
+        drafted.keyboard.press("Escape")
+        press(drafted, "Add one you have")
         expect(drafted.get_by_label("The offer", exact=True)).to_have_value(
             "Half a posting"
         )
-        drafted.get_by_role("button", name="Engineer, Acme").first.click()
+        drafted.keyboard.press("Escape")
+        drafted.get_by_role("link", name="Engineer", exact=True).click()
         expect(drafted.get_by_label("Message to Claude")).to_have_value("Half a thou")
 
     def test_an_offer_is_shown_and_never_run(self, enter):
         page = enter()
-        add_offer(page, OFFER + "\n<img src=x onerror=alert(1)><b>Bold</b>")
-        turn_to(page, "Offer")
+        start_tailoring(page, OFFER + "\n<img src=x onerror=alert(1)><b>Bold</b>")
+        turn_to(page, "Match")
         page.get_by_text("The offer in full").click()
         expect(sheet(page)).to_contain_text("<b>Bold</b>")
         expect(sheet(page).locator(".posting").locator("img, b")).to_have_count(0)
@@ -178,7 +208,7 @@ class TestTalking:
 
 class TestChangingByHand:
     def test_a_statement_is_swapped_for_one_found_by_its_words(self, drafted):
-        turn_to(drafted, "Content")
+        open_content(drafted)
         line = sheet(drafted).get_by_role("listitem").filter(has_text="Improved recall")
         line.get_by_role("button", name="Swap").click()
         drafted.get_by_label("Search your CV").fill("daily runs")
@@ -189,7 +219,7 @@ class TestChangingByHand:
     def test_a_figure_without_a_source_is_refused_with_the_reason(
         self, drafted, script_errors
     ):
-        turn_to(drafted, "Content")
+        open_content(drafted)
         sheet(drafted).get_by_role("button", name="Edit").first.click()
         drafted.get_by_label("Your words").fill("Led 40 people.")
         press(drafted, "Save")
@@ -199,7 +229,7 @@ class TestChangingByHand:
         assert "409" in script_errors.pop()
 
     def test_words_being_typed_survive_a_change_of_the_cv(self, drafted):
-        turn_to(drafted, "Content")
+        open_content(drafted)
         sheet(drafted).get_by_role("button", name="Edit").first.click()
         drafted.get_by_label("Your words").fill("Builds tools.")
         in_another_tab(drafted, "undo", on=2)
@@ -211,14 +241,14 @@ class TestChangingByHand:
         expect(sheet(drafted)).to_contain_text("Builds tools.")
 
     def test_a_drawer_closes_on_escape_and_gives_the_focus_back(self, drafted):
-        turn_to(drafted, "Content")
+        open_content(drafted)
         swap = sheet(drafted).get_by_role("button", name="Swap").first
         swap.click()
         expect(drafted.get_by_label("Search your CV")).to_be_focused()
         drafted.keyboard.press("Escape")
         expect(swap).to_be_focused()
 
-    def test_arrow_keys_turn_the_sheets(self, drafted):
+    def test_arrow_keys_turn_the_tabs(self, drafted):
         drafted.get_by_role("tab", name="Pages").focus()
         drafted.keyboard.press("ArrowRight")
         content = drafted.get_by_role("tab", name="Content")
@@ -237,27 +267,33 @@ def in_another_tab(page: Page, what: str, **details) -> None:
 
 @pytest.mark.parametrize("window", [DESKTOP, PHONE], ids=lambda w: w.name)
 class TestForEveryone:
-    @pytest.mark.parametrize("tab", TABS)
-    def test_a_sheet_of_the_desk(self, enter, window, tab):
+    @pytest.mark.parametrize("step", ["match", "tailor", "tailor/content", "send"])
+    def test_a_step_of_the_desk(self, enter, window, step):
         page = enter(window)
         draft(page)
-        turn_to(page, tab)
+        page.goto(page.url.removesuffix("tailor") + step)
         expect(sheet(page).locator(":scope > *").first).to_be_visible()
         assert complaints(page) == ""
         assert_nothing_runs_off_the_side(page)
 
-    @pytest.mark.parametrize("name", ["cover", "offers", "applications"])
-    def test_a_sheet_around_it(self, enter, room, window, name):
+    def test_the_wall_with_an_offer_on_it(self, enter, window):
         page = enter(window)
         draft(page)
-        page.goto(f"{room.origin}/#{name}")
-        expect(page.get_by_role("heading", level=1)).to_be_visible()
+        page.get_by_role("link", name="Your offers").click()
+        expect(page.get_by_text("Drafted: review it")).to_be_visible()
+        assert complaints(page) == ""
+        assert_nothing_runs_off_the_side(page)
+
+    def test_the_wall_before_there_is_any(self, enter, window):
+        page = enter(window)
+        expect(page.get_by_role("heading", name="Choose offers")).to_be_visible()
+        press(page, "Add one you have")
         assert complaints(page) == ""
         assert_nothing_runs_off_the_side(page)
 
     def test_a_drawer(self, enter, window):
         page = enter(window)
         draft(page)
-        turn_to(page, "Content")
+        open_content(page)
         sheet(page).get_by_role("button", name="Swap").first.click()
         assert complaints(page) == ""

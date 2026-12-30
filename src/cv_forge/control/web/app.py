@@ -28,19 +28,20 @@ from cv_forge.control.bell import Bell
 from cv_forge.control.board import Board, Refused
 from cv_forge.control.finder.finder import Finder
 from cv_forge.control.finder.view import Wanted, find_view, finds_view, search_view
+from cv_forge.control.pipeline import pipeline_view
 from cv_forge.control.publishing import Publishing
 from cv_forge.control.turns import Turns
 from cv_forge.control.view import (
     Json,
     catalogue_view,
     desk_view,
-    overview_view,
     turn_view,
 )
-from cv_forge.control.web.commands import COMMAND, AddOffer, carry_out
+from cv_forge.control.web.commands import COMMAND, carry_out
 from cv_forge.control.web.finder_commands import (
     FIND_COMMAND,
     FINDER_COMMAND,
+    AddOffer,
     carry_out_for_all,
     carry_out_on,
 )
@@ -107,9 +108,8 @@ class _Web:
 
     async def add_offer(self, request: Request) -> Response:
         wanted = AddOffer.model_validate_json(await request.body())
-        desk = self._board.add_offer(wanted.text, wanted.url)
-        self._center.turns.read_offer(desk.offer.id)
-        return JSONResponse({"id": desk.offer.id}, HTTPStatus.CREATED)
+        find_id = self._center.finder.bring(wanted.text, wanted.whence)
+        return JSONResponse({"id": find_id}, HTTPStatus.CREATED)
 
     async def command(self, request: Request) -> Response:
         command = COMMAND.validate_json(await request.body())
@@ -163,18 +163,20 @@ class _Web:
         return Response(picture, media_type="image/png", headers=_FOREVER)
 
     async def events(self, request: Request) -> Response:
+        """Follow the pipeline and, with it, one offer or the list to choose from."""
         asked = dict(request.query_params)
-        desk_id = asked.pop("desk", None)
-        if desk_id is not None:
-            self._board.desk(desk_id)
+        offer = asked.pop("offer", None)
+        if offer is not None and not self._board.has(offer):
+            self._center.finder.shelf.find(offer)
         is_finding = asked.pop("sheet", None) == "find"
         wanted = Wanted.model_validate_strings(asked) if is_finding else None
-        stream = self._stream(desk_id, wanted)
+        stream = self._stream(offer, wanted)
         return EventSourceResponse(stream, ping=SECONDS_BETWEEN_PINGS)
 
     async def _stream(
-        self, desk_id: str | None, wanted: Wanted | None = None
+        self, offer: str | None, wanted: Wanted | None = None
     ) -> AsyncIterator[dict[str, str]]:
+        desk_id = offer if offer is not None and self._board.has(offer) else None
         sent: dict[str, str] = {}
         seen: tuple[int, ...] | None = None
         with self._center.bell.watching() as rung:
@@ -188,7 +190,7 @@ class _Web:
                 )
                 if seen != version:
                     seen = version
-                    parts |= self._views(desk_id, wanted)
+                    parts |= self._views(offer, desk_id, wanted)
                 if desk_id is not None:
                     running = self._center.turns.running(desk_id)
                     parts["turn"] = lambda running=running: turn_view(running)
@@ -201,19 +203,21 @@ class _Web:
                 await asyncio.sleep(SECONDS_TO_GATHER)
 
     def _views(
-        self, desk_id: str | None, wanted: Wanted | None
+        self, offer: str | None, desk_id: str | None, wanted: Wanted | None
     ) -> dict[str, Callable[[], Json | None]]:
         center = self._center
         views = {
-            "overview": lambda: overview_view(center.board, center.turns, center.finder)
+            "pipeline": lambda: pipeline_view(center.board, center.turns, center.finder)
         }
         if wanted is not None:
             views["search"] = lambda: search_view(center.finder)
             views["finds"] = lambda: finds_view(center.finder, wanted)
         if desk_id is not None:
             views["desk"] = lambda: desk_view(
-                center.board, center.turns, center.publishing, desk_id
+                center.board, center.turns, center.publishing, center.finder, desk_id
             )
+        elif offer is not None:
+            views["find"] = lambda: find_view(center.finder, offer)
         return views
 
 

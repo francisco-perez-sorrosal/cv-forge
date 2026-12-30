@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Self
 
@@ -20,10 +20,12 @@ MOST_SOURCES = 200
 class Standing(StrEnum):
     """What the person decided about a posting."""
 
+    # Nothing yet: it goes with its board.
     OPEN = "open"
-    LATER = "later"
+    # It is one of the person's own from here on.
+    KEPT = "kept"
     DISMISSED = "dismissed"
-    # It is an offer on the board now.
+    # There is a CV for it: it is an offer on the board now.
     TAKEN = "taken"
 
 
@@ -33,6 +35,8 @@ class Find(Frozen):
     standing: Standing = Standing.OPEN
     # What Claude read in it. A posting that was read asks for something.
     requirements: tuple[Requirement, ...] = ()
+    # Whether its company changed the words that a reading rested on.
+    is_reworded: bool = False
     desk: str | None = None
     # When the person last decided about it.
     decided_at: datetime | None = None
@@ -45,14 +49,25 @@ class Find(Frozen):
             raise ValueError("a posting has a desk when it is taken, and only then")
         return self
 
+    @model_validator(mode="after")
+    def _chosen_before_it_is_read(self) -> Self:
+        if self.is_read and self.standing is Standing.OPEN:
+            raise ValueError("a posting is read once the person chose it")
+        return self
+
     @property
     def is_read(self) -> bool:
         return bool(self.requirements)
 
     @property
-    def is_kept(self) -> bool:
-        """Whether somebody worked on it: it then outlives its board."""
-        return self.is_read or self.standing is not Standing.OPEN
+    def is_decided(self) -> bool:
+        """Whether the person did anything with it: it then outlives its board."""
+        return self.standing is not Standing.OPEN
+
+    @property
+    def since(self) -> date:
+        """The day it was posted, or the day it came when nobody says."""
+        return self.posting.posted_on or self.found_at.date()
 
 
 class Search(Frozen):

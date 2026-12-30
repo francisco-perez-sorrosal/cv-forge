@@ -1,13 +1,12 @@
-/* The desk: the conversation beside the CV, each with its own scroll. */
-body.at-desk #rail { display: none; }
-body.at-desk main { max-width: none; padding: calc(var(--edge) + 1px); }
-.desk { display: grid; grid-template-rows: auto minmax(0, 1fr); height: calc(100dvh - 2 * var(--edge) - 2px); }
-.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 12px 22px; border-bottom: 1px solid var(--line); background: var(--ground); }
-.top h1 { font-size: 20px; letter-spacing: -.02em; line-height: 1.2; }
-.tabs { display: flex; margin-left: auto; }
+/* One offer at one step: two panes, each with its own scroll. */
+@media (min-width: 1001px) {
+  body:is([data-sheet="offer"], [data-sheet="find"]) { height: 100dvh; }
+}
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 28px; border-bottom: 1px solid var(--hair); background: var(--ground); }
+.tabs { display: flex; }
 .tabs button + button { border-left: 0; }
 .tabs button[aria-selected="true"] { color: var(--on-accent); background: var(--ink); }
-.panes { display: grid; grid-template-columns: minmax(360px, 42fr) minmax(420px, 58fr); min-height: 0; }
+.panes { display: grid; grid-template-columns: minmax(360px, 42fr) minmax(420px, 58fr); height: 100%; min-height: 0; }
 .chat, .paper { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .chat { border-right: 1px solid var(--line); background: var(--ground); }
 .scroll { flex: 1; min-height: 0; padding: 22px 24px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
@@ -78,12 +77,29 @@ button.hint { border-color: var(--hair); font: 13.5px/1.3 Inter, sans-serif; let
 .step h3 { margin-top: 8px; }
 .link { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--hair); overflow-wrap: anywhere; }
 
+/* The second step: the offer beside its match, and the decision above both. */
+.theirs { border-right: 1px solid var(--line); background: var(--ground); }
+.theirs > * + *, .theirs > * > * + * { margin-top: 22px; }
+.decision { display: grid; gap: 12px; }
+.facts { display: grid; gap: 7px; font-size: 14.5px; }
+.facts > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.waiting { display: grid; gap: 12px; max-width: 56ch; padding-top: 10vh; }
+/* How the words of an offer are answered: the line under them says it. */
+mark { padding: 1px 0; color: inherit; background: none; border-bottom: 2px solid var(--ink); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+mark.partly { border-bottom-style: dashed; }
+mark.no { border-bottom: 2px dotted var(--accent); }
+mark.on { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+
 @media (max-width: 1000px) {
-  .desk { display: block; height: auto; }
-  .panes { grid-template-columns: minmax(0, 1fr); }
+  .panes { grid-template-columns: minmax(0, 1fr); height: auto; }
   .chat { height: 72dvh; border-right: 0; border-bottom: 1px solid var(--line); }
-  .tabs { margin-left: 0; }
-  .paper .scroll { overflow: visible; }
+  .bar { padding-inline: 14px; }
+  .panes > .scroll, .paper .scroll { padding: 18px 14px; overflow: visible; }
+  .theirs { display: contents; }
+  .theirs > * { padding: 18px 14px; background: var(--ground); }
+  .theirs > .text { order: 1; margin: 0; border-top: 1px solid var(--line); }
+  .paper { scroll-margin-top: 90px; }
+  .waiting { padding-top: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .sheet { transition: opacity .15s; }

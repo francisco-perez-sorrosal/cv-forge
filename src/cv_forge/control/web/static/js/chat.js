@@ -29,7 +29,7 @@ const WAYS = {
 // What was being written about each offer, for when the person comes back.
 const unsent = new Map();
 
-// `turnTo(tab)` shows a sheet of the right-hand pane.
+// `turnTo(step)` shows another step beside the conversation.
 export function createChat(offer, turnTo) {
   let view = null;
   let turn = null;
@@ -144,7 +144,7 @@ export function createChat(offer, turnTo) {
           {},
           `Claude read the offer: ${count(asks.length, 'point', 'points')}, ${decisive.length} you marked`,
         ),
-        button('See them', () => turnTo('offer'), { kind: 'quiet' }),
+        button('See them', () => turnTo('match'), { kind: 'quiet' }),
       );
     }
     const toggle = (r) => {
@@ -244,7 +244,7 @@ export function createChat(offer, turnTo) {
       h(
         'div.acts',
         {},
-        button('Go to the last step', () => turnTo('finish'), { kind: 'go' }),
+        button('Go to the last step', () => turnTo('send'), { kind: 'go' }),
       ),
     );
   }

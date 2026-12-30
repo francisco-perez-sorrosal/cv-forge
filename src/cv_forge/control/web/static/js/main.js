@@ -1,89 +1,121 @@
 // Start the page, follow the address, and draw what the server says is so.
+//
+// There are three sheets: `#offers`, every offer under its step; `#find`, what
+// there is to choose from; and `#offer/<id>/<step>`, one offer at one step.
 import { catalogue, follow } from './api.js';
-import { $, h, refresh } from './dom.js';
+import { $, h, outside, posted, refresh } from './dom.js';
 import { createDesk } from './desk.js';
 import { createFinder, findingQuery } from './find.js';
 import { closeDrawer } from './drawer.js';
-import { applications, cover, isAdding, offers } from './sheets.js';
+import { STEPS, addressOf, lineOf, lineOfAll } from './line.js';
+import { dial } from './match.js';
+import { wall } from './wall.js';
+import { createWeighing } from './weigh.js';
 
-const SHEETS = { cover, offers, applications };
-const TITLES = { cover: 'Cover', find: 'Find', offers: 'Offers', applications: 'Applications' };
-const now = { overview: null, desk: null, turn: null, finds: null, search: null };
+const SHEETS = ['offers', 'find', 'offer'];
+const DESK_STEPS = ['match', 'tailor', 'send'];
+const NOTHING = { pipeline: null, desk: null, find: null, turn: null, finds: null, search: null };
+const now = { ...NOTHING };
 let data;
-let desk;
-let finder;
-// Where the reader is: at one desk, at the finder, or at the plain sheets.
+// The sheet in view, when it is one that lives on while news comes in.
+let sheet;
 let place;
 let following;
+// A column of the wall to go to once it is there.
+let aim;
 
-const address = () => location.hash.slice(1).split('/').map(decodeURIComponent);
+function address() {
+  const [name, ...rest] = location.hash.slice(1).split('/').map(decodeURIComponent);
+  return SHEETS.includes(name) ? [name, ...rest] : ['offers'];
+}
 
 // News may come when the address has changed and `turnTo` has yet to hear of it:
 // the sheet is not there then, and is drawn when it is.
 function draw() {
-  const [sheet, offer, tab] = address();
-  document.body.classList.toggle('at-desk', sheet === 'desk');
-  document.body.classList.toggle('at-find', sheet === 'find');
-  if (sheet === 'desk') {
-    if (now.desk?.id === offer) desk?.show(now.desk, now.turn, tab || 'pages');
-    return;
-  }
-  if (!now.overview) return;
-  if (sheet === 'find') {
-    document.title = `${TITLES.find} · CV control center`;
-    finder?.show(now.finds, now.search, offer);
-    rail('find');
-    return;
-  }
-  const name = SHEETS[sheet] ? sheet : 'cover';
-  document.title = `${TITLES[name]} · CV control center`;
-  // The form of an offer being pasted is left alone while news comes in.
-  const typing = isAdding() && $('main').dataset.sheet === name;
-  if (!typing) refresh($('main'), SHEETS[name](now.overview));
-  $('main').dataset.sheet = name;
-  rail(name);
+  const [name, id, step, part] = address();
+  if (placeOf(name, id) !== place) return;
+  if (name === 'offer') drawOffer(step, part);
+  else if (now.pipeline) name === 'find' ? drawFind(id) : drawWall();
 }
 
-function rail(current) {
-  const line = (ref, name, number) =>
+function drawWall() {
+  titled('Your offers');
+  refresh($('#top'), lineOfAll(now.pipeline));
+  refresh($('#main'), wall(now.pipeline));
+  if (aim) {
+    const column = $(`#at-${CSS.escape(aim)}`);
+    column?.focus();
+    column?.scrollIntoView({ block: 'nearest' });
+    aim = null;
+  }
+}
+
+function drawFind(id) {
+  titled('Find offers');
+  refresh($('#top'), lineOfAll(now.pipeline, 'find'));
+  sheet.show(now.finds, now.search, id, now.pipeline.steps.find.length);
+}
+
+function drawOffer(asked, part) {
+  const view = now.desk ?? now.find;
+  if (!view) return;
+  // An offer that got a CV goes on at its desk.
+  if (now.find?.desk) {
+    location.replace(`#${addressOf(now.find.desk, 'match')}`);
+    return;
+  }
+  const step = now.desk && DESK_STEPS.includes(asked) ? asked : 'match';
+  if (!sheet) {
+    sheet = now.desk ? createDesk(view.id, data) : createWeighing();
+    $('#main').replaceChildren(sheet.element);
+  }
+  const name = [view.title, view.company].filter(Boolean).join(', ');
+  titled(`${name} · ${STEPS[step]}`);
+  refresh($('#top'), heading(view, name), lineOf(view, step));
+  if (now.desk) sheet.show(view, now.turn, step, part);
+  else sheet.show(view);
+}
+
+const heading = (view, name) =>
+  h(
+    'div.heading',
+    {},
+    h('a.cap', { href: '#offers', 'data-id': 'home' }, '← Your offers'),
+    dial(view.figure),
     h(
-      'a',
-      { href: `#${name}`, 'data-id': `to-${name}`, 'aria-current': current === name && 'page' },
-      h('span.cap', {}, ref),
-      TITLES[name],
-      number > 0 && h('b', {}, String(number)),
-    );
-  const all = now.overview.offers;
-  const working = all.filter((offer) => offer.working).length + now.overview.being_read;
-  refresh(
-    $('#rail'),
-    line('A-00', 'cover'),
-    line('A-01', 'find', now.overview.to_decide),
-    line('A-02', 'offers', all.filter((o) => ['reading', 'tailoring'].includes(o.stage)).length),
-    line('A-03', 'applications', all.filter((o) => ['approved', 'applied'].includes(o.stage)).length),
-    h(
-      'div.block',
+      'div',
       {},
-      h('span.cap', {}, 'Claude'),
-      h('span', {}, working ? `Working on ${working}` : 'Idle'),
-      h('span.soft', {}, 'Your own login. It can read offers and write drafts, nothing else.'),
+      h('h1', {}, name),
+      h(
+        'p.soft.small',
+        {},
+        [view.place, posted(view)].filter(Boolean).join(' · '),
+        ' · ',
+        outside(view.url, view.whence) || view.whence,
+      ),
     ),
   );
-}
+
+const titled = (words) => {
+  document.title = `${words} · CV control center`;
+};
+const placeOf = (name, id) => (name === 'offer' ? `offer/${id}` : name);
 
 function turnTo() {
-  closeDrawer();
-  const [sheet, offer] = address();
-  const wanted = sheet === 'desk' ? `desk/${offer}` : sheet === 'find' ? 'find' : 'sheets';
-  if (wanted !== place) {
-    (desk ?? finder)?.close();
-    desk = sheet === 'desk' ? createDesk(offer, data) : null;
-    finder = sheet === 'find' ? createFinder(listen) : null;
-    [now.desk, now.turn, now.finds, now.search] = [null, null, null, null];
-    place = wanted;
-    $('main').replaceChildren((desk ?? finder)?.element ?? h('p.loading', {}, 'One moment…'));
-    delete $('main').dataset.sheet;
-  } else if (wanted === 'sheets') {
+  const [name, id] = address();
+  // The list chooses an offer by itself, which is no reason to close what is over it.
+  if (name !== 'find' || place !== 'find') closeDrawer();
+  if (name === 'offers') aim = id;
+  if (placeOf(name, id) !== place) {
+    const isFirst = place === undefined;
+    sheet?.close();
+    Object.assign(now, NOTHING);
+    place = placeOf(name, id);
+    sheet = name === 'find' ? createFinder(listen) : null;
+    document.body.dataset.sheet = name;
+    $('#main').replaceChildren(sheet?.element ?? h('p.loading', {}, 'One moment…'));
+    // What was pressed to get here is gone: go on from the new sheet.
+    if (!isFirst) $('#main').focus({ preventScroll: true });
     scrollTo(0, 0);
   }
   listen();
@@ -92,8 +124,8 @@ function turnTo() {
 
 // Follow what the sheet in view needs, unless that is followed already.
 function listen() {
-  const [sheet, offer] = address();
-  const query = desk ? `desk=${encodeURIComponent(offer)}` : sheet === 'find' ? findingQuery() : '';
+  const [name, id] = address();
+  const query = { offer: `offer=${encodeURIComponent(id)}`, find: findingQuery(), offers: '' }[name];
   if (query === following) return;
   following = query;
   follow(query, hear);
@@ -101,9 +133,8 @@ function listen() {
 
 function hear(part, value) {
   if (part === 'refused') {
-    $('main').replaceChildren(
-      h('p.loading', {}, desk ? 'This offer is not on the board. ' : 'The control center did not answer. Load the page again. ', h('a', { href: '#cover' }, 'Back to the cover')),
-    );
+    const words = place.startsWith('offer/') ? 'This offer is not here any more. ' : 'The control center did not answer. Load the page again. ';
+    $('#main').replaceChildren(h('p.loading', {}, words, h('a', { href: '#offers' }, 'See your offers')));
     return;
   }
   now[part] = value;
@@ -116,5 +147,5 @@ try {
   addEventListener('hashchange', turnTo);
   turnTo();
 } catch (error) {
-  $('main').replaceChildren(h('p.loading', {}, error.message || 'The control center does not answer.'));
+  $('#main').replaceChildren(h('p.loading', {}, error.message || 'The control center does not answer.'));
 }

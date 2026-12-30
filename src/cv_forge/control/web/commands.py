@@ -14,13 +14,7 @@ from cv_forge.control.publishing import Publishing
 from cv_forge.control.tailored import Edit
 from cv_forge.control.turns import Turns
 
-LONGEST_OFFER = 60_000
 LONGEST_MESSAGE = 8_000
-
-
-class AddOffer(Frozen):
-    text: str = Field(max_length=LONGEST_OFFER)
-    url: str = Field(default="", max_length=2_000)
 
 
 # --- The conversation ---

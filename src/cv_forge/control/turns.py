@@ -60,6 +60,10 @@ class Turns:
         self._running: dict[str, Turn] = {}
         self._tasks: set[asyncio.Task[None]] = set()
 
+    @property
+    def under_way(self) -> int:
+        return len(self._running)
+
     def running(self, desk_id: str) -> Turn | None:
         return self._running.get(desk_id)
 

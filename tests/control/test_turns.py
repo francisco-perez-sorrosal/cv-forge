@@ -334,7 +334,9 @@ class TestView:
         picks = (*center.board.cv(desk).picks[1:], used)
         center.board.change(desk, Edit(picks=picks), Author.YOU, on=1)
         center.board.undo(desk, on=center.board.desk(desk).current)
-        view = desk_view(center.board, center.turns, center.publishing, desk)
+        view = desk_view(
+            center.board, center.turns, center.publishing, center.finder, desk
+        )
         (change,) = view["timeline"]
         assert change["added"] == ["Built a ranker."]
         assert change["dropped"] == ["A #tool for *all*."]
@@ -347,7 +349,9 @@ class TestView:
         board.read_offer(desk, (PYTHON, COBOL), company="", title="", place="")
 
         def waiting() -> list[str]:
-            view = desk_view(board, center.turns, center.publishing, desk)
+            view = desk_view(
+                board, center.turns, center.publishing, center.finder, desk
+            )
             return [r["quote"] for r in view["requirements"] if r["needs_you"]]
 
         assert waiting() == [COBOL.quote]

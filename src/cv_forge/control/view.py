@@ -6,7 +6,6 @@ what changed is decided here, so the page cannot disagree with the board.
 
 from __future__ import annotations
 
-from enum import StrEnum
 from itertools import groupby
 from typing import Any
 
@@ -15,11 +14,9 @@ from cv_forge.control.catalogue import Role, Statement
 from cv_forge.control.conversation import Changed, Message
 from cv_forge.control.exhibits import Exhibits
 from cv_forge.control.finder.finder import Finder
-from cv_forge.control.finder.view import waiting_for_you
-from cv_forge.control.links import Link, LinkState
-from cv_forge.control.match import figure
 from cv_forge.control.match_view import ask_view, source_view, works_view
 from cv_forge.control.offer import Coverage, Requirement
+from cv_forge.control.pipeline import desk_card, link_view, not_withdrawn
 from cv_forge.control.press import Outcome, Proof
 from cv_forge.control.publishing import Publishing
 from cv_forge.control.store import Desk
@@ -33,55 +30,6 @@ from cv_forge.control.turns import Turn, Turns
 from cv_forge.typeset.two_page import SCALES, Layout, missing_program
 
 type Json = dict[str, Any]
-
-
-class Stage(StrEnum):
-    """Where an offer stands: the one question the cover answers."""
-
-    READING = "reading"
-    TAILORING = "tailoring"
-    APPROVED = "approved"
-    APPLIED = "applied"
-    ARCHIVED = "archived"
-
-
-def stage_of(desk: Desk) -> Stage:
-    if desk.archived_at:
-        return Stage.ARCHIVED
-    if desk.applied_at:
-        return Stage.APPLIED
-    if desk.approval:
-        return Stage.APPROVED
-    return Stage.TAILORING if desk.requirements else Stage.READING
-
-
-# --- All offers ---
-
-
-def overview_view(board: Board, turns: Turns, finder: Finder) -> Json:
-    return {
-        "offers": [_offer_line(desk, board, turns) for desk in board.desks()],
-        "to_decide": waiting_for_you(finder),
-        "being_read": finder.reader.under_way,
-    }
-
-
-def _offer_line(desk: Desk, board: Board, turns: Turns) -> Json:
-    return {
-        "id": desk.offer.id,
-        "name": desk.offer.name,
-        "company": desk.offer.company,
-        "title": desk.offer.title,
-        "place": desk.offer.place,
-        "url": desk.offer.url,
-        "stage": stage_of(desk),
-        "working": turns.running(desk.offer.id) is not None,
-        "drafted": desk.current > 1,
-        "links": [_link(link) for link in _not_withdrawn(desk)],
-        "approved_at": desk.approval and desk.approval.at.isoformat(),
-        "applied_at": desk.applied_at and desk.applied_at.isoformat(),
-        "changed_since_approval": _moved_on(desk),
-    }
 
 
 # --- The CV data, sent once ---
@@ -111,15 +59,17 @@ def catalogue_view(board: Board) -> Json:
 # --- One offer ---
 
 
-def desk_view(board: Board, turns: Turns, publishing: Publishing, desk_id: str) -> Json:
+def desk_view(
+    board: Board, turns: Turns, publishing: Publishing, finder: Finder, desk_id: str
+) -> Json:
     desk = board.desk(desk_id)
+    find = finder.find_at(desk_id)
     cv = board.cv(desk_id)
     outcome = board.peek_proof(cv)
     return {
-        **_offer_line(desk, board, turns),
+        **desk_card(desk, board, turns, {desk_id: find} if find else {}),
         "text": desk.offer.text,
         "requirements": _requirements(desk, cv, board),
-        "figure": figure(desk.requirements, board.catalogue),
         "works": works_view(desk.requirements, Exhibits(board.catalogue)),
         "cv": _cv(desk, cv, board),
         "proof": _proof(outcome),
@@ -299,30 +249,11 @@ def _finish(
         "sent": desk.sent.folder if desk.sent and desk.sent != approved else None,
         "links": [
             {
-                **_link(link),
+                **link_view(link),
                 "is_current": approved and link.revision == approved.revision,
             }
-            for link in _not_withdrawn(desk)
+            for link in not_withdrawn(desk)
         ],
         "cannot_publish": publishing.unavailable(),
         "exposed": [r.quote for r in desk.requirements if _is_exposed(r, desk)],
     }
-
-
-def _not_withdrawn(desk: Desk) -> list[Link]:
-    """Links that are up, or may be."""
-    return [link for link in desk.links if link.state is not LinkState.WITHDRAWN]
-
-
-def _link(link: Link) -> Json:
-    return {
-        "app": link.app,
-        "url": link.url,
-        "visibility": link.visibility,
-        "state": link.state,
-        "trouble": link.trouble,
-    }
-
-
-def _moved_on(desk: Desk) -> bool:
-    return desk.approval is not None and desk.approval.revision != desk.current

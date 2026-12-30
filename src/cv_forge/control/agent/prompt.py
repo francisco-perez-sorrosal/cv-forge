@@ -111,8 +111,9 @@ def reading_instructions(catalogue: Catalogue) -> str:
 
 
 def posting_message(posting: Posting) -> str:
-    header = f"{posting.title}, {posting.company}, {'; '.join(posting.places)}"
-    return _fenced("offer", f"{header}\n\n{posting.text}")
+    named = (posting.title, posting.company, "; ".join(posting.places))
+    header = ", ".join(filter(None, named))
+    return _fenced("offer", f"{header}\n\n{posting.text}".strip())
 
 
 def _cv_data(catalogue: Catalogue) -> Iterable[str]:

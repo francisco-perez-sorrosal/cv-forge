@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from datetime import datetime
+from collections import Counter
+from collections.abc import Callable, Iterable
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Any
 
@@ -12,6 +13,7 @@ from pydantic import Field
 from cv_forge.control.exhibits import Exhibits
 from cv_forge.control.finder.find import Find, Standing
 from cv_forge.control.finder.finder import Finder
+from cv_forge.control.finder.origin import origin_of
 from cv_forge.control.finder.reader import Reading
 from cv_forge.control.match import closeness
 from cv_forge.control.match_view import ask_view, marks_view, works_view
@@ -26,53 +28,79 @@ class Order(StrEnum):
     NEWEST = "newest"
 
 
+class Within(StrEnum):
+    """How long ago an offer may have been posted."""
+
+    WEEK = "week"
+    FORTNIGHT = "fortnight"
+    MONTH = "month"
+    ANY = "any"
+
+    def holds(self, day: date, today: date) -> bool:
+        most = _DAYS.get(self)
+        return most is None or (today - day).days <= most
+
+
+_DAYS = {Within.WEEK: 7, Within.FORTNIGHT: 14, Within.MONTH: 31}
+
+
 class Wanted(Frozen):
     """Which part of the shelf the page asks to see."""
 
     words: str = Field(default="", max_length=80)
+    # A company still lists many offers that it posted a year ago.
+    within: Within = Within.MONTH
+    # Whose offers: the id of a board, or '' for everybody's.
+    source: str = ""
     order: Order = Order.WORDS
     # The page stops asking for more at the same number.
     most: int = Field(default=40, ge=1, le=400)
 
 
-def waiting_for_you(finder: Finder) -> int:
-    """How many offers were read and wait for the person to decide."""
-    return sum(f.is_read and f.standing is Standing.OPEN for f in finder.shelf.finds())
-
-
 def finds_view(finder: Finder, wanted: Wanted) -> Json:
-    shelf, reader = finder.shelf, finder.reader
+    """The offers the person has not decided about, and the ones they dismissed."""
+    shelf = finder.shelf
     named = [find for find in shelf.finds() if _names(find, wanted.words)]
-    by_standing = {
-        standing: [find for find in named if find.standing is standing]
-        for standing in Standing
-    }
-    in_view = by_standing[Standing.OPEN]
-    read = [find for find in in_view if find.is_read or reader.reading(_id(find))]
-    being = {_id(find) for find in read}
-    unread = [find for find in in_view if _id(find) not in being and not find.gone_at]
-    unread.sort(key=_newest, reverse=True)
+    undecided = [find for find in named if find.standing is Standing.OPEN]
+    today = shelf.today()
+    recent = [f for f in undecided if wanted.within.holds(f.since, today)]
+    theirs = [f for f in undecided if wanted.source in ("", f.posting.source)]
+    found = [f for f in theirs if wanted.within.holds(f.since, today)]
+    found.sort(key=lambda find: find.since, reverse=True)
     if wanted.order is Order.WORDS:
-        unread.sort(key=lambda find: shelf.ranking.score(_id(find)), reverse=True)
-    dismissed = sorted(by_standing[Standing.DISMISSED], key=_decided, reverse=True)
-
-    def rows(finds: list[Find]) -> list[Json]:
-        return [_row(find, finder) for find in finds]
-
+        found.sort(key=lambda find: shelf.ranking.score(find.posting.id), reverse=True)
+    dismissed = [f for f in named if f.standing is Standing.DISMISSED]
+    dismissed = [find for find in dismissed if not is_their_own(find)]
+    dismissed.sort(key=decided, reverse=True)
     return {
         "looked": _looked(finder),
-        "reading": reader.under_way,
-        "read": rows(sorted(read, key=_closest, reverse=True)),
-        "later": rows(sorted(by_standing[Standing.LATER], key=_closest, reverse=True)),
-        "found": rows(unread[: wanted.most]),
-        "found_in_all": len(unread),
-        "dismissed": rows(dismissed[:_MOST_DISMISSED]),
+        "found": [row(find, finder) for find in found[: wanted.most]],
+        "found_in_all": len(found),
+        "is_any_decided": any(find.is_decided for find in shelf.finds()),
+        # What each choice of the two filters would leave, as the other stands.
+        "within": {w: how_many(theirs, w, today) for w in Within},
+        "sources": _sources(finder, recent),
+        "dismissed": [row(find, finder) for find in dismissed[:_MOST_DISMISSED]],
         "dismissed_in_all": len(dismissed),
     }
 
 
-def _id(find: Find) -> str:
-    return find.posting.id
+def how_many(finds: Iterable[Find], within: Within, today: date) -> int:
+    return sum(within.holds(find.since, today) for find in finds)
+
+
+def is_their_own(find: Find) -> bool:
+    """Whether the person got further with it than a look at the list."""
+    return find.is_read or find.posting.is_brought
+
+
+def decided(find: Find) -> datetime:
+    return find.decided_at or find.found_at
+
+
+def closest(find: Find) -> tuple[bool, float, date]:
+    """What is still being read comes after what has been."""
+    return find.is_read, closeness(find.requirements), find.since
 
 
 def _names(find: Find, words: str) -> bool:
@@ -81,17 +109,13 @@ def _names(find: Find, words: str) -> bool:
     return all(word in named for word in words.lower().split())
 
 
-def _newest(find: Find) -> str:
-    return (find.posting.posted_on or find.found_at.date()).isoformat()
-
-
-def _decided(find: Find) -> datetime:
-    return find.decided_at or find.found_at
-
-
-def _closest(find: Find) -> tuple[bool, float, str]:
-    """What is still being read comes after what has been."""
-    return find.is_read, closeness(find.requirements), _newest(find)
+def _sources(finder: Finder, finds: list[Find]) -> list[Json]:
+    """Every board looked at, with how many of *finds* are on it."""
+    count = Counter(find.posting.source for find in finds)
+    return [
+        {"id": source.id, "company": source.company, "found": count[source.id]}
+        for source in sorted(finder.shelf.search.sources, key=_by_company)
+    ]
 
 
 def _looked(finder: Finder) -> Json:
@@ -104,21 +128,26 @@ def _looked(finder: Finder) -> Json:
     }
 
 
-def _row(find: Find, finder: Finder) -> Json:
+def row(find: Find, finder: Finder) -> Json:
+    """One offer in a line of the list or a card of the pipeline."""
     posting = find.posting
     place = finder.shelf.search.criteria.place_of(posting)
     return {
         "id": posting.id,
-        "title": posting.title,
+        "title": posting.title or "The offer you added",
         "company": posting.company,
         "place": place,
         "more_places": max(len(posting.places) - 1, 0),
         "pay": posting.pay,
+        "origin": origin_of(posting).label,
         "posted_on": posting.posted_on and posting.posted_on.isoformat(),
+        "found_on": find.found_at.date().isoformat(),
         "standing": find.standing,
         "desk": find.desk,
         "is_gone": find.gone_at is not None,
         "is_read": find.is_read,
+        "is_reworded": find.is_reworded,
+        "is_their_own": is_their_own(find),
         "reading": _reading(finder.reader.reading(posting.id)),
         "terms": finder.shelf.ranking.terms(posting.id),
         **marks_view(find.requirements, finder.shelf.catalogue),
@@ -140,7 +169,8 @@ def find_view(finder: Finder, find_id: str) -> Json:
     find, catalogue = finder.shelf.find(find_id), finder.shelf.catalogue
     exhibits = Exhibits(catalogue)
     return {
-        **_row(find, finder),
+        **row(find, finder),
+        "whence": origin_of(find.posting).words,
         "places": find.posting.places,
         "url": find.posting.url,
         "text": find.posting.text,
@@ -166,6 +196,10 @@ def search_view(finder: Finder) -> Json:
                 "found": count(source.id),
                 "trouble": troubles.get(source.id, ""),
             }
-            for source in sorted(search.sources, key=lambda s: s.company.lower())
+            for source in sorted(search.sources, key=_by_company)
         ],
     }
+
+
+def _by_company(source: Any) -> str:
+    return source.company.lower()

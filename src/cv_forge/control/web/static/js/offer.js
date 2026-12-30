@@ -1,7 +1,8 @@
 // What the offer asks for, against what the CV shows, and what to do about it.
 import { command } from './api.js';
-import { announce, button, count, h, outside } from './dom.js';
-import { dial, matchPlan } from './match.js';
+import { announce, button, count, h } from './dom.js';
+import { matchPlan } from './match.js';
+import { posting } from './posting.js';
 
 const MOST_DECISIVE = 3;
 
@@ -9,13 +10,7 @@ export function offerSheet(view, data, chat) {
   const asks = view.requirements;
   const waiting = asks.filter((ask) => ask.needs_you).length;
   return [
-    h(
-      'div.colhead.summed',
-      {},
-      dial(view.figure, 'large'),
-      h('h2', {}, waiting ? `${count(waiting, 'point needs', 'points need')} you` : 'Nothing here needs you'),
-      outside(view.url, 'Open the offer'),
-    ),
+    h('h2', {}, waiting ? `${count(waiting, 'point needs', 'points need')} you` : 'Nothing here needs you'),
     asks.length > 0 &&
       matchPlan(view.id, asks, view.works, {
         first: asks.findIndex((ask) => ask.needs_you),
@@ -27,7 +22,7 @@ export function offerSheet(view, data, chat) {
       'details',
       { 'data-id': 'posting', open: !asks.length },
       h('summary', {}, 'The offer in full'),
-      h('div.posting', {}, view.text),
+      posting(view.text, asks).element,
     ),
   ];
 }

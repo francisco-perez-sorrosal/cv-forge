@@ -11,20 +11,19 @@ import httpx2
 import pytest
 
 from cv_forge.control.conversation import Author
-from cv_forge.control.finder.find import Search
-from cv_forge.control.finder.sources import Source
 from cv_forge.control.finder.view import Wanted
 from cv_forge.control.tailored import Edit
 from cv_forge.control.web.app import create_app
 from cv_forge.control.web.guard import COOKIE, key_in
 from tests.support.control_center import OFFER
+from tests.support.finding import look
 from tests.support.job_boards import TEXT, ashby, ashby_job
 
 pytestmark = pytest.mark.anyio
 HOST = "127.0.0.1:8765"
 KEY = "the-key"
 HOME = f"http://{HOST}"
-ACME = Source(vendor="ashby", token="acme", company="Acme")
+FOUND = "ashby:acme:a/b"
 
 
 @pytest.fixture
@@ -44,6 +43,12 @@ async def browser(stranger):
     stranger.cookies.set(COOKIE, KEY)
     stranger.headers["origin"] = HOME
     return stranger
+
+
+@pytest.fixture
+def web(app):
+    """What answers, to read its stream: the test client would wait for the end."""
+    return next(r for r in app.routes if r.path == "/api/events").endpoint.__self__
 
 
 class TestWhoGetsIn:
@@ -75,7 +80,7 @@ class TestWhoGetsIn:
             "/api/offers", json={"text": OFFER}, headers={"origin": origin}
         )
         assert answer.status_code == 403
-        assert center.board.desks() == []
+        assert center.finder.shelf.finds() == []
 
     async def test_every_answer_forbids_foreign_content(self, browser, stranger):
         for path in ("/", "/nothing"):
@@ -89,12 +94,11 @@ class TestWhoGetsIn:
 
 
 class TestCommands:
-    async def test_adding_an_offer_starts_its_reading(self, browser, center):
-        asked = []
-        center.turns.read_offer = asked.append
-        answer = await browser.post("/api/offers", json={"text": OFFER})
+    async def test_adding_an_offer_starts_its_reading(self, browser, finder):
+        body = {"text": OFFER, "whence": "a recruiter"}
+        answer = await browser.post("/api/offers", json=body)
         assert answer.status_code == 201
-        assert asked == [answer.json()["id"]]
+        assert finder.reader.is_reading(answer.json()["id"])
 
     async def test_a_change_by_hand(self, browser, board, desk):
         body = {"do": "change", "on": 1, "edit": {"publications": []}}
@@ -151,14 +155,10 @@ class TestCommands:
 
 class TestTheFinder:
     @pytest.fixture
-    async def found(self, center):
-        boards = center.finder.lookout._boards._boards
+    async def found(self, finder, boards):
         boards.answers["acme"] = ashby(ashby_job("a/b"))
-        center.finder.shelf.change_search(Search(sources=(ACME,)))
-        center.finder.lookout.look()
-        await center.finder.lookout._looking
-        yield "/api/finds/" + quote("ashby:acme:a/b", safe="")
-        await center.finder.close()
+        await look(finder)
+        return "/api/finds/" + quote(FOUND, safe="")
 
     async def test_an_offer_found_is_shown_in_full(self, browser, found):
         answer = await browser.get(found)
@@ -193,38 +193,47 @@ class TestTheFinder:
         assert answer.status_code == status
         assert words in answer.json()["error"]
 
-    async def test_the_shelf_is_sent_only_to_who_looks_at_it(self, app, center, found):
-        web = next(r for r in app.routes if r.path == "/api/events").endpoint.__self__
+    async def test_the_shelf_is_sent_only_to_who_looks_at_it(self, web, found):
         stream = web._stream(None, Wanted())
         async with asyncio.timeout(5):
             sent = [await anext(stream) for _ in range(3)]
         await stream.aclose()
-        assert [event["event"] for event in sent] == ["overview", "search", "finds"]
+        assert [event["event"] for event in sent] == ["pipeline", "search", "finds"]
         assert json.loads(sent[2]["data"])["found_in_all"] == 1
 
     async def test_a_part_of_the_shelf_that_makes_no_sense(self, browser):
         answer = await browser.get("/api/events", params={"sheet": "find", "most": "x"})
         assert answer.status_code == 422
 
+    async def test_who_follows_an_offer_hears_that_it_got_a_cv(
+        self, web, center, found
+    ):
+        center.turns.read_offer = lambda desk: None
+        stream = web._stream(FOUND)
+        async with asyncio.timeout(5):
+            sent = [await anext(stream) for _ in range(2)]
+            assert [event["event"] for event in sent] == ["pipeline", "find"]
+            desk = center.finder.take(FOUND)
+            sent = [await anext(stream) for _ in range(2)]
+        await stream.aclose()
+        assert json.loads(sent[1]["data"])["desk"] == desk
+
 
 class TestStream:
-    async def test_sends_what_is_so_then_only_what_changed(self, app, center, desk):
-        """Read from the generator: the test client would wait for its end."""
+    async def test_sends_what_is_so_then_only_what_changed(self, web, center, desk):
         await center.board.proof(center.board.cv(desk))
-        web = next(r for r in app.routes if r.path == "/api/events").endpoint.__self__
         stream = web._stream(desk)
         async with asyncio.timeout(5):
             first = {(await anext(stream))["event"] for _ in range(3)}
-            assert first == {"overview", "desk", "turn"}
+            assert first == {"pipeline", "desk", "turn"}
             center.board.change(desk, Edit(publications=()), Author.YOU, on=1)
             sent = [await anext(stream) for _ in range(2)]
-            assert [event["event"] for event in sent] == ["overview", "desk"]
+            assert [event["event"] for event in sent] == ["pipeline", "desk"]
             assert json.loads(sent[1]["data"])["cv"]["publications"] == []
         await stream.aclose()
         assert center.bell._watchers == set()
 
-    async def test_ends_when_the_server_does(self, app, center):
-        web = next(r for r in app.routes if r.path == "/api/events").endpoint.__self__
+    async def test_ends_when_the_server_does(self, web, center):
         stream = web._stream(None)
         await anext(stream)
         center.bell.close()
@@ -232,5 +241,5 @@ class TestStream:
             assert [event async for event in stream] == []
 
     async def test_an_unknown_offer_has_no_stream(self, browser):
-        answer = await browser.get("/api/events", params={"desk": "none"})
+        answer = await browser.get("/api/events", params={"offer": "none"})
         assert answer.status_code == 409

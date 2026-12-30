@@ -67,6 +67,9 @@ class Board:
     def desks(self) -> list[Desk]:
         return self._store.desks()
 
+    def has(self, desk_id: str) -> bool:
+        return self._store.desk(desk_id) is not None
+
     def desk(self, desk_id: str) -> Desk:
         desk = self._store.desk(desk_id)
         if desk is None:
@@ -94,15 +97,11 @@ class Board:
         place: str = "",
         requirements: tuple[Requirement, ...] = (),
     ) -> Desk:
-        """Put an offer on the board: pasted, or found and perhaps read already."""
-        if not text.strip():
-            raise Refused("Paste the text of the offer first.")
-        if url and not url.startswith(("https://", "http://")):
-            raise Refused("The link must start with https://")
+        """Begin a CV for an offer, which may have been read already."""
         now = self._now()
         offer = Offer(
             id=secrets.token_hex(4),
-            text=text.strip(),
+            text=text,
             url=url,
             added_at=now,
             company=company,

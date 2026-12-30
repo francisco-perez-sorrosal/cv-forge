@@ -8,6 +8,7 @@ import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import uvicorn
@@ -31,17 +32,30 @@ from tests.support.job_boards import TEXT, ashby, ashby_job
 KEY = "browser-key"
 NEW_WORDS = "Builds rankers and tools."
 QUESTION = "Which of these decide the job?"
+NAMES = {"company": "Acme", "title": "Engineer", "place": "Madrid"}
 DRAFTED = "It now leads with **rankers**.\n\n- Cobol stays open."
 
 
 ACME = Source(vendor="ashby", token="acme", company="Acme")
-TITLES = ("Agent Engineer", "Ranking Engineer", "Search Engineer")
+# How many days ago each was posted. The last one is older than people look for.
+POSTED = {
+    "Agent Engineer": 2,
+    "Ranking Engineer": 10,
+    "Search Engineer": 20,
+    "Archive Engineer": 200,
+}
 
 
 def posting(title: str) -> dict:
     # Markup in an offer is text like any other.
     text = f"{TEXT}\n<img src=x onerror=document.title='run'>"
-    return ashby_job(title.split()[0].lower(), title=title, descriptionPlain=text)
+    day = datetime.now(UTC) - timedelta(days=POSTED[title])
+    return ashby_job(
+        title.split()[0].lower(),
+        title=title,
+        descriptionPlain=text,
+        publishedAt=day.isoformat(),
+    )
 
 
 @dataclass(frozen=True)
@@ -68,15 +82,11 @@ class ObligingAgent:
 
         asks = [r.model_dump(mode="json") for r in (PYTHON, COBOL)]
         if list(tools) == ["read_offer"]:
-            await use("read_offer", requirements=asks)
+            # Its board names an offer. One the person brought has to be named.
+            is_named = "title" not in tools["read_offer"].arguments.model_fields
+            await use("read_offer", requirements=asks, **{} if is_named else NAMES)
         elif READ_THE_OFFER in order.message:
-            await use(
-                "read_offer",
-                company="Acme",
-                title="Engineer",
-                place="Madrid",
-                requirements=asks,
-            )
+            await use("read_offer", requirements=asks, **NAMES)
             hear(Wrote(QUESTION))
         elif "Draft my CV" in order.message:
             summary = [{"text": NEW_WORDS, "cites": ["work-b"]}]
@@ -112,7 +122,11 @@ def control_room(home: Path) -> Iterator[Room]:
             catalogue(),
             ObligingAgent(),
             RecordingPublisher(),
-            StandInBoards(acme=ashby(*map(posting, TITLES))),
+            StandInBoards(
+                acme=ashby(*map(posting, POSTED)),
+                # Not on the list until a test adds it.
+                cog=ashby(posting("Agent Engineer")),
+            ),
         )
         center.finder.shelf.change_search(Search(sources=(ACME,)))
         app = create_app(center, key=KEY, hosts=frozenset({host}))

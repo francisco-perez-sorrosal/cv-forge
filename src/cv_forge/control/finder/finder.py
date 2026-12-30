@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from contextlib import suppress
 from dataclasses import dataclass
 
 from cv_forge.control.board import Board, Refused
-from cv_forge.control.finder.find import Search
+from cv_forge.control.finder.find import Find, Search, Standing
 from cv_forge.control.finder.lookout import EVERY, Lookout
 from cv_forge.control.finder.reader import Reader
 from cv_forge.control.finder.shelf import Shelf
@@ -26,6 +27,10 @@ class Finder:
     def version(self) -> int:
         """Moves on with every change of any part."""
         return self.shelf.version + self.lookout.version + self.reader.version
+
+    def find_at(self, desk_id: str) -> Find | None:
+        """The posting this desk was made for, if the finder had it."""
+        return next((f for f in self.shelf.finds() if f.desk == desk_id), None)
 
     async def change_search(self, search: Search) -> None:
         """Look for something else, in the answers the boards gave today."""
@@ -50,6 +55,19 @@ class Finder:
         now = self.shelf.search
         left = tuple(source for source in now.sources if source.id != source_id)
         await self.change_search(_with(now, left))
+
+    def bring(self, text: str, whence: str = "") -> str:
+        """Take in an offer the person has, and have it read. Its id."""
+        find_id = self.shelf.bring(text, whence).posting.id
+        # With as much to read as Claude takes, it waits among the person's own.
+        with suppress(Refused):
+            self.reader.read([find_id])
+        return find_id
+
+    def put(self, find_id: str, standing: Standing) -> None:
+        self.shelf.put(find_id, standing)
+        if standing is not Standing.KEPT:
+            self.reader.forget(find_id)
 
     def take(self, find_id: str) -> str:
         """Put an offer on the board, with what was read in it. Its desk's id."""

@@ -149,7 +149,7 @@ pixi run cv-forge serve --transport http
 
 ### Control Center
 
-A page on your own machine where you paste a job offer, talk with an agent that adapts the two-page CV to it, and end with a PDF, its source, or a web page behind a link.
+A page on your own machine that takes a job offer from a company's job board to an application: **Find** offers, see how each **matches** the CV, **tailor** the two-page CV to one with an agent, **send** it as a PDF, its source or a web page behind a link, and keep what you **applied** to. The line of steps at the top is the same on every sheet; *Your offers* shows each offer under the step where it stands.
 
 ```bash
 pixi run -e control cv-forge control --data-dir ../cv/cv-data [--port 8765] [--model <model>] [--no-open]
@@ -160,7 +160,9 @@ pixi run -e control cv-forge control --data-dir ../cv/cv-data [--port 8765] [--m
 - **What it writes** goes to `~/.cv-forge/control` (or `CV_CONTROL_DIR`): one SQLite file and a directory of approved CVs, readable only by you. Claude Code keeps its own transcript of each conversation, with the offer and the CV data, in the folder of `~/.claude/projects/` named after `~/.cv-forge/control/agent`. Delete both to forget everything
 - **Publishing** needs `WASMER_TOKEN` or a `wasmer` login. Each link is an app of its own. *Withdraw* deletes that app; a copy somebody saved is theirs
 - **CV data is read when it starts.** After editing `resume.yaml`, start it again
-- **Finding offers.** The Find sheet asks the job boards of the companies on a watchlist, which you change under *What to look for*. Any company on Ashby, Greenhouse or Lever can be added by pasting the link of one of its jobs. Unread offers are ordered by the words they share with the CV; reading one with Claude uses your subscription
+- **A newer version brings its data up to date** the first time it starts, and an older one then refuses to open it. Copy the directory first if you may want to go back
+- **Finding offers.** The Find sheet asks the job boards of the companies on a watchlist, which you change under *What to look for*. Any company on Ashby, Greenhouse or Lever can be added by pasting the link of one of its jobs. It lists the offers of the last month unless you choose another age, ordered by the words they share with the CV; matching one uses your Claude subscription
+- **Offers from elsewhere.** *Add one you have* takes the text of an offer and, if you like, its link or who told you of it. Each offer says where it comes from: the company's own board, LinkedIn or another site by its link, or your words. The program does not search LinkedIn and opens no link you give it
 - **The match.** Each point an offer asks is wired to the work that shows it, or marked as a gap. The figure beside it is `100 × (points shown) / (points asked)`, where a point shown in part counts half and a required one counts double. Two readings of one offer can differ by a few points
 - The Claude login is for the person who owns it. To host the control center, or let others use it, it needs an API key and a sign-in
 

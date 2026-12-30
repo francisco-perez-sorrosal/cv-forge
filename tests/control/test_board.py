@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import stat
 from pathlib import Path
 
@@ -11,6 +12,7 @@ import pytest
 from cv_forge.control.board import Board, Refused
 from cv_forge.control.catalogue import Catalogue
 from cv_forge.control.conversation import Author
+from cv_forge.control.finder.find import Standing
 from cv_forge.control.offer import Coverage, Requirement
 from cv_forge.control.press import Unprintable
 from cv_forge.control.store import SCHEMA_VERSION, Store
@@ -41,14 +43,6 @@ class TestOffers:
     def test_an_offer_starts_from_the_public_cv(self, board, desk, catalogue):
         assert board.desk(desk).offer.name == "New offer"
         assert tuple(board.cv(desk).picks) == tuple(catalogue.public_picks())
-
-    @pytest.mark.parametrize(
-        ("text", "url"), [("  \n", ""), ("Text", "javascript:alert(1)")]
-    )
-    def test_an_empty_offer_or_an_odd_link_is_refused(self, board, text, url):
-        with pytest.raises(Refused):
-            board.add_offer(text, url)
-        assert board.desks() == []
 
     def test_reading_names_the_offer_and_keeps_what_it_asks(self, board, desk):
         read(board, desk, PYTHON, COBOL)
@@ -259,6 +253,26 @@ class TestStorage:
         again = control_center(tmp_path)
         assert again.board.desks() == [desk]
         assert again.finder.shelf.finds() == []
+
+    @pytest.mark.parametrize(
+        ("standing", "requirements"), [("later", []), ("open", [PYTHON])]
+    )
+    def test_offers_put_off_or_read_before_are_the_persons_own_now(
+        self, tmp_path, standing, requirements
+    ):
+        shelf = control_center(tmp_path).finder.shelf
+        find = shelf.bring("know Python")
+        asked = [r.model_dump(mode="json") for r in requirements]
+        shelf._store._db.execute(
+            "UPDATE finds SET find ="
+            " json_set(find, '$.standing', ?, '$.requirements', json(?))",
+            (standing, json.dumps(asked)),
+        )
+        shelf._store._db.execute("PRAGMA user_version = 2")
+        (again,) = control_center(tmp_path).finder.shelf.finds()
+        assert again.standing is Standing.KEPT
+        assert again.requirements == tuple(requirements)
+        assert again.posting == find.posting
 
     def test_a_write_that_fails_half_way_leaves_nothing(self, tmp_path, board, desk):
         store = board._store

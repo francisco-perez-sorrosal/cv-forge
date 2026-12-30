@@ -1,9 +1,9 @@
-/* The finder: the shelf of offers beside the chosen one, each with its own scroll. */
-body.at-find main { max-width: none; padding: calc(var(--edge) + 1px) calc(var(--rail) + var(--edge)) calc(var(--edge) + 1px) calc(var(--edge) + 1px); }
-.finder { display: grid; grid-template-columns: minmax(330px, 38fr) minmax(0, 62fr); height: calc(100dvh - 2 * var(--edge) - 2px); }
+/* The finder: the offers to go through beside the chosen one. */
+.finder { display: grid; grid-template-columns: minmax(400px, 40fr) minmax(0, 60fr); height: 100%; }
 .shelf { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); background: var(--ground); }
-.shelf > header { display: grid; gap: 10px; padding: 20px 22px 14px; border-bottom: 1px solid var(--hair); }
-.shelf h1 { font-size: 28px; }
+.shelf > header { display: grid; gap: 10px; padding: 18px 22px 14px; border-bottom: 1px solid var(--hair); }
+.shelf h1 { font-size: 26px; }
+.shelf header a.cap { text-decoration: none; }
 .status, .undo:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
 .status > span { flex: 1 1 100%; }
 .status button { margin-left: -8px; }
@@ -11,23 +11,29 @@ body.at-find main { max-width: none; padding: calc(var(--edge) + 1px) calc(var(-
 .undo:not(:empty) { flex-wrap: nowrap; justify-content: space-between; padding: 8px 14px 8px 22px; border-top: 1px solid var(--accent); }
 .undo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .undo button { flex: none; }
-.filter { display: flex; flex-wrap: wrap; gap: 8px; }
-.filter input { flex: 1 1 170px; padding: 6px 10px; }
+.filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.filter input, .filter select { padding: 6px 10px; font-size: 14.5px; }
+.filter input { flex: 1 1 170px; width: auto; }
+.filter select { flex: 1 1 170px; width: auto; height: 36px; }
 .filter .group { margin: 0; }
+.ages b { font-weight: 500; opacity: .85; }
 .list { padding: 0 0 22px; }
-.list > .note, .list > .acts, .list > details, .list > button { margin: 14px 22px 0; }
+.list > .none, .list > .note, .list > details, .list > button { margin: 14px 22px 0; }
 .list > details .find { margin-inline: -22px; }
-.zone { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 32px; margin: 14px 22px 6px; }
+.none { display: grid; gap: 12px; justify-items: start; }
+.zone { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 32px; }
+.list > .zone { margin: 10px 22px; }
 .find { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 11px 22px 12px 19px; border-top: 1px solid var(--faint); border-left: 3px solid transparent; text-decoration: none; }
-.find > .soft, .find > .fits { grid-column: 1 / -1; }
+.find > .fits { grid-column: 1 / -1; }
 .find .name { font-weight: 620; line-height: 1.35; }
-.find .when { padding-top: 3px; }
+.find .when, .find .origin { padding-top: 3px; text-align: right; }
+.find .fresh { color: var(--accent); }
 .find:hover { color: inherit; background: var(--raised); }
 .find[aria-current] { border-left-color: var(--accent); background: var(--raised); }
 .find:focus-visible { outline-offset: -2px; }
 .fits { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; font-size: 13.5px; }
 .fits:empty { display: none; }
-.gaps { color: var(--accent); }
+.gaps, .gone { color: var(--accent); }
 .term { display: inline-block; padding: 1px 7px; border: 1px solid var(--hair); color: var(--soft); font-size: 13px; }
 .detail { padding: 22px 28px; }
 .detail > * + * { margin-top: 18px; }
@@ -35,29 +41,49 @@ body.at-find main { max-width: none; padding: calc(var(--edge) + 1px) calc(var(-
 .offer { display: grid; gap: 8px; }
 .offer h2 { font-size: 26px; letter-spacing: -.03em; }
 .offer .acts { margin-top: 6px; }
-.offer .acts a { margin-left: 6px; font-size: 14px; }
 .back { display: none; }
 .shares p { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .start { max-width: 60ch; padding-top: 12vh; }
+.start .note { margin-top: 12px; }
 .start .acts { margin-top: 20px; }
+.add { display: grid; gap: 16px; }
+
+/* The wall: a column under each step of the line */
+.wall > :is(p, details) { padding: 0 16px 16px; }
+.columns { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); min-height: calc(100dvh - 150px); margin-bottom: 16px; border-bottom: 1px solid var(--hair); }
+.columns > section { display: grid; align-content: start; gap: 14px; padding: 18px 16px 24px; }
+.columns > section + section { border-left: 1px solid var(--hair); }
+.columns h2 { font-size: 17px; }
+.columns h2:focus { outline: 0; color: var(--accent); }
+.columns ul { display: grid; gap: 10px; }
+.columns section > button { justify-self: start; margin-left: -8px; }
+.choosing { display: grid; gap: 12px; }
+.choosing b { font-size: 30px; font-weight: 750; letter-spacing: -.03em; }
+.offer-card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; padding: 12px 14px; border: 1px solid var(--line); background: var(--ground); }
+.offer-card:hover { background: var(--raised); }
+.offer-card > * { grid-column: 1 / -1; }
+.offer-card h3 { grid-column: 1; line-height: 1.3; }
+.offer-card h3:not(:has(+ .dial)) { grid-column: 1 / -1; }
+.offer-card h3 a { text-decoration: none; }
+/* The whole card leads to the offer; what else is on it stays above that. */
+.offer-card h3 a::after { content: ""; position: absolute; inset: 0; }
+.offer-card h3 a:focus-visible { outline: 0; }
+.offer-card h3 a:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
+.offer-card > .dial { grid-column: 2; grid-row: 1; }
+.offer-card .acts { justify-content: flex-end; margin: 0 -8px -6px 0; }
+.offer-card :is(button, .stands a) { position: relative; }
+.stands { display: grid; gap: 4px; }
+.away li { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 760px; padding: 8px 0; border-top: 1px solid var(--faint); }
 
 /* The match in one figure */
-.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .dial { position: relative; display: inline-grid; place-items: center; flex: none; width: 38px; height: 38px; }
 .dial svg { position: absolute; inset: 0; transform: rotate(-90deg); }
 .dial circle { fill: none; stroke-width: 3; }
 .dial .all { stroke: var(--hair); }
 .dial .shown { stroke: var(--ink); }
 .dial b { font: var(--mono); font-size: 13px; letter-spacing: 0; }
-.dial.large { width: 72px; height: 72px; }
-.dial.large b { font: 750 25px/1 Inter, system-ui, sans-serif; letter-spacing: -.03em; }
-.find .dial { grid-column: 2; grid-row: 3; justify-self: end; align-self: center; }
-.find:has(.dial) > .fits { grid-column: 1; }
-.offer:has(.dial) { grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; }
-.offer .dial { grid-row: 1 / 3; }
-.offer:has(.dial) .acts { grid-column: 1 / -1; }
-.summed { align-items: center; }
-.summed h2 { margin-right: auto; }
+.heading .dial { width: 46px; height: 46px; }
+.heading .dial b { font-size: 16px; }
 
 /* A match at a glance */
 .glance { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; }
@@ -111,6 +137,9 @@ button.ask:hover:not(:disabled), button.work:hover:not(:disabled) { color: var(-
 .sides { display: grid; grid-template-columns: 1fr 2fr; gap: 22px; font-size: 14.5px; }
 .sides > div { display: grid; gap: 8px; align-content: start; }
 .missing { color: var(--accent); }
+@container (max-width: 680px) {
+  .readout { height: 248px; }
+}
 @container (max-width: 560px) {
   .wiring { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .wires { display: none; }
@@ -135,17 +164,25 @@ button.ask:hover:not(:disabled), button.work:hover:not(:disabled) { color: var(-
 .boards li { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 12px; align-items: center; border-top: 1px solid var(--faint); }
 
 @media (max-width: 1000px) {
-  body.at-find main { padding: 24px 14px 90px; }
   .finder { display: block; height: auto; }
   .finder:not(.one) .detail { display: none; }
   /* The offer has the page, which keeps its name for a screen reader. */
   .finder.one .shelf > :not(header), .finder.one .shelf > header > :not(h1) { display: none; }
   .finder.one .shelf { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .shelf { border: 0; }
+  .shelf > header { padding-inline: 14px; }
   .list, .detail { overflow: visible; }
-  .detail { padding: 14px 12px; }
+  .detail { padding: 14px; }
+  .undo:not(:empty) { position: sticky; bottom: calc(var(--edge) + 1px); background: var(--ground); }
   .back { display: inline-block; }
   .detail > .back + * { margin-top: 14px; }
   .finder kbd { display: none; }
   .readout { top: var(--edge); }
+  .ages { flex: 1 1 100%; }
+  .ages button { flex: 1; padding-inline: 4px; }
+  .ages b { display: block; margin: 2px 0 0; }
+  .columns { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .columns > section { padding-block: 16px; scroll-margin-top: 90px; }
+  .columns > section + section { border-left: 0; border-top: 1px solid var(--hair); }
+  .columns h2 { scroll-margin-top: 90px; }
 }

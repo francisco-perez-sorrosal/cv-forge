@@ -183,12 +183,16 @@ Complete deployment runbooks: `README_DEV.md` (local and CI deploy, native exten
 - A statement has the id `<entry id>#<digest of its words>`: rewording it in `resume.yaml` makes another statement, and an old version that names it says so instead of printing something else
 - The only words not in the CV data are the summary's. Each sentence cites what it rests on and may hold no figure its sources lack. A new sentence of the agent needs the person's tick before approval
 - The agent's tools (`agent/tools.py`) reach no file and no network, and none of them approves, vouches, publishes or withdraws. Keep it so: the offer it reads is text from strangers
+- An offer goes one way: Find, Match, Tailor, Send, Applied. Up to the match it is a `Find` on the shelf, from then on a desk on the board, and only `control/pipeline.py` puts the two in one line. The page has three sheets: `#offers` (every offer under its step), `#find` (what there is to choose from) and `#offer/<id>/<step>`. Whatever the person chooses, the page takes them there
+- A find is read only once the person chose it: `Reader.read` keeps it first, and `Find` refuses a reading on one that is `open`
+- Where an offer comes from is worked out by `control/finder/origin.py` from its board, its link or the person's words, never asked of the agent and never stored. A site gets its name there. LinkedIn is recognised in a link and never asked for offers
 - `Shelf` (`control/finder/shelf.py`) is to the offers found what `Board` is to the ones worked on. The finder asks only public job-board APIs (Ashby, Greenhouse, Lever), keeps their answers on disk, and never looks before the person's first look
 - `control/match.py` holds the match of an offer with the CV. Its one figure, of 100, is worked out from the reading (partly counts half, required points count double) and never asked of the agent. It says how much of what is asked the CV data shows, not the chance of getting the job, and an unread offer has none
 - `agent/port.py` names no vendor. Only `agent/claude.py` imports the Claude Agent SDK
 - Private data lives in `~/.cv-forge/control` (`CV_CONTROL_DIR` moves it), readable by its owner only, never in a repository
 - A link is an app of its own on Wasmer, always named `cv-...`. Ask whether the name is taken before recording it: withdrawing deletes the app a link names
 - The page is plain ES modules with no build step. Text reaches it only as text nodes (`js/dom.js`); nothing sets `innerHTML`, and the content policy refuses inline script
+- The page shows offers of the last month unless told otherwise, so a test that looks at offers sets the clock (`tests/support/finding.py`) or dates them from today (`tests/browser/control_room.py`)
 - Tests use a scripted agent and a recording publisher (`tests/support/control_center.py`): no test calls Claude or deploys. What only a browser can tell is in `tests/browser/test_control_center.py`
 
 ## HTML Page Gotchas

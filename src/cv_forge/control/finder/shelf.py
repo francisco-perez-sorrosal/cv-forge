@@ -6,14 +6,16 @@ with the reason and leaves everything as it was.
 
 from __future__ import annotations
 
+import secrets
 from collections.abc import Callable, Iterable, Mapping
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from cv_forge.control.bell import Bell
 from cv_forge.control.board import Refused
 from cv_forge.control.catalogue import Catalogue
 from cv_forge.control.finder.find import Find, Looked, Search, Standing
-from cv_forge.control.finder.posting import Posting
+from cv_forge.control.finder.origin import link_in
+from cv_forge.control.finder.posting import BROUGHT, Posting
 from cv_forge.control.finder.ranking import Ranking
 from cv_forge.control.finder.sources import Listing, Source
 from cv_forge.control.finder.vocabulary import Found, Vocabulary
@@ -21,6 +23,9 @@ from cv_forge.control.finder.watchlist import WATCHLIST
 from cv_forge.control.match import in_order, misreadings
 from cv_forge.control.offer import Requirement
 from cv_forge.control.store import Store
+
+_LONGEST_HEARD = 80
+_TAKEN = "You are writing a CV for this offer: go on with it there."
 
 
 def _utc_now() -> datetime:
@@ -43,8 +48,6 @@ class Shelf:
         self._store = store
         self._bell = bell
         self._now = now
-        # Being read: these stay even if their board drops them meanwhile.
-        self._held: set[str] = set()
         self._finds = {find.posting.id: find for find in store.finds()}
 
     def finds(self) -> list[Find]:
@@ -60,6 +63,9 @@ class Shelf:
         """The words that put the offers in order, as the search has them now."""
         about = self.catalogue
         return Vocabulary(about.resume, about.overlay, self.search.focus)
+
+    def today(self) -> date:
+        return self._now().date()
 
     # --- What to look for ---
 
@@ -82,7 +88,7 @@ class Shelf:
             for posting in listing.postings:
                 self._shelve(posting)
             for find in before:
-                if find.posting.id not in listing.ids and self._stays(find):
+                if find.posting.id not in listing.ids and find.is_decided:
                     self._save(find, gone_at=find.gone_at or self._now())
             self._drop(find for find in before if find.posting.id not in wanted)
         self.ranking.learn(found)
@@ -99,7 +105,13 @@ class Shelf:
             # A reading holds while the offer still says what it quotes.
             holds = posting.text == known.posting.text or not any(said)
             kept = known.requirements if holds else ()
-            self._save(known, posting=posting, gone_at=None, requirements=kept)
+            self._save(
+                known,
+                posting=posting,
+                gone_at=None,
+                requirements=kept,
+                is_reworded=known.is_reworded or not holds,
+            )
 
     def end_look(self, oldest: datetime | None, troubles: Mapping[str, str]) -> None:
         """Note how a look went. *oldest* is None when no board answered.
@@ -121,33 +133,71 @@ class Shelf:
     def put(self, find_id: str, standing: Standing) -> None:
         find = self.find(find_id)
         if Standing.TAKEN in (standing, find.standing):
-            raise Refused("This offer is on your board: go on with it there.")
-        if standing is Standing.OPEN and find.gone_at and not find.is_read:
+            raise Refused(_TAKEN)
+        if standing is Standing.OPEN and find.gone_at:
             raise Refused("The company has taken this offer off its board.")
+        if standing is Standing.OPEN and (find.is_read or find.posting.is_brought):
+            raise Refused("This offer is one of yours already.")
         self._save(find, standing=standing, decided_at=self._now())
         self._changed()
 
-    def hold(self, find_id: str) -> None:
-        """Keep an offer while it is read, whatever its board does."""
-        self._held.add(self.find(find_id).posting.id)
+    def keep(self, find_ids: Iterable[str]) -> None:
+        """Make these the person's own, all of them or none."""
+        finds = [self.find(find_id) for find_id in find_ids]
+        if any(find.standing is Standing.TAKEN for find in finds):
+            raise Refused(_TAKEN)
+        with self._store.together():
+            for find in finds:
+                if find.standing is not Standing.KEPT:
+                    self._save(find, standing=Standing.KEPT, decided_at=self._now())
+        self._changed()
 
-    def release(self, find_id: str) -> None:
-        self._held.discard(find_id)
-        find = self._finds.get(find_id)
-        if find and (find.gone_at or not self._is_looked_for(find.posting)):
-            self._drop([find])
-            self._changed()
+    def bring(self, text: str, whence: str = "") -> Find:
+        """Take in an offer the person has, with its link or who told of it."""
+        text, whence = text.strip(), whence.strip()
+        if not text:
+            raise Refused("Paste the text of the offer first.")
+        link = link_in(whence)
+        if not link and len(whence) > _LONGEST_HEARD:
+            raise Refused("Say in a few words where it comes from, or give its link.")
+        posting = Posting(
+            id=f"{BROUGHT}:{secrets.token_hex(4)}",
+            source=BROUGHT,
+            company="",
+            title="",
+            url=link,
+            heard="" if link else whence,
+            text=text,
+        )
+        now = self._now()
+        find = Find(
+            posting=posting, found_at=now, standing=Standing.KEPT, decided_at=now
+        )
+        self._store.save_find(find)
+        self._finds[posting.id] = find
+        self._changed()
+        return find
 
     def _is_looked_for(self, posting: Posting) -> bool:
         boards = {source.id for source in self.search.sources}
         return posting.source in boards and self.search.criteria.wants(posting)
 
-    def record(self, find_id: str, requirements: tuple[Requirement, ...]) -> None:
-        """Keep what the offer asks for. Each quote must be its own words."""
+    def record(
+        self,
+        find_id: str,
+        requirements: tuple[Requirement, ...],
+        naming: Mapping[str, object] | None = None,
+    ) -> None:
+        """Keep what the offer asks for. Each quote must be its own words.
+
+        *naming* is what an offer the person brought is called: only its text says.
+        """
         find = self.find(find_id)
         if wrong := [*misreadings(find.posting.text, requirements, self.catalogue)]:
             raise Refused("; ".join(wrong))
-        self._save(find, requirements=in_order(requirements))
+        posting = find.posting.model_copy(update=dict(naming or {}))
+        asked = in_order(requirements)
+        self._save(find, posting=posting, requirements=asked, is_reworded=False)
         self._changed()
 
     def take(self, find_id: str, desk_id: str) -> None:
@@ -163,15 +213,12 @@ class Shelf:
         self._finds[find.posting.id] = changed
 
     def _drop(self, finds: Iterable[Find]) -> None:
-        """Forget postings, but never one that somebody worked on."""
-        ids = [find.posting.id for find in finds if not self._stays(find)]
+        """Forget postings, but never one the person decided about."""
+        ids = [find.posting.id for find in finds if not find.is_decided]
         for find_id in ids:
             self._store.drop_find(find_id)
             del self._finds[find_id]
         self.ranking.forget(ids)
-
-    def _stays(self, find: Find) -> bool:
-        return find.is_kept or find.posting.id in self._held
 
     def _changed(self) -> None:
         self.version += 1

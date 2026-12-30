@@ -1,10 +1,12 @@
-// Find offers: what the companies' boards list on the left, the chosen one on
-// the right with its match. One key each to read, tailor, keep or dismiss.
+// The first step: what the companies' boards list on the left, the chosen offer
+// on the right. Here an offer is only chosen or put away; what is chosen goes on
+// to its match, and to the wall of the person's own offers.
 import { findCommand, finderCommand, findOffer } from './api.js';
-import { HALTED } from './chat.js';
-import { ago, announce, button, count, h, outside, refresh } from './dom.js';
+import { openAdding } from './add.js';
+import { ago, announce, button, count, h, outside, posted, refresh } from './dom.js';
 import { openDrawer } from './drawer.js';
-import { dial, matchPlan, strip } from './match.js';
+import { addressOf as addressOfStep } from './line.js';
+import { posting } from './posting.js';
 import { createSearch } from './search.js';
 
 const FIRST = 5;
@@ -13,32 +15,50 @@ const MORE = 40;
 const MOST = 400;
 const LONGEST_FILTER = 80;
 const ORDERS = { words: 'Shared words', newest: 'Newest' };
-const ENOUGH_LETTERS_LATER = 250;
-const PLACES_SHOWN = 4;
+const WITHIN = { week: 'Week', fortnight: '2 weeks', month: 'Month', any: 'Any time' };
+const IN_WORDS = { week: 'last week', fortnight: 'last two weeks', month: 'last month' };
+const TYPING_ENDS = 250;
+const FRESH_DAYS = 7;
+const BESIDE_EACH_OTHER = matchMedia('(min-width: 1001px)');
 
-// What was filtered survives a look at another sheet.
-const wanted = { words: '', order: 'words', most: MORE };
+// How the list is filtered survives a look at another sheet; how old an offer
+// may be and the order survive the day.
+const REMEMBERED = 'cv-forge.find';
+const wanted = { words: '', within: 'month', source: '', order: 'words', most: MORE, ...remembered() };
 export const findingQuery = () => `sheet=find&${new URLSearchParams(wanted)}`;
+// Where the person was in the list, to go on from there.
+const left = { scroll: 0, page: 0, next: null };
+
 const addressOf = (id) => `find/${encodeURIComponent(id)}`;
 const go = (hash) => {
   location.hash = hash;
 };
 
-// `ask()` follows the shelf again after the filter or the order changed.
+function remembered() {
+  const { within, order } = JSON.parse(localStorage.getItem(REMEMBERED) ?? '{}');
+  return { ...(within in WITHIN && { within }), ...(order in ORDERS && { order }) };
+}
+
+// `ask()` follows the shelf again after a filter or the order changed.
 export function createFinder(ask) {
   let finds;
   let search;
   let selected;
   let shown = null;
-  let shownFor = '';
   let last = null;
   let focusOn = null;
   let editing = null;
+  // Whether the list that comes next is another one, by a filter or the order.
+  let isAnother = false;
+  let isBack = left.scroll > 0 || left.page > 0;
   const status = h('div.status');
+  const home = h('span');
   const undo = h('div.undo', { role: 'status' });
   const list = h('div.scroll.list', { onkeydown: key });
   const detail = h('section.scroll.detail', { 'aria-label': 'The chosen offer', tabindex: 0 });
+  const ages = h('div.group.ages', { role: 'group', 'aria-label': 'Posted in the last' });
   const orders = h('div.group', { role: 'group', 'aria-label': 'Order' });
+  const source = h('select', { 'aria-label': 'Where from', onchange: () => again({ source: source.value }) });
   const filter = h('input', {
     type: 'search',
     'aria-label': 'Only offers that name',
@@ -53,7 +73,15 @@ export function createFinder(ask) {
     h(
       'section.shelf',
       { 'aria-label': 'Offers found' },
-      h('header', {}, h('h1', {}, 'Find offers'), status, h('div.filter', {}, filter, orders)),
+      h(
+        'header',
+        {},
+        home,
+        h('h1', {}, 'Find offers'),
+        status,
+        h('div.filter', {}, h('span.cap', { 'aria-hidden': 'true' }, 'Posted in the last'), ages),
+        h('div.filter', {}, source, filter, orders),
+      ),
       list,
       undo,
     ),
@@ -63,15 +91,21 @@ export function createFinder(ask) {
   let waiting;
   function typed() {
     clearTimeout(waiting);
-    waiting = setTimeout(() => again({ words: filter.value.trim(), most: MORE }), ENOUGH_LETTERS_LATER);
+    waiting = setTimeout(() => again({ words: filter.value.trim() }), TYPING_ENDS);
   }
 
   function again(change) {
-    Object.assign(wanted, change);
+    isAnother = !change.most;
+    Object.assign(wanted, { most: MORE }, change);
+    localStorage.setItem(REMEMBERED, JSON.stringify({ within: wanted.within, order: wanted.order }));
+    if (isAnother) {
+      list.scrollTop = 0;
+      left.page = 0;
+    }
     ask();
   }
 
-  // --- The list ---
+  // --- The list and its filters ---
 
   function drawStatus() {
     const { looked } = finds;
@@ -85,6 +119,16 @@ export function createFinder(ask) {
       h(looked.progress ? 'span.working.small' : 'span.soft.small', {}, words),
       button('Look now', () => finderCommand('look'), { id: 'look', kind: 'quiet', off: Boolean(looked.progress) }),
       button('What to look for', edit, { id: 'edit-search', kind: 'quiet', off: !search }),
+      button('Add one you have', openAdding, { id: 'add', kind: 'quiet' }),
+    );
+    refresh(
+      ages,
+      Object.entries(WITHIN).map(([within, name]) =>
+        button([name, ' ', h('b', {}, finds.within[within].toLocaleString())], () => again({ within }), {
+          id: `within-${within}`,
+          pressed: wanted.within === within,
+        }),
+      ),
     );
     refresh(
       orders,
@@ -92,6 +136,26 @@ export function createFinder(ask) {
         button(name, () => again({ order }), { id: `order-${order}`, pressed: wanted.order === order }),
       ),
     );
+    drawSources();
+  }
+
+  // Drawn again only when it differs, or an open choice would close.
+  function drawSources() {
+    // The company chosen may have left the list of those looked at.
+    if (wanted.source && !finds.sources.some(({ id }) => id === wanted.source)) again({ source: '' });
+    const choices = finds.sources.filter(({ id, found }) => found > 0 || id === wanted.source);
+    const drawn = JSON.stringify(choices);
+    if (source.dataset.drawn === drawn) return;
+    source.dataset.drawn = drawn;
+    source.replaceChildren(
+      h('option', { value: '' }, 'From everywhere'),
+      h(
+        'optgroup',
+        { label: 'Companies’ own job boards' },
+        choices.map(({ id, company, found }) => h('option', { value: id }, `${company} (${found})`)),
+      ),
+    );
+    source.value = wanted.source;
   }
 
   function edit() {
@@ -100,34 +164,23 @@ export function createFinder(ask) {
   }
 
   function drawList() {
-    const { read, later, found, dismissed } = finds;
-    const unread = found.filter((row) => !row.reading);
-    const nothing = !read.length && !found.length;
+    const { found, dismissed } = finds;
     refresh(
       list,
-      nothing && h('p.note', {}, emptyWords()),
-      read.length > 0 && zone('Read, closest to your CV first', read),
-      finds.reading > 0 &&
-        h('div.acts', {}, button('Stop reading', () => finderCommand('stop_reading'), { id: 'stop-reading' })),
-      found.length > 0 && [
-        zone(
-          `Not read yet: ${finds.found_in_all.toLocaleString()}`,
-          found,
-          unread.length > 1 &&
-            finds.reading === 0 &&
-            button(
-              `Have Claude read the first ${Math.min(FIRST, unread.length)}`,
-              () => finderCommand('read', { ids: unread.slice(0, FIRST).map((row) => row.id) }),
-              { id: 'read-first' },
-            ),
+      found.length
+        ? zone(found)
+        : h('div.none', {}, h('p.note', {}, emptyWords()), widened()),
+      finds.found_in_all > found.length &&
+        (wanted.most < MOST
+          ? button('Show more', () => again({ most: Math.min(wanted.most + MORE, MOST) }), { id: 'more' })
+          : h('p.note', {}, `These are the first ${MOST}. Name a company, a title or a place to see others.`)),
+      dismissed.length > 0 &&
+        h(
+          'details',
+          { 'data-id': 'dismissed' },
+          h('summary', {}, `Not for you: ${finds.dismissed_in_all}`),
+          h('ul', {}, dismissed.map((row) => h('li', {}, line(row)))),
         ),
-        finds.found_in_all > found.length &&
-          (wanted.most < MOST
-            ? button('Show more', () => again({ most: Math.min(wanted.most + MORE, MOST) }), { id: 'more' })
-            : h('p.note', {}, `These are the first ${MOST}. Name a company, a title or a place to see others.`)),
-      ],
-      later.length > 0 && folded('later', `Kept for later: ${later.length}`, later),
-      dismissed.length > 0 && folded('dismissed', `Not for you: ${finds.dismissed_in_all}`, dismissed),
     );
     const rows = lines();
     const stop = rows.find((row) => row.dataset.id === selected) ?? rows[0];
@@ -138,53 +191,69 @@ export function createFinder(ask) {
       next.focus();
       focusOn = null;
     }
+    if (isBack && found.length) {
+      list.scrollTop = left.scroll;
+      if (!selected) scrollTo(0, left.page);
+      isBack = false;
+    }
+  }
+
+  const zone = (found) => [
+    h(
+      'div.zone',
+      {},
+      h('h2.cap', {}, `To go through: ${finds.found_in_all.toLocaleString()}`),
+      found.length > 1 &&
+        button(`Match the first ${Math.min(FIRST, found.length)}`, () => matchFirst(found.slice(0, FIRST)), {
+          id: 'match-first',
+        }),
+    ),
+    h('ul', {}, found.map((row) => h('li', {}, line(row)))),
+  ];
+
+  async function matchFirst(rows) {
+    if (await finderCommand('read', { ids: rows.map((row) => row.id) })) go('offers/match');
   }
 
   function emptyWords() {
     if (finds.looked.progress) return 'The offers that fit appear here as each board answers.';
-    if (wanted.words) return `No offer names “${wanted.words}”.`;
-    return finds.looked.at
-      ? 'No open offer fits what you look for. Widen the titles or the places.'
-      : 'Look at the boards to see which offers fit.';
+    if (wanted.words) return `No offer of this age names “${wanted.words}”.`;
+    if (!finds.looked.at) return 'Look at the boards to see which offers fit.';
+    if (wanted.source && !finds.within.any) return 'You went through every offer of this company.';
+    if (finds.within.any > 0) return `Nothing you have not gone through was posted in the ${IN_WORDS[wanted.within]}.`;
+    if (finds.is_any_decided) return 'You went through every offer that fits. New ones appear here after the next look.';
+    return 'No open offer fits what you look for. Widen the titles or the places.';
   }
 
-  const zone = (title, rows, act) => [
-    h('div.zone', {}, h('h2.cap', {}, title), act),
-    h('ul', {}, rows.map((row) => h('li', {}, line(row)))),
-  ];
-  const folded = (name, title, rows) =>
-    h(
-      'details',
-      { 'data-id': name },
-      h('summary', {}, title),
-      h('ul', {}, rows.map((row) => h('li', {}, line(row)))),
+  // The shortest look further back that shows something.
+  function widened() {
+    if (wanted.source && !wanted.words && !finds.within.any)
+      return button('From everywhere', () => again({ source: '' }), { id: 'widen' });
+    const further = Object.keys(WITHIN).find((within) => finds.within[within] > 0);
+    return (
+      further &&
+      button(
+        further === 'any' ? `Show older ones: ${finds.within.any.toLocaleString()}` : `Show the ${IN_WORDS[further]}: ${finds.within[further]}`,
+        () => again({ within: further }),
+        { id: 'widen' },
+      )
     );
+  }
 
   function line(row) {
     const place = row.place && row.more_places ? `${row.place} +${row.more_places}` : row.place;
     return h(
       'a.find',
-      {
-        href: `#${addressOf(row.id)}`,
-        'data-id': row.id,
-        'aria-current': row.id === selected && 'true',
-      },
+      { href: `#${addressOf(row.id)}`, 'data-id': row.id, 'aria-current': row.id === selected && 'true' },
       h('span.name', {}, row.title),
-      row.posted_on && h('span.cap.when', {}, ago(row.posted_on)),
+      h(isFresh(row) ? 'span.cap.when.fresh' : 'span.cap.when', {}, ago(row.posted_on ?? row.found_on)),
       h('span.soft.small', {}, [row.company, place, row.pay].filter(Boolean).join(' · ')),
-      dial(row.figure),
-      h('span.fits', {}, fits(row)),
+      h('span.cap.origin', {}, row.origin),
+      h('span.fits', {}, row.terms.map((term) => h('span.term', {}, term))),
     );
   }
 
-  function fits(row) {
-    if (row.reading?.trouble) return h('span.soft.small', {}, 'Not read: open it to see why');
-    if (row.reading)
-      return h('span.working.small', {}, row.reading.has_begun ? 'Claude is reading it' : 'Waiting to be read');
-    if (row.is_read)
-      return [strip(row), row.gaps.length > 0 && h('span.gaps', {}, `Gap: ${row.gaps.slice(0, 2).join('; ')}`)];
-    return row.terms.map((term) => h('span.term', {}, term));
-  }
+  const isFresh = (row) => (Date.now() - new Date(row.posted_on ?? row.found_on)) / 86_400_000 <= FRESH_DAYS;
 
   // --- Keys, while the focus is on an offer of the list ---
 
@@ -213,41 +282,44 @@ export function createFinder(ask) {
   // --- What can be done with the chosen one ---
 
   function actsOn(offer) {
-    const read = {
-      label: offer.is_read ? 'Read it again' : 'Read it with Claude',
-      key: 'r',
-      run: () => finderCommand('read', { ids: [offer.id] }),
-    };
-    const tailor = { label: 'Tailor my CV to it', key: 't', run: () => take(offer) };
-    const later = { label: 'Later', key: 'l', run: () => put(offer, 'later') };
-    const no = { label: 'Not for me', key: 'x', run: () => put(offer, 'dismissed') };
-    const back = { label: 'Bring it back', key: 'b', run: () => put(offer, 'open') };
-    if (offer.standing === 'taken')
-      return [{ label: 'Go on with your CV', key: 't', run: () => go(`desk/${offer.desk}`), first: true }];
-    if (offer.standing === 'dismissed') return [{ ...back, first: true }];
-    const decide = offer.standing === 'later' ? [back, no] : [later, no];
-    if (offer.reading && !offer.reading.trouble) return [tailor, ...decide];
-    return offer.is_read
-      ? [{ ...tailor, first: true }, ...decide, read]
-      : [{ ...read, first: true }, tailor, ...decide];
+    if (offer.standing === 'dismissed')
+      return [{ label: 'Bring it back', key: 'b', run: () => put(offer, 'kept'), first: true }];
+    if (offer.standing !== 'open') return [{ label: 'Go on with it', key: 'm', run: () => goOnWith(offer), first: true }];
+    return [
+      { label: 'Match it with my CV', key: 'm', run: () => choose(offer), first: true },
+      { label: 'Save for later', key: 's', run: () => put(offer, 'kept') },
+      { label: 'Not for me', key: 'x', run: () => put(offer, 'dismissed') },
+    ];
   }
 
-  async function take(offer) {
-    const taken = await findCommand(offer.id, 'take');
-    if (taken) go(`desk/${taken.desk}/${offer.is_read ? 'offer' : 'pages'}`);
+  const goOnWith = (offer) => go(addressOfStep(offer.desk ?? offer.id, offer.desk ? 'tailor' : 'match'));
+
+  // The offer goes on to its match, and the person with it. The way back leads
+  // to the next one of the list.
+  async function choose(offer) {
+    const next = after(offer.id);
+    if (!(await finderCommand('read', { ids: [offer.id] }))) return;
+    left.next = next;
+    location.replace(`#${next ? addressOf(next) : 'find'}`);
+    goOnWith(offer);
+  }
+
+  // On a phone the person goes back to the list, where they can undo it.
+  function after(id) {
+    if (!BESIDE_EACH_OTHER.matches) return null;
+    const rows = [finds.found, finds.dismissed].find((some) => some.some((row) => row.id === id)) ?? [];
+    const place = rows.findIndex((row) => row.id === id);
+    return (rows[place + 1] ?? rows[place - 1])?.id ?? null;
   }
 
   async function put(offer, standing) {
-    const rows = lines();
-    const place = rows.findIndex((row) => row.dataset.id === offer.id);
-    const next = rows[place + 1] ?? rows[place - 1];
+    const next = after(offer.id);
     const inList = list.contains(document.activeElement);
     if (!(await findCommand(offer.id, 'put', { standing }))) return;
     last = { id: offer.id, title: offer.title, standing: offer.standing };
-    drawUndo({ later: 'Kept for later', dismissed: 'Put away', open: 'Brought back' }[standing]);
-    if (standing === 'open' || !next) return void load();
-    if (inList) focusOn = next.dataset.id;
-    go(addressOf(next.dataset.id));
+    drawUndo(standing === 'kept' ? 'Among your offers' : 'Put away');
+    if (inList) focusOn = next;
+    go(next ? addressOf(next) : 'find');
   }
 
   async function putBack() {
@@ -257,7 +329,6 @@ export function createFinder(ask) {
     drawUndo();
     focusOn = id;
     go(addressOf(id));
-    load();
   }
 
   function drawUndo(words) {
@@ -270,10 +341,10 @@ export function createFinder(ask) {
 
   // --- The chosen offer ---
 
-  // Its text and match are fetched when it is chosen, and when its line changes.
+  // Its text is fetched when it is chosen, and when its line in the list changes.
+  let shownFor = '';
   async function load() {
     const id = selected;
-    if (!id) return;
     const offer = await findOffer(id);
     if (id !== selected) return;
     if (!offer) {
@@ -281,130 +352,109 @@ export function createFinder(ask) {
       refresh(detail, h('p.note', {}, 'This offer is not on its company’s board any more.'));
       return;
     }
-    const isAnother = shown?.id !== id;
+    const isNew = shown?.id !== id;
     shown = offer;
-    drawDetail();
-    if (isAnother) detail.scrollTop = 0;
+    drawDetail(offer);
+    if (isNew) detail.scrollTop = 0;
   }
 
-  function drawDetail() {
-    const offer = shown;
-    const places = offer.places.slice(0, PLACES_SHOWN).join('; ');
-    const others = offer.places.length - PLACES_SHOWN;
+  function drawDetail(offer) {
     refresh(
       detail,
-      h('a.back', { href: '#find' }, '← All offers'),
+      h('a.back', { href: '#find' }, '← All of them'),
       h(
         'header.offer',
         {},
-        dial(offer.figure, 'large'),
         h('h2', {}, offer.title),
-        h(
-          'p.soft',
-          {},
-          [
-            offer.company,
-            others > 0 ? `${places} and ${count(others, 'other place', 'other places')}` : places,
-            offer.pay,
-            offer.posted_on && `posted ${ago(offer.posted_on)}`,
-          ]
-            .filter(Boolean)
-            .join(' · '),
-        ),
+        h('p.soft', {}, [offer.company, offer.places.join('; '), offer.pay].filter(Boolean).join(' · ')),
+        h('p.soft.small', {}, `${offer.whence} · ${posted(offer)} · `, outside(offer.url, 'Open the posting')),
         h(
           'div.acts',
           {},
           actsOn(offer).map((act) =>
             button(act.label, act.run, { id: `act-${act.key}`, kind: act.first ? 'go' : '', key: act.key }),
           ),
-          outside(offer.url, 'Open the posting'),
         ),
       ),
       offer.is_gone && h('p.warn', {}, 'The company has taken this offer off its board.'),
-      offer.is_out_of_date &&
-        h('p.warn', {}, 'Your CV data changed since this was read, so there is no figure. Read it again.'),
-      reading(offer),
-      h(
-        'details',
-        { 'data-id': `text-${offer.id}`, open: !offer.is_read },
-        h('summary', {}, 'The offer in full'),
-        h('div.posting', {}, offer.text),
-      ),
+      offer.terms.length > 0 &&
+        h(
+          'div.shares',
+          {},
+          h('span.cap', {}, 'Words it shares with your CV'),
+          h('p', {}, offer.terms.map((term) => h('span.term', {}, term))),
+        ),
+      posting(offer.text).element,
     );
   }
 
-  function reading(offer) {
-    const { reading: now } = offer;
-    if (now?.trouble)
-      return h('p.warn', { role: 'alert' }, (HALTED[now.trouble.why] ?? HALTED.failed)(now.trouble.detail));
-    if (now)
-      return h(
-        'p.working',
-        {},
-        now.has_begun ? 'Claude is reading it. This takes about half a minute.' : 'Waiting for Claude.',
-      );
-    if (offer.is_read) return matchPlan(offer.id, offer.asks, offer.works);
-    return (
-      offer.terms.length > 0 &&
+  function drawStart() {
+    refresh(
+      detail,
       h(
-        'div.shares',
+        'div.start',
         {},
-        h('span.cap', {}, 'Words it shares with your CV'),
-        h('p', {}, offer.terms.map((term) => h('span.term', {}, term))),
-        h('p.soft.small', {}, 'This only counts words. Claude’s reading shows what they ask and what in your work answers it.'),
-      )
+        h('h2', {}, 'Offers from the companies themselves'),
+        h(
+          'p.note',
+          {},
+          `This asks the public job boards of ${finds.looked.boards} companies around San Francisco that work with AI, and keeps the engineering and research offers. After the first time it looks once a day while it runs. Nothing about you is sent.`,
+        ),
+        h(
+          'div.acts',
+          {},
+          button('Look now', () => finderCommand('look'), { id: 'first-look', kind: 'go' }),
+          button('Change what to look for', edit, { id: 'first-edit' }),
+          button('Add one you have', openAdding, { id: 'first-add' }),
+        ),
+      ),
     );
   }
 
   function drawNothingChosen() {
     shown = null;
-    const first = !finds.looked.at && !finds.looked.progress;
-    refresh(
-      detail,
-      first
-        ? h(
-            'div.start',
-            {},
-            h('h2', {}, 'Offers from the companies themselves'),
-            h(
-              'p.note',
-              {},
-              `This asks the public job boards of ${finds.looked.boards} companies around San Francisco that work with AI, and keeps the engineering and research offers. After the first time it looks once a day while it runs. Nothing about you is sent.`,
-            ),
-            h(
-              'div.acts',
-              {},
-              button('Look now', () => finderCommand('look'), { id: 'first-look', kind: 'go' }),
-              button('Change what to look for', edit, { id: 'first-edit' }),
-            ),
-          )
-        : h(
-            'p.note',
-            {},
-            'Choose an offer to see it. With the focus on the list, the arrow keys move and the letters on the buttons act.',
-          ),
-    );
+    if (!finds.looked.at && !finds.looked.progress) drawStart();
+    else refresh(detail);
+    // Beside the list there is always an offer to look at: where the person was.
+    // What was just decided may be in the list until the news of it comes.
+    const rows = finds.found.filter((row) => row.id !== last?.id);
+    if (!BESIDE_EACH_OTHER.matches || !rows.length) return;
+    const known = rows.find((row) => row.id === left.next);
+    if (!known) list.scrollTop = 0;
+    location.replace(`#${addressOf((known ?? rows[0]).id)}`);
   }
 
   return {
     element,
-    show(nextFinds, nextSearch, id) {
+    show(nextFinds, nextSearch, id, saved) {
       const chose = id !== selected;
+      const hasCome = isAnother && nextFinds && nextFinds !== finds;
+      if (chose && !selected) left.page = scrollY;
       [finds, search, selected] = [nextFinds, nextSearch, id];
+      left.next = id ?? left.next;
       if (!finds) return;
       element.classList.toggle('one', Boolean(id));
+      refresh(home, h('a.cap', { href: '#offers/find', 'data-id': 'home' }, `← Your offers${saved ? `, ${saved} saved` : ''}`));
       drawStatus();
       drawList();
+      // On a phone the page itself scrolls, and the list and an offer take turns.
+      if (chose && !BESIDE_EACH_OTHER.matches) scrollTo(0, id ? 0 : left.page);
       if (editing?.element.isConnected && search) editing.show(search);
-      const row = [finds.read, finds.found, finds.later, finds.dismissed].flat().find((r) => r.id === id);
+      const row = [finds.found, finds.dismissed].flat().find((r) => r.id === id);
       const nowFor = JSON.stringify([id, row]);
-      if (!id) {
-        drawNothingChosen();
-      } else if (chose || nowFor !== shownFor) {
+      if (!id) drawNothingChosen();
+      else if (chose || nowFor !== shownFor)
         load().catch(() => announce('The control center does not answer. Is it still running?'));
-      }
       shownFor = nowFor;
+      if (!hasCome) return;
+      isAnother = false;
+      // What is acted on must be in the list that the person sees.
+      if (id && !row && BESIDE_EACH_OTHER.matches) location.replace('#find');
     },
-    close: () => clearTimeout(waiting),
+    close() {
+      clearTimeout(waiting);
+      left.scroll = list.scrollTop;
+      if (!selected) left.page = scrollY;
+    },
   };
 }

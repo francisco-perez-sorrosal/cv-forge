@@ -13,12 +13,21 @@ from cv_forge.control.finder.finder import Finder
 from cv_forge.control.finder.sources import source_at
 from cv_forge.control.offer import Frozen
 
+LONGEST_OFFER = 60_000
+
+
+class AddOffer(Frozen):
+    text: str = Field(max_length=LONGEST_OFFER)
+    # Its link, or who told the person of it.
+    whence: str = Field(default="", max_length=2_000)
+
+
 # --- About one posting ---
 
 
 class Put(Frozen):
     do: Literal["put"]
-    standing: Literal[Standing.OPEN, Standing.LATER, Standing.DISMISSED]
+    standing: Literal[Standing.OPEN, Standing.KEPT, Standing.DISMISSED]
 
 
 class Take(Frozen):
@@ -72,7 +81,7 @@ FINDER_COMMAND: TypeAdapter[FinderCommand] = TypeAdapter(FinderCommand)
 def carry_out_on(command: FindCommand, find_id: str, finder: Finder) -> dict[str, Any]:
     match command:
         case Put(standing=standing):
-            finder.shelf.put(find_id, standing)
+            finder.put(find_id, standing)
         case Take():
             return {"desk": finder.take(find_id)}
         case _:

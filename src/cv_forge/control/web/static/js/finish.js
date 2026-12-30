@@ -9,7 +9,7 @@ export function finish(view, data) {
   const { approved } = last;
   return [
     step(
-      1,
+      'a',
       !last.waiting,
       last.waiting
         ? `Confirm ${count(last.waiting, 'new sentence', 'new sentences')}`
@@ -17,31 +17,31 @@ export function finish(view, data) {
       last.waiting > 0 && confirm(view),
     ),
     step(
-      2,
+      'b',
       approved?.is_current,
       approved?.is_current ? 'You approved this version' : 'Read both pages, then approve',
       !approved?.is_current && approve(view),
     ),
     step(
-      3,
+      'c',
       false,
       'Send it',
       approved ? sending(view, data) : h('p.soft', {}, 'Files and links appear here once you approve.'),
     ),
     approved &&
       step(
-        4,
-        view.stage === 'applied',
-        view.stage === 'applied' ? 'You applied' : 'Tell the forge when you applied',
+        'd',
+        view.step === 'applied',
+        view.step === 'applied' ? 'You applied' : 'Say when you have applied',
         h(
           'div.acts',
           {},
           button(
-            view.stage === 'applied' ? 'Not applied after all' : 'I applied',
-            () => command(view.id, 'mark_applied', { applied: view.stage !== 'applied' }),
-            { id: 'applied' },
+            view.step === 'applied' ? 'Not applied after all' : 'I applied',
+            () => command(view.id, 'mark_applied', { applied: view.step !== 'applied' }),
+            { id: 'applied', kind: view.step === 'applied' ? 'quiet' : 'go' },
           ),
-          outside(view.url, 'Open the offer'),
+          outside(view.url, 'Open the posting'),
         ),
         last.sent &&
           h(
@@ -127,8 +127,8 @@ export function finish(view, data) {
   }
 }
 
-const step = (number, done, title, ...body) =>
-  h('section.step', {}, mark(done ? '✓' : number, done), h('div', {}, h('h2', {}, title), ...body));
+const step = (letter, done, title, ...body) =>
+  h('section.step', {}, mark(done ? '✓' : letter, done), h('div', {}, h('h2', {}, title), ...body));
 
 function sending(view, data) {
   const { approved, links, cannot_publish: closed } = view.finish;

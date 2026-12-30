@@ -14,36 +14,20 @@ from cv_forge.control.conversation import Halt, ReadTheOffer
 from cv_forge.control.finder.criteria import Criteria
 from cv_forge.control.finder.find import Search, Standing
 from cv_forge.control.finder.finder import Finder
-from cv_forge.control.finder.sources import Source
 from cv_forge.control.finder.view import Wanted, find_view, finds_view, search_view
 from cv_forge.control.launch import assemble
 from cv_forge.control.offer import MOST_REQUIREMENTS, Coverage
 from cv_forge.control.web.app import ControlCenter
 from tests.support.control_center import (
-    COBOL,
     PYTHON,
     RecordingPublisher,
     ScriptedAgent,
-    StandInBoards,
     catalogue,
-    control_center,
 )
+from tests.support.finding import ACME, BOLT, ONE, READING, TWO, look, read, reads
 from tests.support.job_boards import ashby, ashby_job, lever, lever_job
 
-ACME = Source(vendor="ashby", token="acme", company="Acme")
-BOLT = Source(vendor="lever", token="bolt", company="Bolt")
-ONE, TWO = "ashby:acme:one", "ashby:acme:two"
-READING = [r.model_dump(mode="json") for r in (PYTHON, COBOL)]
 pytestmark = pytest.mark.anyio
-
-
-async def records(order, hear):
-    """An agent that reads the offer as the tests have it read."""
-    (tool,) = order.tools
-    read = tool.arguments.model_validate({"requirements": READING})
-    reply = await tool.run(read)
-    assert not reply.is_refusal, reply.text
-    return Ending("s")
 
 
 def ends(halt: Halt, detail: str = ""):
@@ -53,36 +37,8 @@ def ends(halt: Halt, detail: str = ""):
     return script
 
 
-@pytest.fixture
-def boards() -> StandInBoards:
-    return StandInBoards(acme=ashby(ashby_job("one"), ashby_job("two")))
-
-
-@pytest.fixture
-async def center(tmp_path, boards):
-    center = control_center(tmp_path, boards=boards)
-    center.finder.shelf.change_search(Search(sources=(ACME,)))
-    yield center
-    await center.finder.close()
-
-
-@pytest.fixture
-def finder(center: ControlCenter) -> Finder:
-    return center.finder
-
-
 def scripts(center: ControlCenter) -> list:
     return center.finder.reader._agent.scripts
-
-
-async def look(finder: Finder, **kwargs) -> None:
-    finder.lookout.look(**kwargs or {"no_older_than": timedelta(0)})
-    await finder.lookout._looking
-
-
-async def read(finder: Finder, *ids: str) -> None:
-    finder.reader.read(ids)
-    await asyncio.gather(*finder.reader._tasks.values(), return_exceptions=True)
 
 
 def ids(finder: Finder) -> set[str]:
@@ -106,7 +62,7 @@ class TestLooking:
 
     async def test_an_offer_nobody_worked_on_goes_with_its_board(self, finder, boards):
         await look(finder)
-        finder.shelf.put(TWO, Standing.LATER)
+        finder.shelf.put(TWO, Standing.KEPT)
         boards.answers["acme"] = ashby()
         await look(finder)
         assert ids(finder) == {TWO}
@@ -127,7 +83,7 @@ class TestLooking:
     async def test_a_reading_holds_while_the_offer_says_what_it_quotes(
         self, center, finder, boards
     ):
-        scripts(center).append(records)
+        scripts(center).append(reads())
         await look(finder)
         await read(finder, ONE)
         text = "New! You know Python. Cobol a plus."
@@ -137,10 +93,11 @@ class TestLooking:
         boards.answers["acme"] = ashby(ashby_job(descriptionPlain="You know Rust."))
         await look(finder)
         assert not finder.shelf.find(ONE).is_read
+        assert finder.shelf.find(ONE).is_reworded
 
     async def test_it_all_outlives_a_restart(self, tmp_path, center, finder, boards):
         await look(finder)
-        finder.shelf.put(ONE, Standing.LATER)
+        finder.shelf.put(ONE, Standing.KEPT)
         again = assemble(
             tmp_path, catalogue(), ScriptedAgent(), RecordingPublisher(), boards
         ).finder
@@ -187,7 +144,7 @@ class TestWhatToLookFor:
         self, finder
     ):
         await look(finder)
-        finder.shelf.put(TWO, Standing.LATER)
+        finder.shelf.put(TWO, Standing.KEPT)
         criteria = Criteria(titles=("researcher",))
         finder.shelf.change_search(Search(criteria=criteria, sources=(ACME,)))
         assert ids(finder) == {TWO}
@@ -231,7 +188,7 @@ class TestTheOrder:
     async def test_or_the_newest(self, finder, boards):
         boards.answers["acme"] = ashby(
             ashby_job("one"),
-            ashby_job("two", publishedAt="2026-12-20T00:00:00+00:00"),
+            ashby_job("two", publishedAt="2026-12-05T00:00:00+00:00"),
         )
         await look(finder)
         found = finds_view(finder, Wanted(order="newest"))["found"]
@@ -249,17 +206,16 @@ class TestReading:
     async def test_shows_what_is_asked_and_the_work_that_answers_it(
         self, center, finder
     ):
-        scripts(center).append(records)
+        scripts(center).append(reads())
         await look(finder)
         await read(finder, ONE)
         view = find_view(finder, ONE)
         assert view["counts"] == {"yes": 0, "partly": 1, "no": 1}
         assert [work["id"] for work in view["works"]] == ["work-b"]
         assert view["works"][0]["answers"] == (0,)
-        assert finds_view(finder, Wanted())["read"][0]["id"] == ONE
 
     async def test_the_agent_has_one_tool_and_the_offer_as_data(self, center, finder):
-        scripts(center).append(records)
+        scripts(center).append(reads())
         await look(finder)
         await read(finder, ONE)
         (order,) = finder.reader._agent.orders
@@ -315,7 +271,7 @@ class TestReading:
         async def slowly(order, hear):
             boards.answers["acme"] = ashby(ashby_job("two"))
             await look(finder, no_older_than=timedelta(0))
-            return await records(order, hear)
+            return await reads()(order, hear)
 
         await look(finder)
         scripts(center).append(slowly)
@@ -323,18 +279,37 @@ class TestReading:
         assert finder.shelf.find(ONE).is_read
         assert finder.shelf.find(ONE).gone_at
 
-    async def test_one_that_left_and_was_not_read_goes_afterwards(
+    async def test_one_chosen_stays_though_it_left_and_was_not_read(
         self, center, finder, boards
     ):
         async def fails(order, hear):
             boards.answers["acme"] = ashby(ashby_job("two"))
-            await look(finder, no_older_than=timedelta(0))
+            await look(finder)
             return Ending(None, Halt.FAILED, "")
 
         await look(finder)
         scripts(center).append(fails)
         await read(finder, ONE)
-        assert ids(finder) == {TWO}
+        assert finder.shelf.find(ONE).gone_at
+        assert finder.reader.reading(ONE).trouble.why is Halt.FAILED
+
+    async def test_none_is_chosen_when_one_of_them_cannot_be(self, center, finder):
+        await look(finder)
+        center.finder.turns.read_offer = lambda desk: None
+        finder.take(TWO)
+        with pytest.raises(Refused, match="writing a CV"):
+            finder.reader.read([ONE, TWO])
+        assert finder.shelf.find(ONE).standing is Standing.OPEN
+
+    async def test_what_is_put_away_is_not_read_on(self, center, finder):
+        async def for_ever(order, hear):
+            await asyncio.Event().wait()
+
+        scripts(center).append(for_ever)
+        await look(finder)
+        finder.reader.read([ONE])
+        finder.put(ONE, Standing.DISMISSED)
+        assert finder.reader.under_way == 0
 
     async def test_the_agent_is_told_what_it_may_record(self, finder):
         told = finder.reader._instructions
@@ -354,10 +329,17 @@ class TestPuttingAway:
 
     async def test_an_offer_off_its_board_is_not_brought_back(self, finder, boards):
         await look(finder)
-        finder.shelf.put(ONE, Standing.LATER)
+        finder.shelf.put(ONE, Standing.KEPT)
         boards.answers["acme"] = ashby(ashby_job("two"))
         await look(finder, no_older_than=timedelta(0))
         with pytest.raises(Refused, match="off its board"):
+            finder.shelf.put(ONE, Standing.OPEN)
+
+    async def test_one_that_was_read_stays_the_persons_own(self, center, finder):
+        scripts(center).append(reads())
+        await look(finder)
+        await read(finder, ONE)
+        with pytest.raises(Refused, match="one of yours"):
             finder.shelf.put(ONE, Standing.OPEN)
 
 
@@ -365,6 +347,7 @@ class TestTaking:
     async def test_a_reading_that_no_longer_holds_is_made_anew(self, center, finder):
         await look(finder)
         lost = PYTHON.model_copy(update={"evidence": ("work-b#reworded",)})
+        finder.put(ONE, Standing.KEPT)
         finder.shelf._save(finder.shelf.find(ONE), requirements=(lost,))
         assert find_view(finder, ONE)["is_out_of_date"]
         asked = []
@@ -374,7 +357,7 @@ class TestTaking:
         assert center.board.desk(desk).requirements == ()
 
     async def test_a_read_offer_goes_to_a_desk_with_its_reading(self, center, finder):
-        scripts(center).append(records)
+        scripts(center).append(reads())
         await look(finder)
         await read(finder, ONE)
         desk = center.board.desk(finder.take(ONE))
@@ -392,10 +375,10 @@ class TestTaking:
         assert READ_THE_OFFER in center.finder.reader._agent.orders[0].message
 
     async def test_it_is_taken_once(self, center, finder):
-        scripts(center).append(records)
+        scripts(center).append(reads())
         await look(finder)
         await read(finder, ONE)
         assert finder.take(ONE) == finder.take(ONE)
         assert len(center.board.desks()) == 1
-        with pytest.raises(Refused, match="on your board"):
+        with pytest.raises(Refused, match="writing a CV"):
             finder.shelf.put(ONE, Standing.DISMISSED)

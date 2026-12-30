@@ -41,6 +41,11 @@ _STEPS = (
     CREATE TABLE finds (id TEXT PRIMARY KEY, find TEXT NOT NULL);
     CREATE TABLE notes (name TEXT PRIMARY KEY, note TEXT NOT NULL);
     """,
+    """
+    UPDATE finds SET find = json_set(find, '$.standing', 'kept')
+    WHERE find ->> '$.standing' = 'later'
+    OR find ->> '$.standing' = 'open' AND json_array_length(find, '$.requirements');
+    """,
 )
 SCHEMA_VERSION = len(_STEPS)
 

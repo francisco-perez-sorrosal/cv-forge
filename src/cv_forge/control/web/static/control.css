@@ -6,7 +6,7 @@
   --ground: #103a80; --raised: #17428a; --sunken: #0d3069;
   --ink: #f4f7fc; --soft: #c6d3ea; --accent: #ffd23f; --on-accent: #0b2550;
   --line: #9dafcd; --hair: rgba(244, 247, 252, .27); --faint: rgba(244, 247, 252, .14);
-  --edge: 14px; --rail: 236px;
+  --edge: 14px;
   --mono: 500 11px/1.45 Plex, ui-monospace, Menlo, monospace;
 }
 
@@ -44,7 +44,7 @@ main:focus, main:focus-visible { outline: 0; }
 .cap, button, .button, .mk, kbd { font: var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--soft); }
 .soft { color: var(--soft); }
 .small { font-size: 14px; }
-.note { max-width: 66ch; margin-top: 12px; color: var(--soft); }
+.note { max-width: 66ch; color: var(--soft); }
 
 button, .button {
   display: inline-block; min-height: 32px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 0;
@@ -57,7 +57,7 @@ button.quiet:hover:not(:disabled) { color: var(--ink); background: var(--raised)
 button:disabled { opacity: .55; cursor: not-allowed; }
 button[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
 kbd { display: inline-block; margin-left: 6px; padding: 0 4px; border: 1px solid currentColor; color: inherit; font-size: 10px; }
-textarea, input {
+textarea, input, select {
   width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 0;
   color: var(--ink); background: var(--sunken); font: inherit;
 }
@@ -81,35 +81,38 @@ summary:hover { color: var(--ink); }
 .state.no { color: var(--accent); }
 .state.no::before { border-style: dashed; }
 
-/* Sheets: cover, offers, applications */
+/* The sheet: the line of steps above, what the step is about below */
 .skip { position: fixed; left: 24px; top: -60px; z-index: 9; padding: 8px; color: var(--on-accent); background: var(--accent); }
 .skip:focus { top: 24px; }
-main { max-width: 1400px; padding: 44px calc(var(--rail) + 52px) 72px 48px; outline: 0; }
-.loading { padding: 20vh 0; text-align: center; }
-.cover section { margin-top: 36px; }
-.cover .note + .acts, .cover .note + button { margin-top: 12px; }
-.rows > li { display: grid; grid-template-columns: 30px 1fr auto; gap: 16px; align-items: center; padding: 16px 0; border-top: 1px solid var(--hair); }
-.rows > li.two { grid-template-columns: 30px 1fr auto auto; }
-.add { display: grid; gap: 16px; max-width: 860px; margin: 24px 0 40px; }
-.line { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 14px; }
-.line li { position: relative; padding: 24px 12px 0 0; }
-.line li::before { content: ""; position: absolute; top: 6px; left: 0; right: 0; border-top: 1px solid var(--line); }
-.line li:last-child::before { right: auto; width: 0; }
-.line li::after { content: ""; position: absolute; top: 0; left: 0; width: 13px; height: 13px; border: 1.25px solid var(--line); border-radius: 50%; background: var(--ground); }
-.line li.on::after { background: var(--accent); border-color: var(--accent); }
-.line b { display: block; font-size: 30px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
-.line li:not(.on) b { color: var(--soft); font-weight: 400; }
-table { width: 100%; margin-top: 24px; border-collapse: collapse; }
-th { font: var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--soft); text-align: left; }
-th, td { padding: 13px 14px 13px 0; border-top: 1px solid var(--hair); vertical-align: top; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+body { display: flex; flex-direction: column; min-height: 100dvh; padding: calc(var(--edge) + 1px); }
+main { flex: 1; min-width: 0; min-height: 0; outline: 0; }
+.loading { padding: 20vh 24px 0; text-align: center; }
+#top { position: sticky; top: calc(var(--edge) + 1px); z-index: 4; display: flex; align-items: center; border-bottom: 1px solid var(--line); background: var(--ground); }
+#top:empty { display: none; }
+.heading { flex: 1; display: flex; align-items: center; gap: 8px 16px; min-width: 0; padding: 10px 20px; }
+.heading > a { flex: none; padding: 8px 0; text-decoration: none; }
+.heading > div { min-width: 0; }
+.heading h1 { font-size: 20px; letter-spacing: -.02em; line-height: 1.25; }
 
-/* The rail: the index of sheets above, the title block below */
-#rail { position: fixed; inset: var(--edge) var(--edge) var(--edge) auto; z-index: 4; display: flex; flex-direction: column; width: var(--rail); padding-top: 30px; border-left: 1px solid var(--hair); background: var(--ground); }
-#rail a { display: grid; grid-template-columns: 42px 1fr auto; gap: 6px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--faint); font-size: 14.5px; text-decoration: none; }
-#rail a[aria-current] { color: var(--accent); font-weight: 650; }
-#rail a .cap { color: inherit; }
-#rail a b { font: var(--mono); }
-.block { display: grid; gap: 8px; margin-top: auto; padding: 14px; border-top: 1px solid var(--line); font-size: 13.5px; }
+/* The line of steps */
+.line { flex: 1; }
+.heading + .line { flex: none; padding-right: 20px; }
+.line ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.heading + .line ol { display: flex; }
+.line li { display: flex; align-items: center; min-width: 0; padding-left: 16px; }
+.line li:not(:last-child)::after { content: ""; flex: 1; min-width: 12px; margin-left: 14px; border-top: 1px solid var(--line); }
+.heading + .line li { padding-left: 10px; }
+.heading + .line li:not(:last-child)::after { margin-left: 10px; }
+.line li > * { position: relative; display: flex; align-items: center; gap: 9px; padding: 14px 0; color: var(--soft); text-decoration: none; }
+.line .on > *, .line .here > * { color: var(--ink); }
+.line .here .name { color: var(--accent); }
+.line .name { font-size: 15px; font-weight: 620; }
+.line b { font: var(--mono); font-size: 13px; }
+.line .mk { width: 26px; height: 26px; font-size: 11.5px; color: inherit; }
+.line .mk.on { color: var(--on-accent); }
+.line a:hover .name { text-decoration: underline; text-underline-offset: 4px; }
+.line .working::before { margin: 0; }
 
 /* A choice, over the page */
 #drawer:not(:empty) { position: fixed; inset: var(--edge) var(--edge) var(--edge) auto; z-index: 7; display: grid; align-content: start; gap: 14px; width: min(600px, calc(100vw - 2 * var(--edge))); padding: 22px 24px; border: 1px solid var(--accent); background: var(--ground); overflow: auto; box-shadow: 0 0 0 100vmax rgba(5, 20, 50, .6); }
@@ -120,13 +123,25 @@ body.cut-off::after { border-color: var(--accent); }
 body.cut-off #said:empty { display: block; }
 body.cut-off #said:empty::before { content: "The control center does not answer. It comes back by itself when it runs again."; }
 
+@media (max-width: 1240px) {
+  .heading > a { font-size: 0; }
+  .heading > a::before { content: "←" / ""; font-size: 18px; }
+}
 @media (max-width: 1000px) {
-  main { padding: 34px 28px 120px; }
-  #rail { inset: auto var(--edge) var(--edge); flex-direction: row; width: auto; padding: 0; border: 0; border-top: 1px solid var(--line); }
-  #rail a { flex: 1; grid-template-columns: 1fr auto; border: 0; }
-  #rail a .cap, .block { display: none; }
-  .rows > li, .rows > li.two { grid-template-columns: 30px 1fr; }
-  .rows > li > button { grid-column: 2; justify-self: start; }
+  /* Only the steps stay in view: a name can take a quarter of a phone. */
+  #top { display: contents; }
+  .line { position: sticky; top: calc(var(--edge) + 1px); z-index: 4; border-bottom: 1px solid var(--line); background: var(--ground); }
+  .heading, .line { flex: none; }
+  .heading { background: var(--ground); }
+  .heading + .line { padding: 0 6px 8px; }
+  .heading + .line ol { display: grid; }
+  .line li, .heading + .line li { position: relative; justify-content: center; padding: 0; }
+  .line li:not(:last-child)::after { position: absolute; left: calc(50% + 17px); right: calc(-50% + 17px); top: 21px; margin: 0; }
+  .line li > * { flex-direction: column; gap: 3px; padding: 8px 0; }
+  .heading + .line li > * { padding-bottom: 0; }
+  .line .name { font-size: 12.5px; }
+  .line b { position: absolute; top: 4px; left: calc(50% + 15px); padding: 0 4px; background: var(--ground); }
+  .line .working { position: absolute; top: 0; left: calc(50% - 22px); }
 }
 @media (prefers-reduced-motion: no-preference) {
   button, .button { transition: background-color .15s, color .15s; }

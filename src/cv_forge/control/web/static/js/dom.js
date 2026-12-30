@@ -49,6 +49,10 @@ export function ago(iso) {
   return spoken.format(-Math.round(seconds / length), unit);
 }
 
+// When an offer was posted, or when it came if its board or the person did not say.
+export const posted = (offer) =>
+  offer.posted_on ? `posted ${ago(offer.posted_on)}` : `added ${ago(offer.found_on)}`;
+
 // Link to an address that came with an offer, if it is a web address at all.
 export const outside = (url, label) =>
   /^https?:\/\//.test(url) && h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, label);
@@ -56,7 +60,8 @@ export const outside = (url, label) =>
 // Put new children in a region and keep the reader's place in it: the focus,
 // the scroll, and which panels stand open.
 export function refresh(region, ...children) {
-  const focused = region.contains(document.activeElement) && document.activeElement.dataset.id;
+  const held = region.contains(document.activeElement);
+  const focused = held && document.activeElement.dataset.id;
   const { scrollTop } = region;
   const opened = new Set([...region.querySelectorAll('details[open][data-id]')].map((d) => d.dataset.id));
   region.replaceChildren(...children.flat(Infinity).filter(Boolean));
@@ -65,6 +70,10 @@ export function refresh(region, ...children) {
   }
   region.scrollTop = scrollTop;
   if (focused) $(`[data-id="${CSS.escape(focused)}"]`, region)?.focus({ preventScroll: true });
+  // What had the focus is gone or cannot be used now: go on from around it.
+  if (held && document.activeElement === document.body) {
+    (region.closest('[tabindex]') ?? $('#main')).focus({ preventScroll: true });
+  }
 }
 
 let silence;

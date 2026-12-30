@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 from cv_forge.control.agent.port import Agent, Order, Reply, Tool
 from cv_forge.control.agent.prompt import posting_message, reading_instructions
-from cv_forge.control.agent.tools import ReadPosting
+from cv_forge.control.agent.tools import ReadOffer, ReadPosting
 from cv_forge.control.bell import Bell
 from cv_forge.control.board import Refused
 from cv_forge.control.conversation import Halt, Halted
@@ -55,10 +55,8 @@ class Reader:
         wanted = [i for i in dict.fromkeys(find_ids) if i not in self._tasks]
         if len(wanted) + self.under_way > MOST_AT_A_TIME:
             raise Refused(f"Claude reads {MOST_AT_A_TIME} at a time at most.")
+        self._shelf.keep(wanted)
         for find_id in wanted:
-            self._shelf.find(find_id)
-        for find_id in wanted:
-            self._shelf.hold(find_id)
             self._readings[find_id] = Reading()
             self._tasks[find_id] = asyncio.create_task(self._run(find_id))
         self._changed()
@@ -93,7 +91,6 @@ class Reader:
                 _log.exception("reading %s failed", find_id)
                 trouble = Halted(why=Halt.FAILED, detail=str(error))
         del self._tasks[find_id]
-        self._shelf.release(find_id)
         if trouble is None:
             del self._readings[find_id]
         else:
@@ -104,12 +101,14 @@ class Reader:
 
     async def _take(self, find_id: str) -> Halted | None:
         """One reading. None when what the offer asks for was recorded."""
+        posting = self._shelf.find(find_id).posting
         recorded = False
 
         async def record(read: ReadPosting) -> Reply:
             nonlocal recorded
             try:
-                self._shelf.record(find_id, tuple(r.kept() for r in read.requirements))
+                asked = tuple(r.kept() for r in read.requirements)
+                self._shelf.record(find_id, asked, _naming(read))
             except (Refused, ValueError) as error:
                 return Reply(f"Not recorded: {error}", is_refusal=True)
             recorded = True
@@ -118,12 +117,13 @@ class Reader:
         tool = Tool(
             name="read_offer",
             description="Record what the offer asks for and what answers it.",
-            arguments=ReadPosting,
+            # Its board says who offers a job; of one brought only the text does.
+            arguments=ReadOffer if posting.is_brought else ReadPosting,
             run=record,
             doing="Reading the offer",
         )
-        text = posting_message(self._shelf.find(find_id).posting)
-        order = Order(self._instructions, text, (tool,), session=None)
+        message = posting_message(posting)
+        order = Order(self._instructions, message, (tool,), session=None)
         ending = await self._agent.turn(order, lambda _: None)
         if recorded:
             return None
@@ -135,8 +135,14 @@ class Reader:
         task.cancel()
         del self._tasks[find_id]
         del self._readings[find_id]
-        self._shelf.release(find_id)
 
     def _changed(self) -> None:
         self.version += 1
         self._bell.ring()
+
+
+def _naming(read: ReadPosting) -> dict[str, object]:
+    if not isinstance(read, ReadOffer):
+        return {}
+    places = (read.place,) if read.place else ()
+    return {"company": read.company, "title": read.title, "places": places}

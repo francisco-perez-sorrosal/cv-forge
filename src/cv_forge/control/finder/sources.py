@@ -75,14 +75,16 @@ class UnreadableError(ValueError):
     """The board answered with something that is not a list of jobs."""
 
 
+def vendor_at(host: str) -> Vendor | None:
+    """Who runs the job boards at *host*, if anybody known here does."""
+    ends = (v for end, v in _PAGES.items() if f".{host}".endswith(f".{end}"))
+    return next(ends, None)
+
+
 def source_at(link: str, company: str = "") -> Source:
     """The board behind the link of a job page. Raises `ValueError`."""
     address = urlsplit(link.strip())
-    host = address.hostname or ""
-    vendor = next(
-        (v for end, v in _PAGES.items() if host == end or host.endswith(f".{end}")),
-        None,
-    )
+    vendor = vendor_at(address.hostname or "")
     token = unquote(next(filter(None, address.path.split("/")), ""))
     if token == "embed":
         # A board shown inside the company's own site names it beside the path.

@@ -20,7 +20,7 @@ async function post(path, body) {
 }
 
 // Both resolve to null when the server refuses, after saying why.
-export const addOffer = (text, url) => post('/api/offers', { text, url });
+export const addOffer = (text, whence) => post('/api/offers', { text, whence });
 export const command = (offer, what, details = {}) => post(`/api/offers/${offer}`, { do: what, ...details });
 
 export const finderCommand = (what, details = {}) => post('/api/finds', { do: what, ...details });
@@ -56,7 +56,7 @@ document.addEventListener('visibilitychange', () => {
 function open(query, hear) {
   stream?.close();
   stream = new EventSource(`/api/events?${query}`);
-  for (const part of ['overview', 'desk', 'turn', 'search', 'finds']) {
+  for (const part of ['pipeline', 'desk', 'find', 'turn', 'search', 'finds']) {
     stream.addEventListener(part, (event) => hear(part, JSON.parse(event.data)));
   }
   stream.onopen = () => document.body.classList.remove('cut-off');

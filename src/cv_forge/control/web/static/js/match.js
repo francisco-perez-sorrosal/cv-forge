@@ -13,7 +13,7 @@ const chosen = new Map();
 const named = (names) => new Intl.ListFormat('en').format(names);
 
 // The match in one figure, of 100, as a dial. Nothing before a reading.
-export function dial(figure, size = 'small') {
+export function dial(figure) {
   if (figure == null) return null;
   const ring = (kind, length) => {
     const circle = document.createElementNS(SVG, 'circle');
@@ -26,7 +26,7 @@ export function dial(figure, size = 'small') {
   face.setAttribute('aria-hidden', 'true');
   face.append(ring('all', 100), ring('shown', figure));
   return h(
-    `span.dial.${size}`,
+    'span.dial',
     { title: 'How much of what they ask your CV data shows, of 100' },
     face,
     h('span.unseen', {}, 'Match '),
@@ -59,7 +59,8 @@ export const tally = (counts) =>
     .filter(Boolean)
     .join(' · ');
 
-// `more` is what the desk adds: { first, note(ask), acts(ask), of(source, ask) }.
+// `more` is what the sheet around it adds: { chose(ask) }, and on the desk
+// { first, note(ask), acts(ask), of(source, ask) }.
 export function matchPlan(id, asks, unsorted, more = {}) {
   const works = opposite(unsorted);
   const linked = asks.map((ask) => [...new Set(ask.evidence.map((e) => e.work).filter(Boolean))]);
@@ -139,6 +140,7 @@ export function matchPlan(id, asks, unsorted, more = {}) {
     light();
     read();
     readout.scrollTop = 0;
+    more.chose?.(asks.find((ask) => is(what, { ask: ask.quote })));
     // The button that led here goes away with what it closed.
     left?.focus({ preventScroll: true });
   }
