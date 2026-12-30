@@ -42,6 +42,11 @@ dependencies = [
     "httpx2>=2.5,<3",
 ]
 
+[project.optional-dependencies]
+# The control center's agent (`cv-forge control`). Optional because its wheel
+# carries the Claude Code program: the Edge image must never install it.
+control = ["claude-agent-sdk>=0.2.205,<0.3"]
+
 [project.urls]
 "Homepage" = "https://github.com/francisco-perez-sorrosal/cv"
 "Bug Tracker" = "https://github.com/francisco-perez-sorrosal/cv/issues"
@@ -61,9 +66,9 @@ python = "3.13.*"
 [tool.pixi.pypi-dependencies]
 cv_forge = { path = ".", editable = true }
 
-[tool.pixi.feature.dev.dependencies]
-# The tests compile the rendered Typst CV with the real compiler. Dev only:
-# the server never runs it.
+[tool.pixi.feature.control.dependencies]
+# Compiles the two-page CV, for the control center and for the tests. The
+# server never runs it.
 typst = "0.15.1.*"
 
 [tool.pixi.feature.dev.pypi-dependencies]
@@ -81,7 +86,8 @@ axe-playwright-python = ">=0.1.10,<0.2"
 pytest-xdist = ">=3.9,<4"
 
 [tool.pixi.environments]
-dev = { features = ["dev"], solve-group = "default" }
+dev = { features = ["dev", "control"], solve-group = "default" }
+control = { features = ["control"], solve-group = "default" }
 
 [tool.pixi.tasks]
 mcps="cv-forge serve"
@@ -91,6 +97,9 @@ test = "pytest tests/ -v"
 test-unit = "pytest tests/ -v -m 'not integration'"
 test-integration = "pytest tests/ -v -m integration"
 test-browser = "pytest tests/browser -n auto"
+
+[tool.pixi.feature.control.tasks]
+control = "cv-forge control"
 
 [tool.hatch.metadata]
 allow-direct-references = true

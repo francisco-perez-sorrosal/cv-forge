@@ -10,14 +10,16 @@ A single structured YAML description (in the `cv` repo) turns into every form a 
 
 ## Architecture and Layout
 
-The codebase follows a one-line layering rule: **`models` and `render` know nothing about paths or the network; `data` owns both; `mcp` and `cli` are the two drivers.**
+The codebase follows a one-line layering rule: **`models` and `render` know nothing about paths or the network; `data` owns both; `mcp`, `cli` and `control` are the three drivers.** Only `typeset` starts the program that sets the two-page CV.
 
 **`src/cv_forge/`** (Python package):
 - `models/` — Pydantic definitions of `Resume`, `SemanticOverlay`, `TailoringSpec`. No I/O, no paths, no network. Source of the exported JSON schemas.
 - `render/` — Jinja2 renderers and templates producing markdown, LaTeX (moderncv), HTML, Typst (moderner-cv). Full and tailored variants.
 - `data/` — Only code that touches filesystem paths or the network: `CvDataSnapshot`, `CvDataProvider`, `ReleaseFetcher`, local directory loader.
 - `mcp/` — MCP server: resources (`fps-cv://`), tools, ASGI app, lifespan, `/healthz`.
-- `cli/` — Console script `cv-forge`: `render`, `validate`, `export-schemas`, `fetch-snapshot`, `serve`.
+- `cli/` — Console script `cv-forge`: `render`, `validate`, `export-schemas`, `fetch-snapshot`, `serve`, `control`.
+- `typeset/` — Runs `typst` or LaTeX on the two-page CV and fits its type size.
+- `control/` — The control center: a local page where a person adapts the CV to a job offer with an agent. An optional package, never in the server image. See Control Center.
 
 **`plugins/`** — Two Claude Code plugins:
 - `plugins/cv/` — Consumer-facing: native HTTP MCP declaration + `cv-analyst` and `cv-tailoring` skills.
@@ -46,6 +48,7 @@ Each subcommand supports `--help` and `--json` for machine-readable output (wher
 - `export-schemas` — Generate `schemas/*.schema.json` from Pydantic models.
 - `fetch-snapshot [--tag <release-tag>] [--output <dir>]` — Download a GitHub Release snapshot into a directory.
 - `serve [--transport stdio|http] [--port <port>]` — Run the MCP server locally. Bind host comes from the `HOST` env var (default `0.0.0.0`), not a flag.
+- `control --data-dir <dir> [--port <port>] [--model <model>] [--no-open]` — Open the control center in the browser. Needs the `control` or `dev` environment: `pixi run -e control cv-forge control --data-dir ../cv/cv-data`.
 
 ### Development
 
@@ -167,11 +170,24 @@ Complete deployment runbooks: `README_DEV.md` (local and CI deploy, native exten
 
 ## Two-page CV
 
-- `cv-data/two-page.yaml` (`models/two_page.py`) names what goes in; `render/two_page/content.py` resolves it against the resume; `render/two_page/cv.typ` lays it out from JSON, so data text is never parsed as Typst; `cli/two_page_pdf.py` compiles it at the largest type that fits two pages
+- `cv-data/two-page.yaml` (`models/two_page.py`) names what goes in; `render/two_page/content.py` resolves it against the resume; `render/two_page/cv.typ` lays it out from JSON, so data text is never parsed as Typst; `typeset/two_page.py` compiles it at the largest type that fits two pages
 - A statement is named by its entry and its opening words, never by position. A pick, keyword or emphasis phrase that matches nothing stops `validate` and `render`: editing a sentence in `resume.yaml` may mean editing its pick
 - `render -f all` makes it only when the data directory holds `two-page.yaml`. It needs `typst`, which the `dev` environment brings (`pixi run -e dev`), and uses only the fonts in `render/two_page/fonts/`
 - The page and the trail link it first when the data has a `Two-page CV PDF` profile
 - CVs tailored to one job offer are private: they never enter this repository or `cv`
+
+## Control Center
+
+- `Board` (`control/board.py`) is the only way to change an offer. The person's clicks and the agent's tools go through the same methods, which raise `Refused` with a reason meant to be read. Never write to `Store` from anywhere else
+- A version of a CV is never changed: an edit names the version it was made on and saves another. `problems()` in `tailored.py` decides what may be saved, and no edit may add a problem
+- A statement has the id `<entry id>#<digest of its words>`: rewording it in `resume.yaml` makes another statement, and an old version that names it says so instead of printing something else
+- The only words not in the CV data are the summary's. Each sentence cites what it rests on and may hold no figure its sources lack. A new sentence of the agent needs the person's tick before approval
+- The agent's tools (`agent/tools.py`) reach no file and no network, and none of them approves, vouches, publishes or withdraws. Keep it so: the offer it reads is text from strangers
+- `agent/port.py` names no vendor. Only `agent/claude.py` imports the Claude Agent SDK
+- Private data lives in `~/.cv-forge/control` (`CV_CONTROL_DIR` moves it), readable by its owner only, never in a repository
+- A link is an app of its own on Wasmer, always named `cv-...`. Ask whether the name is taken before recording it: withdrawing deletes the app a link names
+- The page is plain ES modules with no build step. Text reaches it only as text nodes (`js/dom.js`); nothing sets `innerHTML`, and the content policy refuses inline script
+- Tests use a scripted agent and a recording publisher (`tests/support/control_center.py`): no test calls Claude or deploys. What only a browser can tell is in `tests/browser/test_control_center.py`
 
 ## HTML Page Gotchas
 

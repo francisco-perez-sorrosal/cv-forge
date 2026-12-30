@@ -24,7 +24,9 @@ src/cv_forge/
   render/          # Jinja2 renderers and templates (markdown, LaTeX, HTML, Typst)
   data/            # Data loading and refresh (snapshot, provider, release fetching)
   mcp/             # MCP server, resources, tools, ASGI app
-  cli/             # Console script: render, validate, update-data, export-schemas, fetch-snapshot, serve
+  cli/             # Console script: render, validate, update-data, export-schemas, fetch-snapshot, serve, control
+  typeset/         # Runs typst or LaTeX on the two-page CV
+  control/         # Control center: adapt the CV to a job offer with an agent, on this machine
   prompts/         # YAML prompt templates
 plugins/cv/        # Consumer plugin: MCP declaration + skills
 plugins/cv-forge/  # Maintainer plugin: edit, publish, deploy skills
@@ -144,6 +146,23 @@ pixi run cv-forge serve --transport stdio
 pixi run cv-forge serve --transport http
 # Then: curl http://localhost:10000/mcp -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
+
+### Control Center
+
+A page on your own machine where you paste a job offer, talk with an agent that adapts the two-page CV to it, and end with a PDF, its source, or a web page behind a link.
+
+```bash
+pixi run -e control cv-forge control --data-dir ../cv/cv-data [--port 8765] [--model <model>] [--no-open]
+```
+
+- **Needs** `two-page.yaml` in the data directory, and a Claude login (`claude`, then `/login`). It uses that login and not an API key: the program drops the key from its own environment on purpose. LaTeX output needs `lualatex`; Typst, the default, comes with the environment
+- **The address it prints** holds a key, which the browser keeps as a cookie. Without it the server answers nothing
+- **What it writes** goes to `~/.cv-forge/control` (or `CV_CONTROL_DIR`): one SQLite file and a directory of approved CVs, readable only by you. Claude Code keeps its own transcript of each conversation, with the offer and the CV data, in the folder of `~/.claude/projects/` named after `~/.cv-forge/control/agent`. Delete both to forget everything
+- **Publishing** needs `WASMER_TOKEN` or a `wasmer` login. Each link is an app of its own. *Withdraw* deletes that app; a copy somebody saved is theirs
+- **CV data is read when it starts.** After editing `resume.yaml`, start it again
+- The Claude login is for the person who owns it. To host the control center, or let others use it, it needs an API key and a sign-in
+
+Nothing else needs this environment: the server, the renderers and the publish job run without it.
 
 ## Data Layer and Environment
 

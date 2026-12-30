@@ -7,8 +7,8 @@ console script -- get an integer exit code either way. `argparse`'s own error
 paths (`--help`, `--version`, bad `choices`) still raise `SystemExit`; `main`
 is the only place that catches it and turns it back into a return value.
 
-Six commands: `render`, `validate`, `update-data`, `export-schemas`,
-`fetch-snapshot` and `serve`.
+Seven commands: `render`, `validate`, `update-data`, `export-schemas`,
+`fetch-snapshot`, `serve` and `control`.
 
 No walk-up discovery: the old `PROJECT_ROOT = Path(__file__).parent.parent`
 pattern is retired, not relocated (§1.2). A data directory is named
@@ -115,6 +115,8 @@ EXAMPLES
   cv-forge validate --data-dir ../cv/cv-data
   # Before a release: the latest citation counts and patent statuses
   cv-forge update-data --data-dir ../cv/cv-data
+  # Tailor the CV to a job offer, talking with an agent in the browser
+  cv-forge control --data-dir ../cv/cv-data
 """
 
 _TOP_LEVEL_HELP = (
@@ -311,6 +313,24 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Pin to a local data directory instead of the baked snapshot",
     )
     serve_parser.set_defaults(func=_cmd_serve)
+
+    control_parser = subparsers.add_parser(
+        "control",
+        help="Tailor the CV to job offers with an agent, in the browser",
+        parents=[common],
+    )
+    control_parser.add_argument("--data-dir", default=None, metavar="DIR")
+    control_parser.add_argument("--port", type=int, default=None, metavar="PORT")
+    control_parser.add_argument(
+        "--model",
+        default=None,
+        metavar="NAME",
+        help="The Claude model to use (default: the one your login uses)",
+    )
+    control_parser.add_argument(
+        "--no-open", action="store_true", help="Do not open the browser"
+    )
+    control_parser.set_defaults(func=_cmd_control)
 
     return parser
 
@@ -952,6 +972,51 @@ def _cmd_serve(args: argparse.Namespace) -> int:
 
     with bound_provider(provider):
         mcp.run(transport="stdio")
+    return 0
+
+
+# --- control ---
+
+
+def _cmd_control(args: argparse.Namespace) -> int:
+    data_dir = args.data_dir or os.environ.get("CV_DATA_DIR")
+    if not data_dir:
+        _print_no_data_dir_error()
+        return 2
+    try:
+        # Here, because only this command needs the optional packages.
+        from cv_forge.control import launch
+        from cv_forge.control.catalogue import Catalogue
+    except ModuleNotFoundError as exc:
+        print(
+            f"cv-forge: the control center needs the package '{exc.name}'.\n"
+            "  To fix:  pixi run -e control cv-forge control ...",
+            file=sys.stderr,
+        )
+        return 5
+    try:
+        snapshot = load_local_dir(Path(data_dir))
+        public = load_two_page_spec(Path(data_dir))
+    except LocalDataDirError as exc:
+        print(f"cv-forge: {exc}", file=sys.stderr)
+        return 2
+    if public is None:
+        print(
+            f"cv-forge: {TWO_PAGE_FILENAME} not found in {data_dir} "
+            "(every tailored CV starts from it)",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        launch.run(
+            Catalogue(snapshot.resume, public),
+            port=args.port or launch.DEFAULT_PORT,
+            model=args.model,
+            open_browser=not args.no_open,
+        )
+    except launch.AlreadyRunningError as exc:
+        print(f"cv-forge: {exc}", file=sys.stderr)
+        return 1
     return 0
 
 

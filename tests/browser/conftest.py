@@ -82,7 +82,21 @@ def _watch(context: BrowserContext, errors: list[str]) -> None:
 
 
 @pytest.fixture
-def visit(new_context, site: Site, script_errors: list[str]) -> Callable[..., Page]:
+def watched_context(
+    new_context, script_errors: list[str]
+) -> Callable[..., BrowserContext]:
+    """A fresh browser context whose script errors fail the test."""
+
+    def open_context(**options) -> BrowserContext:
+        context = new_context(**options)
+        _watch(context, script_errors)
+        return context
+
+    return open_context
+
+
+@pytest.fixture
+def visit(watched_context, site: Site) -> Callable[..., Page]:
     """Open the page as one visitor would, and wait until it has come to rest.
 
     Every visit states its motion preference: the machine running the suite may
@@ -101,12 +115,11 @@ def visit(new_context, site: Site, script_errors: list[str]) -> Callable[..., Pa
         setup: str = "",
         clock: bool = False,
     ) -> Page:
-        context = new_context(
+        context = watched_context(
             viewport=window.viewport,
             reduced_motion=reduced_motion,
             java_script_enabled=script,
         )
-        _watch(context, script_errors)
         if setup:
             context.add_init_script(setup)
         page = context.new_page()

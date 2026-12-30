@@ -1,0 +1,108 @@
+"""The control center as a person gets it: served, with an agent that plays along."""
+
+from __future__ import annotations
+
+import asyncio
+import socket
+import threading
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+
+import uvicorn
+
+from cv_forge.control.agent.port import Ending, Event, Order, Using, Writing, Wrote
+from cv_forge.control.agent.prompt import READ_THE_OFFER
+from cv_forge.control.conversation import Halt
+from cv_forge.control.launch import ControlServer, assemble
+from cv_forge.control.web.app import create_app
+from tests.support.control_center import (
+    COBOL,
+    PYTHON,
+    RecordingPublisher,
+    catalogue,
+)
+
+KEY = "browser-key"
+NEW_WORDS = "Builds rankers and tools."
+QUESTION = "Which of these decide the job?"
+DRAFTED = "It now leads with **rankers**.\n\n- Cobol stays open."
+
+
+@dataclass(frozen=True)
+class Room:
+    origin: str
+
+    @property
+    def door(self) -> str:
+        """The address the program prints when it starts."""
+        return f"{self.origin}/?key={KEY}"
+
+
+class ObligingAgent:
+    """Answers by what it is asked, with no more sense than the tests need."""
+
+    async def turn(self, order: Order, hear: Callable[[Event], None]) -> Ending:
+        tools = {tool.name: tool for tool in order.tools}
+
+        async def use(name: str, **arguments) -> None:
+            hear(Using(name))
+            tool = tools[name]
+            reply = await tool.run(tool.arguments.model_validate(arguments))
+            assert not reply.is_refusal, reply.text
+
+        if READ_THE_OFFER in order.message:
+            asks = [r.model_dump(mode="json") for r in (PYTHON, COBOL)]
+            await use(
+                "read_offer",
+                company="Acme",
+                title="Engineer",
+                place="Madrid",
+                requirements=asks,
+            )
+            hear(Wrote(QUESTION))
+        elif "Draft my CV" in order.message:
+            summary = [{"text": NEW_WORDS, "cites": ["work-b"]}]
+            await use(
+                "write_cv",
+                because="Leads with rankers",
+                summary=summary,
+                publications=[],
+            )
+            hear(Wrote(DRAFTED))
+        elif "Talk for ever" in order.message:
+            hear(Writing("Once upon a time"))
+            await order.stop.wait()
+            hear(Wrote("Once upon a time"))
+            return Ending("s", Halt.STOPPED)
+        else:
+            await use("propose_hand_over", way="files")
+            hear(Wrote("It is ready."))
+        return Ending("s")
+
+
+@contextmanager
+def control_room(home: Path) -> Iterator[Room]:
+    """Serve it from a thread, on a port of its own, until the block ends."""
+    listener = socket.create_server(("127.0.0.1", 0))
+    host = f"127.0.0.1:{listener.getsockname()[1]}"
+    server: list[ControlServer] = []
+    ready = threading.Event()
+
+    async def serve() -> None:
+        center = assemble(home, catalogue(), ObligingAgent(), RecordingPublisher())
+        app = create_app(center, key=KEY, hosts=frozenset({host}))
+        config = uvicorn.Config(app, log_level="error", timeout_graceful_shutdown=1)
+        server.append(ControlServer(config, center.bell))
+        ready.set()
+        await server[0].serve(sockets=[listener])
+
+    thread = threading.Thread(target=lambda: asyncio.run(serve()), daemon=True)
+    thread.start()
+    ready.wait(timeout=10)
+    try:
+        yield Room(f"http://{host}")
+    finally:
+        server[0].should_exit = True
+        thread.join(timeout=10)
