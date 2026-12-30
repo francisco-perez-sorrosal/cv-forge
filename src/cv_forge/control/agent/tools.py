@@ -14,13 +14,16 @@ from cv_forge.control.agent.port import Reply, Tool
 from cv_forge.control.agent.prompt import describe_cv
 from cv_forge.control.board import Board, Refused
 from cv_forge.control.conversation import Author, HandOver
-from cv_forge.control.offer import Coverage, Requirement
+from cv_forge.control.offer import Coverage, Need, Requirement
 from cv_forge.control.press import Unprintable
 from cv_forge.control.tailored import Edit, missing_roles
 from cv_forge.typeset.two_page import Layout
 
 MOST_REQUIREMENTS = 10
 LONGEST_QUOTE = 300
+LONGEST_AREA = 48
+LONGEST_MISSING = 120
+MOST_EVIDENCE = 5
 
 
 class _Arguments(BaseModel):
@@ -32,23 +35,49 @@ class ReadRequirement(_Arguments):
         max_length=LONGEST_QUOTE,
         description="At most 20 words copied exactly from the offer, in one piece.",
     )
+    area: str = Field(
+        max_length=LONGEST_AREA,
+        description="A name for it in 2 to 4 words, in the offer's own terms: "
+        "'Agent evaluation', 'Python in production'. Each names one thing.",
+    )
+    need: Need = Field(
+        description="must: the offer requires it, or it is the work itself. "
+        "plus: nice to have, preferred, a bonus."
+    )
     coverage: Coverage = Field(
-        description="yes: the CV data shows it. partly: something close. no: nothing."
+        description="yes: the CV data shows all of it. partly: something close, or "
+        "a part. no: nothing."
     )
     evidence: list[str] = Field(
-        description="Ids of the statements or facts that show it. Empty when no."
+        max_length=MOST_EVIDENCE,
+        description="Ids of the statements or facts that show it, strongest first. "
+        "Prefer what was done to a list of skills. Empty when no.",
+    )
+    missing: str = Field(
+        default="",
+        max_length=LONGEST_MISSING,
+        description="When partly: what the CV data lacks, in at most 10 words, "
+        "such as 'No reinforcement learning'. Otherwise ''.",
     )
 
+    def kept(self) -> Requirement:
+        """The same in the board's words. Raises `ValueError`."""
+        return Requirement.model_validate(self.model_dump())
 
-class ReadOffer(_Arguments):
-    company: str
-    title: str = Field(description="The job title, as the offer writes it.")
-    place: str = Field(description="Where the job is, or '' if the offer is silent.")
+
+class ReadPosting(_Arguments):
     requirements: list[ReadRequirement] = Field(
         min_length=1,
         max_length=MOST_REQUIREMENTS,
-        description="What the offer asks for, most important first.",
+        description="What the offer asks for, most important first. Leave out what "
+        "every offer says: communication, passion, the right to work.",
     )
+
+
+class ReadOffer(ReadPosting):
+    company: str
+    title: str = Field(description="The job title, as the offer writes it.")
+    place: str = Field(description="Where the job is, or '' if the offer is silent.")
 
 
 class PickedStatement(_Arguments):
@@ -150,17 +179,9 @@ class Workbench:
 
     async def _read_offer(self, read: ReadOffer) -> Reply:
         try:
-            requirements = tuple(
-                Requirement(
-                    quote=asked.quote,
-                    coverage=asked.coverage,
-                    evidence=tuple(asked.evidence),
-                )
-                for asked in read.requirements
-            )
             self._board.read_offer(
                 self._desk_id,
-                requirements,
+                tuple(asked.kept() for asked in read.requirements),
                 company=read.company,
                 title=read.title,
                 place=read.place,

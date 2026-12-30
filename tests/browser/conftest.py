@@ -17,6 +17,7 @@ from playwright.sync_api import (
     sync_playwright,
 )
 
+from tests.browser.control_room import Room, control_room
 from tests.browser.reader import CLOCK_START, come_to_rest
 from tests.browser.site import Site, served, write_site
 from tests.browser.views import DESKTOP, Window
@@ -129,6 +130,33 @@ def visit(watched_context, site: Site) -> Callable[..., Page]:
         # A faked clock fakes `performance` too, which `come_to_rest` reads.
         if script and not clock:
             come_to_rest(page)
+        return page
+
+    return open_page
+
+
+# --- The control center ---
+
+
+@pytest.fixture
+def room(tmp_path) -> Iterator[Room]:
+    with control_room(tmp_path / "control") as running:
+        yield running
+
+
+@pytest.fixture
+def enter(room: Room, watched_context) -> Callable[..., Page]:
+    """Open the printed address, as the program does when it starts.
+
+    The room is asked for first, so that it closes after the pages in it.
+    """
+
+    def open_page(window: Window = DESKTOP) -> Page:
+        context = watched_context(
+            viewport=window.viewport, reduced_motion="reduce", accept_downloads=True
+        )
+        page = context.new_page()
+        page.goto(room.door)
         return page
 
     return open_page

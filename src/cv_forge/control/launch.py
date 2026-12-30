@@ -19,6 +19,11 @@ from cv_forge.control.bell import Bell
 from cv_forge.control.board import Board
 from cv_forge.control.catalogue import Catalogue
 from cv_forge.control.files import ApprovedFiles
+from cv_forge.control.finder.boards import Boards, HttpBoards, KeptBoards
+from cv_forge.control.finder.finder import Finder
+from cv_forge.control.finder.lookout import Lookout
+from cv_forge.control.finder.reader import Reader
+from cv_forge.control.finder.shelf import Shelf
 from cv_forge.control.links import Publisher, WasmerPublisher
 from cv_forge.control.publishing import Publishing
 from cv_forge.control.store import Store
@@ -68,15 +73,28 @@ def only_one_in(home: Path) -> Iterator[None]:
 
 
 def assemble(
-    home: Path, catalogue: Catalogue, agent: Agent, publisher: Publisher
+    home: Path,
+    catalogue: Catalogue,
+    agent: Agent,
+    publisher: Publisher,
+    boards: Boards,
 ) -> ControlCenter:
     bell = Bell()
-    files = ApprovedFiles(home / "approved")
-    board = Board(Store(home / "control.db"), catalogue, files, bell)
+    store = Store(home / "control.db")
+    board = Board(store, catalogue, ApprovedFiles(home / "approved"), bell)
+    turns = Turns(board, agent, bell)
+    shelf = Shelf(store, catalogue, bell)
     return ControlCenter(
         board=board,
-        turns=Turns(board, agent, bell),
+        turns=turns,
         publishing=Publishing(board, publisher),
+        finder=Finder(
+            shelf=shelf,
+            lookout=Lookout(shelf, KeptBoards(boards, home / "boards"), bell),
+            reader=Reader(shelf, agent, bell),
+            board=board,
+            turns=turns,
+        ),
         bell=bell,
     )
 
@@ -108,6 +126,7 @@ def _serve(
         catalogue,
         ClaudeAgent(home / "agent", model),
         WasmerPublisher(token=token),
+        HttpBoards(),
     )
     key = key_in(home / "key")
     hosts = frozenset({f"{HOST}:{port}", f"localhost:{port}"})

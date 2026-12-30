@@ -246,8 +246,19 @@ class TestStorage:
         store = Store(tmp_path / "control.db")
         store._db.execute(f"PRAGMA user_version = {SCHEMA_VERSION + 1}")
         store.close()
-        with pytest.raises(RuntimeError, match="version 2"):
+        with pytest.raises(RuntimeError, match=f"version {SCHEMA_VERSION + 1}"):
             Store(tmp_path / "control.db")
+
+    def test_data_of_the_first_program_is_brought_up_to_date(self, tmp_path):
+        first = control_center(tmp_path).board
+        desk = first.add_offer("An offer")
+        # What the first program did not have.
+        for table in ("finds", "notes"):
+            first._store._db.execute(f"DROP TABLE {table}")
+        first._store._db.execute("PRAGMA user_version = 1")
+        again = control_center(tmp_path)
+        assert again.board.desks() == [desk]
+        assert again.finder.shelf.finds() == []
 
     def test_a_write_that_fails_half_way_leaves_nothing(self, tmp_path, board, desk):
         store = board._store

@@ -43,12 +43,24 @@ class Coverage(StrEnum):
     NO = "no"
 
 
+class Need(StrEnum):
+    """How much the offer wants it."""
+
+    MUST = "must"
+    PLUS = "plus"
+
+
 class Requirement(Frozen):
     """Something the offer asks for, in its own words, and what answers it."""
 
     quote: str = Field(min_length=1)
+    # A name for it, short enough for a drawing. Older readings have none.
+    area: str = ""
+    need: Need = Need.MUST
     coverage: Coverage
     evidence: tuple[str, ...] = ()
+    # What the CV data lacks when it answers only in part.
+    missing: str = ""
 
     @model_validator(mode="after")
     def _covered_by_something(self) -> Self:

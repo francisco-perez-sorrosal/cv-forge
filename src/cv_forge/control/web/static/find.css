@@ -1,0 +1,151 @@
+/* The finder: the shelf of offers beside the chosen one, each with its own scroll. */
+body.at-find main { max-width: none; padding: calc(var(--edge) + 1px) calc(var(--rail) + var(--edge)) calc(var(--edge) + 1px) calc(var(--edge) + 1px); }
+.finder { display: grid; grid-template-columns: minmax(330px, 38fr) minmax(0, 62fr); height: calc(100dvh - 2 * var(--edge) - 2px); }
+.shelf { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); background: var(--ground); }
+.shelf > header { display: grid; gap: 10px; padding: 20px 22px 14px; border-bottom: 1px solid var(--hair); }
+.shelf h1 { font-size: 28px; }
+.status, .undo:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.status > span { flex: 1 1 100%; }
+.status button { margin-left: -8px; }
+.status button + button { margin-left: 0; }
+.undo:not(:empty) { flex-wrap: nowrap; justify-content: space-between; padding: 8px 14px 8px 22px; border-top: 1px solid var(--accent); }
+.undo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.undo button { flex: none; }
+.filter { display: flex; flex-wrap: wrap; gap: 8px; }
+.filter input { flex: 1 1 170px; padding: 6px 10px; }
+.filter .group { margin: 0; }
+.list { padding: 0 0 22px; }
+.list > .note, .list > .acts, .list > details, .list > button { margin: 14px 22px 0; }
+.list > details .find { margin-inline: -22px; }
+.zone { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 32px; margin: 14px 22px 6px; }
+.find { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 11px 22px 12px 19px; border-top: 1px solid var(--faint); border-left: 3px solid transparent; text-decoration: none; }
+.find > .soft, .find > .fits { grid-column: 1 / -1; }
+.find .name { font-weight: 620; line-height: 1.35; }
+.find .when { padding-top: 3px; }
+.find:hover { color: inherit; background: var(--raised); }
+.find[aria-current] { border-left-color: var(--accent); background: var(--raised); }
+.find:focus-visible { outline-offset: -2px; }
+.fits { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; font-size: 13.5px; }
+.fits:empty { display: none; }
+.gaps { color: var(--accent); }
+.term { display: inline-block; padding: 1px 7px; border: 1px solid var(--hair); color: var(--soft); font-size: 13px; }
+.detail { padding: 22px 28px; }
+.detail > * + * { margin-top: 18px; }
+.detail > .back + * { margin-top: 0; }
+.offer { display: grid; gap: 8px; }
+.offer h2 { font-size: 26px; letter-spacing: -.03em; }
+.offer .acts { margin-top: 6px; }
+.offer .acts a { margin-left: 6px; font-size: 14px; }
+.back { display: none; }
+.shares p { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.start { max-width: 60ch; padding-top: 12vh; }
+.start .acts { margin-top: 20px; }
+
+/* The match in one figure */
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.dial { position: relative; display: inline-grid; place-items: center; flex: none; width: 38px; height: 38px; }
+.dial svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.dial circle { fill: none; stroke-width: 3; }
+.dial .all { stroke: var(--hair); }
+.dial .shown { stroke: var(--ink); }
+.dial b { font: var(--mono); font-size: 13px; letter-spacing: 0; }
+.dial.large { width: 72px; height: 72px; }
+.dial.large b { font: 750 25px/1 Inter, system-ui, sans-serif; letter-spacing: -.03em; }
+.find .dial { grid-column: 2; grid-row: 3; justify-self: end; align-self: center; }
+.find:has(.dial) > .fits { grid-column: 1; }
+.offer:has(.dial) { grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; }
+.offer .dial { grid-row: 1 / 3; }
+.offer:has(.dial) .acts { grid-column: 1 / -1; }
+.summed { align-items: center; }
+.summed h2 { margin-right: auto; }
+
+/* A match at a glance */
+.glance { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; }
+.strip { display: inline-flex; gap: 3px; }
+.strip i { width: 10px; height: 14px; border: 1.25px solid var(--ink); }
+.strip i.yes { background: var(--ink); }
+.strip i.partly { background: linear-gradient(0deg, var(--ink) 50%, transparent 50%); }
+.strip i.no { border: 1.25px dashed var(--accent); }
+.strip i.first { margin-left: 7px; }
+
+/* The match as a wiring plan */
+.plan { container-type: inline-size; }
+.colhead + .plan { margin-top: 14px; }
+.verdict { display: grid; gap: 7px; }
+.verdict > div { display: grid; grid-template-columns: 84px 1fr; gap: 10px; align-items: baseline; }
+.wiring { display: grid; grid-template-columns: minmax(0, 11fr) minmax(56px, 4fr) minmax(0, 12fr); }
+.wiring h3.cap { min-height: 26px; }
+.wiring ul + h3 { margin-top: 16px; }
+.wiring li + li { margin-top: 5px; }
+.wires { width: 100%; height: 100%; overflow: visible; }
+.wire { fill: none; stroke: var(--line); stroke-width: 1.25; opacity: .8; }
+.wire.partly { stroke-dasharray: 5 4; }
+.lit .wire { opacity: .22; }
+.lit .wire.on { stroke: var(--accent); stroke-width: 2; opacity: 1; }
+button.ask, button.work { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; align-items: center; width: 100%; padding: 7px 12px; border-color: var(--hair); text-align: left; letter-spacing: 0; text-transform: none; }
+button.ask, button.work, .ask .name, .work .name { font: 500 14.5px/1.35 Inter, system-ui, sans-serif; color: var(--ink); }
+button.ask { padding-right: 0; border-right: 0; }
+button.work { border-left: 0; }
+.ask .by, .work .by { display: none; font-size: 13px; color: var(--soft); }
+.ask .state { flex-direction: row-reverse; margin-right: -6px; }
+.ask .state::before { background-color: var(--ground); }
+.ask .state.yes::before { background-color: currentColor; }
+.ask .state.yes .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.work .name { font-weight: 620; }
+/* The text after the stroke is what a screen reader says: nothing. */
+.work.leads .name::before, .lead::before { content: "★ " / ""; color: var(--accent); }
+.work .about { grid-column: 1 / -1; overflow: hidden; color: var(--soft); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.work::before { content: ""; position: absolute; left: -5px; top: calc(50% - 5px); width: 10px; height: 10px; border: 1.5px solid var(--line); background: var(--ground); }
+button.ask:hover:not(:disabled), button.work:hover:not(:disabled) { color: var(--ink); background: var(--raised); }
+.plan button.on { border-color: var(--accent); }
+.plan button[aria-pressed="true"] { color: var(--ink); background: var(--raised); border-color: var(--accent); }
+.work.on::before { border-color: var(--accent); background: var(--accent); }
+.tag { display: inline-block; margin-left: 8px; font: var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
+.tag.decides { color: var(--accent); }
+
+/* The match in words. Its height is fixed, so that choosing never moves the drawing. */
+.readout { position: sticky; top: -22px; z-index: 2; display: grid; align-content: start; gap: 10px; height: 216px; margin-bottom: 16px; padding: 14px 18px; border: 1px solid var(--line); background: var(--ground); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.readout.chosen { border-color: var(--accent); }
+.readout h3 .state { margin-left: 8px; }
+.readout .colhead button { margin: -7px -8px -7px 0; }
+.sides { display: grid; grid-template-columns: 1fr 2fr; gap: 22px; font-size: 14.5px; }
+.sides > div { display: grid; gap: 8px; align-content: start; }
+.missing { color: var(--accent); }
+@container (max-width: 560px) {
+  .wiring { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .wires { display: none; }
+  button.ask { padding-right: 12px; border-right: 1px solid var(--hair); }
+  button.work { border-left: 1px solid var(--hair); }
+  .ask .state { margin-right: 0; }
+  .work::before { display: none; }
+  .ask .by, .work .by { display: block; grid-column: 1; grid-row: 2; }
+  .work .by { grid-row: auto; }
+  .ask .state { grid-row: 1 / 3; grid-column: 2; }
+  .sides { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .readout { height: min(260px, 40dvh); }
+  .verdict > div { grid-template-columns: 70px 1fr; }
+}
+
+/* What to look for, in the drawer */
+.search, .search form { display: grid; gap: 14px; }
+.search > * + * { padding-top: 16px; border-top: 1px solid var(--hair); }
+.search textarea { font-size: 14.5px; }
+.check { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.boards li { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 12px; align-items: center; border-top: 1px solid var(--faint); }
+
+@media (max-width: 1000px) {
+  body.at-find main { padding: 24px 14px 90px; }
+  .finder { display: block; height: auto; }
+  .finder:not(.one) .detail { display: none; }
+  /* The offer has the page, which keeps its name for a screen reader. */
+  .finder.one .shelf > :not(header), .finder.one .shelf > header > :not(h1) { display: none; }
+  .finder.one .shelf { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .shelf { border: 0; }
+  .list, .detail { overflow: visible; }
+  .detail { padding: 14px 12px; }
+  .back { display: inline-block; }
+  .detail > .back + * { margin-top: 14px; }
+  .finder kbd { display: none; }
+  .readout { top: var(--edge); }
+}

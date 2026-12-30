@@ -1,12 +1,12 @@
 // The conversation: what was said and done about this offer, and the composer.
 import { command } from './api.js';
 import { $, announce, button, count, h, mark } from './dom.js';
+import { COVERED } from './match.js';
 import { prose } from './prose.js';
 
 const MOST_DECISIVE = 3;
 const NEAR_THE_END = 80;
-const COVERED = { yes: 'Covered', partly: 'Partly', no: 'Gap' };
-const HALTED = {
+export const HALTED = {
   stopped: () => 'You stopped Claude here. What was written stays.',
   signed_out: () =>
     'Claude is not signed in on this computer. Run “claude” in a terminal, sign in, and try again.',
@@ -176,7 +176,7 @@ export function createChat(offer, turnTo) {
                 onclick: () => toggle(r),
               },
               mark(r.decisive ? '✓' : i + 1, r.decisive),
-              h('q', {}, r.quote),
+              h('span', {}, h('strong', {}, r.area), h('q', {}, r.quote)),
               h(`span.state.${r.coverage}`, {}, COVERED[r.coverage]),
             ),
           ),

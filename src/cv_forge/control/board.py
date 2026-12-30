@@ -24,12 +24,8 @@ from cv_forge.control.conversation import (
 )
 from cv_forge.control.files import ApprovedFiles
 from cv_forge.control.links import Link
-from cv_forge.control.offer import (
-    MOST_DECISIVE,
-    Offer,
-    Requirement,
-    is_quoted,
-)
+from cv_forge.control.match import in_order, misreadings
+from cv_forge.control.offer import MOST_DECISIVE, Offer, Requirement
 from cv_forge.control.press import Outcome, Press, Unprintable
 from cv_forge.control.store import Approval, Desk, Revision, Store
 from cv_forge.control.tailored import (
@@ -88,18 +84,38 @@ class Board:
 
     # --- Offers ---
 
-    def add_offer(self, text: str, url: str = "") -> Desk:
+    def add_offer(
+        self,
+        text: str,
+        url: str = "",
+        *,
+        company: str = "",
+        title: str = "",
+        place: str = "",
+        requirements: tuple[Requirement, ...] = (),
+    ) -> Desk:
+        """Put an offer on the board: pasted, or found and perhaps read already."""
         if not text.strip():
             raise Refused("Paste the text of the offer first.")
         if url and not url.startswith(("https://", "http://")):
             raise Refused("The link must start with https://")
         now = self._now()
-        offer = Offer(id=secrets.token_hex(4), text=text.strip(), url=url, added_at=now)
-        desk = Desk(offer=offer)
+        offer = Offer(
+            id=secrets.token_hex(4),
+            text=text.strip(),
+            url=url,
+            added_at=now,
+            company=company,
+            title=title,
+            place=place,
+        )
+        desk = Desk(offer=offer, requirements=requirements)
         with self._store.together():
             self._store.save_desk(desk)
             start = public_cv(self.catalogue)
             self._store.add_revision(offer.id, start, Author.YOU, now, parent=None)
+            if requirements:
+                self._store.add_message(offer.id, ReadTheOffer())
         self._changed()
         return desk
 
@@ -115,7 +131,7 @@ class Board:
         """Keep what the offer asks for. Each quote must be its own words."""
         desk = self.desk(desk_id)
         if wrong := [
-            *self._misread(desk.offer, requirements),
+            *misreadings(desk.offer.text, requirements, self.catalogue),
             *_lost(desk, requirements),
         ]:
             raise Refused("; ".join(wrong))
@@ -123,26 +139,13 @@ class Board:
         read = desk.model_copy(
             update={
                 "offer": desk.offer.model_copy(update=naming),
-                "requirements": requirements,
+                "requirements": in_order(requirements),
             }
         )
         with self._store.together():
             self._store.save_desk(read)
             self._store.add_message(desk_id, ReadTheOffer())
         self._changed()
-
-    def _misread(
-        self, offer: Offer, requirements: tuple[Requirement, ...]
-    ) -> Iterable[str]:
-        quotes = [requirement.quote for requirement in requirements]
-        for requirement in requirements:
-            if not is_quoted(requirement.quote, offer.text):
-                yield f'the offer does not say "{requirement.quote}"'
-            if quotes.count(requirement.quote) > 1:
-                yield f'"{requirement.quote}" is listed twice'
-            for source in requirement.evidence:
-                if self.catalogue.saying(source) is None:
-                    yield f'the CV data has no statement or fact "{source}"'
 
     def decide(self, desk_id: str, quotes: tuple[str, ...]) -> None:
         """Mark the requirements that decide the job."""

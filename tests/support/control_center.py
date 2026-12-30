@@ -8,9 +8,10 @@ from pathlib import Path
 
 from cv_forge.control.agent.port import Ending, Event, Order
 from cv_forge.control.catalogue import Catalogue
+from cv_forge.control.finder.sources import Source, UnreadableError
 from cv_forge.control.launch import assemble
 from cv_forge.control.links import Link, NotSeenYetError, PublishingError, Site
-from cv_forge.control.offer import Coverage, Requirement
+from cv_forge.control.offer import Coverage, Need, Requirement
 from cv_forge.control.web.app import ControlCenter
 from cv_forge.models.resume import Resume
 from cv_forge.typeset.two_page import (
@@ -26,9 +27,15 @@ OFFER = (
     "Acme seeks an engineer.\nYou know Python and\nhave built rankers. Cobol a plus."
 )
 PYTHON = Requirement(
-    quote="know Python", coverage=Coverage.PARTLY, evidence=("work-b",)
+    quote="know Python",
+    area="Python",
+    coverage=Coverage.PARTLY,
+    evidence=("work-b",),
+    missing="No year is given",
 )
-COBOL = Requirement(quote="Cobol a plus", coverage=Coverage.NO)
+COBOL = Requirement(
+    quote="Cobol a plus", area="Cobol", need=Need.PLUS, coverage=Coverage.NO
+)
 # Words that make the stand-in press fail the way the real one can.
 TOO_LONG = "far too long"
 NO_PROGRAM = "no program"
@@ -108,6 +115,22 @@ class RecordingPublisher:
             raise PublishingError(self.fails_with)
 
 
+class StandInBoards:
+    """Boards that answer with what a test put there, and count the asking."""
+
+    def __init__(self, **answers: bytes | str) -> None:
+        # By the token of the board. Words are the reason why it cannot be read.
+        self.answers = answers
+        self.asked: list[str] = []
+
+    async def fetch(self, source: Source) -> bytes:
+        self.asked.append(source.token)
+        answer = self.answers.get(source.token, "it has no board under this name")
+        if isinstance(answer, str):
+            raise UnreadableError(answer)
+        return answer
+
+
 def typeset_without_a_program(content: Content, layout: Layout) -> Typeset:
     """What the press would make, told apart by its content."""
     said = str(content)
@@ -123,7 +146,12 @@ def control_center(
     home: Path,
     *scripts: Script,
     publisher: RecordingPublisher | None = None,
+    boards: StandInBoards | None = None,
 ) -> ControlCenter:
     return assemble(
-        home, catalogue(), ScriptedAgent(*scripts), publisher or RecordingPublisher()
+        home,
+        catalogue(),
+        ScriptedAgent(*scripts),
+        publisher or RecordingPublisher(),
+        boards or StandInBoards(),
     )

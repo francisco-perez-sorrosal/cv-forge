@@ -38,6 +38,17 @@ export const count = (number, one, many) => `${number} ${number === 1 ? one : ma
 
 export const day = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
 
+// How long ago, in the largest unit that says something. A day has no hour.
+const UNITS = [['year', 365 * 86400], ['month', 30 * 86400], ['week', 7 * 86400], ['day', 86400], ['hour', 3600], ['minute', 60]];
+const spoken = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+export function ago(iso) {
+  const isDay = iso.length === 10;
+  const from = isDay ? new Date().setHours(0, 0, 0, 0) : Date.now();
+  const seconds = Math.max(0, (from - new Date(isDay ? `${iso}T00:00` : iso)) / 1000);
+  const [unit, length] = UNITS.find(([, size]) => seconds >= size) ?? UNITS.at(isDay ? -3 : -1);
+  return spoken.format(-Math.round(seconds / length), unit);
+}
+
 // Link to an address that came with an offer, if it is a web address at all.
 export const outside = (url, label) =>
   /^https?:\/\//.test(url) && h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, label);

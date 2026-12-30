@@ -1009,7 +1009,7 @@ def _cmd_control(args: argparse.Namespace) -> int:
         return 2
     try:
         launch.run(
-            Catalogue(snapshot.resume, public),
+            Catalogue(snapshot.resume, public, snapshot.semantics),
             port=args.port or launch.DEFAULT_PORT,
             model=args.model,
             open_browser=not args.no_open,

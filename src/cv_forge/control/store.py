@@ -1,4 +1,4 @@
-"""Offers, drafts and conversations on disk, in one SQLite file.
+"""Offers, drafts, conversations and finds on disk, in one SQLite file.
 
 The only module that speaks SQL. Versions of a CV and messages are only ever
 added: undoing moves a pointer, so nothing a person wrote is lost.
@@ -12,27 +12,37 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
+from pydantic import BaseModel
+
 from cv_forge.control.conversation import MESSAGE, Author, Message
+from cv_forge.control.finder.find import Find
 from cv_forge.control.links import Link
 from cv_forge.control.offer import Frozen, Offer, Requirement
 from cv_forge.control.tailored import TailoredCv
 
-SCHEMA_VERSION = 1
-_SCHEMA = """
-CREATE TABLE desks (id TEXT PRIMARY KEY, desk TEXT NOT NULL);
-CREATE TABLE revisions (
-    desk TEXT NOT NULL REFERENCES desks (id) ON DELETE CASCADE,
-    number INTEGER NOT NULL,
-    revision TEXT NOT NULL,
-    PRIMARY KEY (desk, number)
-);
-CREATE TABLE messages (
-    desk TEXT NOT NULL REFERENCES desks (id) ON DELETE CASCADE,
-    number INTEGER NOT NULL,
-    message TEXT NOT NULL,
-    PRIMARY KEY (desk, number)
-);
-"""
+# What each version of the file adds to the one before.
+_STEPS = (
+    """
+    CREATE TABLE desks (id TEXT PRIMARY KEY, desk TEXT NOT NULL);
+    CREATE TABLE revisions (
+        desk TEXT NOT NULL REFERENCES desks (id) ON DELETE CASCADE,
+        number INTEGER NOT NULL,
+        revision TEXT NOT NULL,
+        PRIMARY KEY (desk, number)
+    );
+    CREATE TABLE messages (
+        desk TEXT NOT NULL REFERENCES desks (id) ON DELETE CASCADE,
+        number INTEGER NOT NULL,
+        message TEXT NOT NULL,
+        PRIMARY KEY (desk, number)
+    );
+    """,
+    """
+    CREATE TABLE finds (id TEXT PRIMARY KEY, find TEXT NOT NULL);
+    CREATE TABLE notes (name TEXT PRIMARY KEY, note TEXT NOT NULL);
+    """,
+)
+SCHEMA_VERSION = len(_STEPS)
 
 
 class Revision(Frozen):
@@ -160,19 +170,51 @@ class Store:
             (desk_id, number, MESSAGE.dump_json(message).decode()),
         )
 
+    # --- What the finder brought ---
+
+    def finds(self) -> list[Find]:
+        rows = self._db.execute("SELECT find FROM finds")
+        return [Find.model_validate_json(find) for (find,) in rows]
+
+    def save_find(self, find: Find) -> None:
+        self._db.execute(
+            "INSERT INTO finds (id, find) VALUES (?, ?) "
+            "ON CONFLICT (id) DO UPDATE SET find = excluded.find",
+            (find.posting.id, find.model_dump_json()),
+        )
+
+    def drop_find(self, find_id: str) -> None:
+        self._db.execute("DELETE FROM finds WHERE id = ?", (find_id,))
+
+    def note[Note: BaseModel](self, kind: type[Note]) -> Note | None:
+        """The one value of *kind* there is, such as what to look for."""
+        query = "SELECT note FROM notes WHERE name = ?"
+        row = self._db.execute(query, (kind.__name__,)).fetchone()
+        return kind.model_validate_json(row[0]) if row else None
+
+    def save_note(self, note: BaseModel) -> None:
+        self._db.execute(
+            "INSERT INTO notes (name, note) VALUES (?, ?) "
+            "ON CONFLICT (name) DO UPDATE SET note = excluded.note",
+            (type(note).__name__, note.model_dump_json()),
+        )
+
     def _next(self, table: str, desk_id: str) -> int:
         query = f"SELECT coalesce(max(number), 0) + 1 FROM {table} WHERE desk = ?"
         return self._db.execute(query, (desk_id,)).fetchone()[0]
 
     def _prepare(self) -> None:
+        """Make the file, or bring an older one up to date and lose nothing."""
         (found,) = self._db.execute("PRAGMA user_version").fetchone()
-        if found == 0:
-            with self.together():
-                for statement in filter(str.strip, _SCHEMA.split(";")):
-                    self._db.execute(statement)
-                self._db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
-        elif found != SCHEMA_VERSION:
+        if found > SCHEMA_VERSION:
             raise RuntimeError(
                 f"the control center's data is version {found}; this program "
                 f"reads version {SCHEMA_VERSION}"
             )
+        if found == SCHEMA_VERSION:
+            return
+        with self.together():
+            for step in _STEPS[found:]:
+                for statement in filter(str.strip, step.split(";")):
+                    self._db.execute(statement)
+            self._db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")

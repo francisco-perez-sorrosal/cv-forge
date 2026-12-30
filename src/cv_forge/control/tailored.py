@@ -111,6 +111,16 @@ def public_cv(catalogue: Catalogue) -> TailoredCv:
     )
 
 
+def prints(cv: TailoredCv, source: str, catalogue: Catalogue) -> bool:
+    """Whether *cv* says what the statement or fact *source* says."""
+    if line := catalogue.skill_lines.get(source):
+        printed = {word for shown in cv.skills for word in shown.keywords}
+        return not printed.isdisjoint(line.keywords)
+    cited = {i for sentence in cv.summary for i in sentence.cites}
+    lists = (cv.picks, cited, cv.patents, cv.publications, cv.education)
+    return any(source in listed for listed in lists)
+
+
 class Edit(Frozen):
     """The parts of a CV to replace. A part left out stays as it is."""
 

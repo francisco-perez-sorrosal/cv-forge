@@ -33,9 +33,9 @@ function row(offer, index) {
   );
 }
 
-export function cover({ offers }) {
+export function cover({ offers, to_decide: toDecide }) {
   const open = standing(offers, 'reading', 'tailoring', 'approved');
-  if (!offers.length) return welcome();
+  if (!offers.length) return welcome(toDecide);
   const steps = [
     ['Being read', standing(offers, 'reading').length],
     ['Being tailored', standing(offers, 'tailoring').length],
@@ -56,7 +56,13 @@ export function cover({ offers }) {
     h(
       'section',
       {},
-      button('Add an offer', () => go('offers'), { id: 'add', kind: open.length ? '' : 'go' }),
+      toDecide > 0 && h('p.note', {}, waitingToDecide(toDecide)),
+      h(
+        'div.acts',
+        {},
+        button('Find offers', () => go('find'), { id: 'find', kind: open.length ? '' : 'go' }),
+        button('Add one you have', () => go('offers'), { id: 'add' }),
+      ),
     ),
     h(
       'section',
@@ -71,7 +77,10 @@ export function cover({ offers }) {
   );
 }
 
-function welcome() {
+const waitingToDecide = (number) =>
+  `Claude read ${count(number, 'offer that waits', 'offers that wait')} for you to decide.`;
+
+function welcome(toDecide) {
   return h(
     'div.cover',
     {},
@@ -79,9 +88,15 @@ function welcome() {
     h(
       'p.note',
       {},
-      'Paste a job offer. Claude reads it, you say what decides it, and together you shape a two-page CV from what your CV data already says.',
+      'Find a job offer or paste one. Claude reads it, you say what decides it, and together you shape a two-page CV from what your CV data already says.',
     ),
-    h('section', {}, addForm()),
+    h(
+      'section',
+      {},
+      toDecide > 0 && h('p.note', {}, waitingToDecide(toDecide)),
+      button('Find offers', () => go('find'), { id: 'find', kind: 'go' }),
+    ),
+    h('section', {}, h('h2', {}, 'Or add one you have'), addForm()),
   );
 }
 

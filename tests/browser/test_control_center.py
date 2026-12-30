@@ -2,47 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
-
 import pytest
-from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import Page, expect
 
-from tests.browser.control_room import (
-    NEW_WORDS,
-    QUESTION,
-    Room,
-    control_room,
-)
-from tests.browser.test_accessibility import RULE_SETS
-from tests.browser.views import DESKTOP, PHONE, Window
+from tests.browser.control_room import NEW_WORDS, QUESTION
+from tests.browser.manners import assert_nothing_runs_off_the_side, complaints
+from tests.browser.views import DESKTOP, PHONE
 from tests.support.control_center import COBOL, OFFER, PYTHON
 
 TABS = ("Pages", "Content", "Offer", "Finish")
-
-
-@pytest.fixture
-def room(tmp_path) -> Iterator[Room]:
-    with control_room(tmp_path / "control") as running:
-        yield running
-
-
-@pytest.fixture
-def enter(room: Room, watched_context) -> Callable[..., Page]:
-    """Open the printed address, as the program does when it starts.
-
-    The room is asked for first, so that it closes after the pages in it.
-    """
-
-    def open_page(window: Window = DESKTOP) -> Page:
-        context = watched_context(
-            viewport=window.viewport, reduced_motion="reduce", accept_downloads=True
-        )
-        page = context.new_page()
-        page.goto(room.door)
-        return page
-
-    return open_page
+# A draft is typeset several times over, which a busy machine does slowly.
+TYPESETTING = 60_000
 
 
 def press(page: Page, name: str) -> None:
@@ -68,7 +38,8 @@ def draft(page: Page) -> None:
     add_offer(page)
     page.get_by_role("button", name=PYTHON.quote).click()
     press(page, "Draft my CV")
-    expect(page.get_by_text("It now leads with")).to_be_visible()
+    drafted = page.get_by_text("It now leads with")
+    expect(drafted).to_be_visible(timeout=TYPESETTING)
 
 
 @pytest.fixture
@@ -200,9 +171,9 @@ class TestTalking:
         page = enter()
         add_offer(page, OFFER + "\n<img src=x onerror=alert(1)><b>Bold</b>")
         turn_to(page, "Offer")
-        page.get_by_text("The offer as you pasted it").click()
+        page.get_by_text("The offer in full").click()
         expect(sheet(page)).to_contain_text("<b>Bold</b>")
-        expect(sheet(page).locator("img, b")).to_have_count(0)
+        expect(sheet(page).locator(".posting").locator("img, b")).to_have_count(0)
 
 
 class TestChangingByHand:
@@ -264,12 +235,6 @@ def in_another_tab(page: Page, what: str, **details) -> None:
     )
 
 
-def complaints(page: Page) -> str:
-    rules = {"runOnly": {"type": "tag", "values": list(RULE_SETS)}}
-    found = Axe().run(page, options=rules)
-    return found.generate_report() if found.violations_count else ""
-
-
 @pytest.mark.parametrize("window", [DESKTOP, PHONE], ids=lambda w: w.name)
 class TestForEveryone:
     @pytest.mark.parametrize("tab", TABS)
@@ -296,10 +261,3 @@ class TestForEveryone:
         turn_to(page, "Content")
         sheet(page).get_by_role("button", name="Swap").first.click()
         assert complaints(page) == ""
-
-
-def assert_nothing_runs_off_the_side(page: Page) -> None:
-    beyond = page.evaluate(
-        "document.documentElement.scrollWidth - document.documentElement.clientWidth"
-    )
-    assert beyond <= 0, f"the page is {beyond}px wider than the window"

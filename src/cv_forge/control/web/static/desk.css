@@ -32,7 +32,8 @@ body.at-desk main { max-width: none; padding: calc(var(--edge) + 1px); }
 .did details li { padding-left: 11px; border-left: 2px solid var(--hair); }
 .working::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 10px; border-radius: 50%; background: var(--accent); }
 button.point { display: grid; grid-template-columns: 30px 1fr auto; gap: 12px; align-items: center; width: 100%; padding: 9px 6px; border: 0; border-top: 1px solid var(--faint); background: none; text-align: left; }
-button.point q { font: 14.5px/1.4 Inter, sans-serif; letter-spacing: 0; text-transform: none; color: var(--ink); }
+button.point strong, button.point q { display: block; font: 620 14.5px/1.4 Inter, sans-serif; letter-spacing: 0; text-transform: none; color: var(--ink); }
+button.point q { font-weight: 400; font-size: 14px; color: var(--soft); }
 button.point:hover:not(:disabled), button.point[aria-pressed="true"] { background: var(--raised); color: var(--ink); }
 button.point .state { color: var(--soft); }
 button.point .state.no { color: var(--accent); }

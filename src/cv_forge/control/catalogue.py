@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 
 from cv_forge.models.resume import Project, Resume, WorkEntry
+from cv_forge.models.semantics import SemanticOverlay
 from cv_forge.models.two_page import ProjectPick, TwoPageSpec
 from cv_forge.render.sentences import sentences_of
 from cv_forge.render.two_page.content import statements_of
@@ -43,6 +44,16 @@ class Fact:
 
 
 @dataclass(frozen=True, slots=True)
+class SkillsLine:
+    """Skills the resume lists under one label."""
+
+    id: str
+    label: str
+    group: str
+    keywords: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class Role:
     id: str
     title: str
@@ -58,6 +69,8 @@ class Catalogue:
 
     resume: Resume
     public: TwoPageSpec
+    # What each entry is about, for showing. No rule rests on it.
+    overlay: SemanticOverlay = field(default_factory=SemanticOverlay)
     statements: Mapping[str, Statement] = field(init=False)
     facts: Mapping[str, Fact] = field(init=False)
     roles: Mapping[str, Role] = field(init=False)
@@ -97,6 +110,11 @@ class Catalogue:
         """Names a line of skills may carry: a label is wording too."""
         own = {line.name for group in self.resume.skills for line in group.skills}
         return frozenset(own | {line.label for line in self.public.skills})
+
+    @cached_property
+    def skill_lines(self) -> Mapping[str, SkillsLine]:
+        """The lists of skills, each under the id of the fact that states it."""
+        return {line.id: line for line in _skill_lines(self.resume)}
 
     @cached_property
     def papers(self) -> Mapping[str, str]:
@@ -216,3 +234,17 @@ def _facts(resume: Resume, public: TwoPageSpec) -> Iterator[Fact]:
     for patent in resume.patents:
         said = (patent.title, patent.number, patent.status.value, patent.date)
         yield Fact(patent.id, ", ".join(filter(None, said)))
+    for line in _skill_lines(resume):
+        yield Fact(line.id, f"{line.label}: {', '.join(line.keywords)}")
+
+
+def _skill_lines(resume: Resume) -> Iterator[SkillsLine]:
+    for group in resume.skills:
+        for line in group.skills:
+            if line.keywords:
+                yield SkillsLine(
+                    id=f"skills#{_digest(f'{group.name}/{line.name}')}",
+                    label=line.name,
+                    group=group.name,
+                    keywords=tuple(line.keywords),
+                )

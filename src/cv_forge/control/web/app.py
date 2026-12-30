@@ -26,6 +26,8 @@ from starlette.staticfiles import StaticFiles
 
 from cv_forge.control.bell import Bell
 from cv_forge.control.board import Board, Refused
+from cv_forge.control.finder.finder import Finder
+from cv_forge.control.finder.view import Wanted, find_view, finds_view, search_view
 from cv_forge.control.publishing import Publishing
 from cv_forge.control.turns import Turns
 from cv_forge.control.view import (
@@ -36,6 +38,12 @@ from cv_forge.control.view import (
     turn_view,
 )
 from cv_forge.control.web.commands import COMMAND, AddOffer, carry_out
+from cv_forge.control.web.finder_commands import (
+    FIND_COMMAND,
+    FINDER_COMMAND,
+    carry_out_for_all,
+    carry_out_on,
+)
 from cv_forge.control.web.guard import Guard
 
 STATIC = Path(__file__).parent / "static"
@@ -51,6 +59,7 @@ class ControlCenter:
     board: Board
     turns: Turns
     publishing: Publishing
+    finder: Finder
     bell: Bell
 
 
@@ -59,7 +68,9 @@ def create_app(center: ControlCenter, *, key: str, hosts: frozenset[str]) -> Sta
 
     @asynccontextmanager
     async def lifespan(_: Starlette) -> AsyncIterator[None]:
+        center.finder.lookout.start()
         yield
+        await center.finder.close()
         await center.turns.close()
         await center.publishing.close()
 
@@ -71,6 +82,9 @@ def create_app(center: ControlCenter, *, key: str, hosts: frozenset[str]) -> Sta
             Route("/api/offers", web.add_offer, methods=["POST"]),
             Route("/api/offers/{desk}", web.command, methods=["POST"]),
             Route("/api/offers/{desk}/files/{folder}/{kind}", web.file),
+            Route("/api/finds", web.finder_command, methods=["POST"]),
+            Route("/api/finds/{find:path}", web.find),
+            Route("/api/finds/{find:path}", web.find_command, methods=["POST"]),
             Route("/api/proofs/{digest}/{number:int}", web.proof_page),
             Mount("/static", StaticFiles(directory=STATIC)),
         ],
@@ -109,6 +123,20 @@ class _Web:
         )
         return JSONResponse({"done": True})
 
+    async def find(self, request: Request) -> Response:
+        view = find_view(self._center.finder, request.path_params["find"])
+        return JSONResponse(view, headers=_FRESH)
+
+    async def find_command(self, request: Request) -> Response:
+        command = FIND_COMMAND.validate_json(await request.body())
+        finder = self._center.finder
+        return JSONResponse(carry_out_on(command, request.path_params["find"], finder))
+
+    async def finder_command(self, request: Request) -> Response:
+        command = FINDER_COMMAND.validate_json(await request.body())
+        await carry_out_for_all(command, self._center.finder)
+        return JSONResponse({"done": True})
+
     async def file(self, request: Request) -> Response:
         """A file of an approved version, under a name fit to be sent."""
         asked = request.path_params
@@ -135,22 +163,32 @@ class _Web:
         return Response(picture, media_type="image/png", headers=_FOREVER)
 
     async def events(self, request: Request) -> Response:
-        desk_id = request.query_params.get("desk")
+        asked = dict(request.query_params)
+        desk_id = asked.pop("desk", None)
         if desk_id is not None:
             self._board.desk(desk_id)
-        return EventSourceResponse(self._stream(desk_id), ping=SECONDS_BETWEEN_PINGS)
+        is_finding = asked.pop("sheet", None) == "find"
+        wanted = Wanted.model_validate_strings(asked) if is_finding else None
+        stream = self._stream(desk_id, wanted)
+        return EventSourceResponse(stream, ping=SECONDS_BETWEEN_PINGS)
 
-    async def _stream(self, desk_id: str | None) -> AsyncIterator[dict[str, str]]:
+    async def _stream(
+        self, desk_id: str | None, wanted: Wanted | None = None
+    ) -> AsyncIterator[dict[str, str]]:
         sent: dict[str, str] = {}
-        seen: tuple[int, int] | None = None
+        seen: tuple[int, ...] | None = None
         with self._center.bell.watching() as rung:
             while not self._center.bell.is_closed:
                 rung.clear()
                 parts: dict[str, Callable[[], Json | None]] = {}
-                version = (self._board.version, self._center.turns.version)
+                version = (
+                    self._board.version,
+                    self._center.turns.version,
+                    self._center.finder.version,
+                )
                 if seen != version:
                     seen = version
-                    parts |= self._views(desk_id)
+                    parts |= self._views(desk_id, wanted)
                 if desk_id is not None:
                     running = self._center.turns.running(desk_id)
                     parts["turn"] = lambda running=running: turn_view(running)
@@ -162,9 +200,16 @@ class _Web:
                 await rung.wait()
                 await asyncio.sleep(SECONDS_TO_GATHER)
 
-    def _views(self, desk_id: str | None) -> dict[str, Callable[[], Json | None]]:
+    def _views(
+        self, desk_id: str | None, wanted: Wanted | None
+    ) -> dict[str, Callable[[], Json | None]]:
         center = self._center
-        views = {"overview": lambda: overview_view(center.board, center.turns)}
+        views = {
+            "overview": lambda: overview_view(center.board, center.turns, center.finder)
+        }
+        if wanted is not None:
+            views["search"] = lambda: search_view(center.finder)
+            views["finds"] = lambda: finds_view(center.finder, wanted)
         if desk_id is not None:
             views["desk"] = lambda: desk_view(
                 center.board, center.turns, center.publishing, desk_id

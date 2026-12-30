@@ -23,6 +23,16 @@ async function post(path, body) {
 export const addOffer = (text, url) => post('/api/offers', { text, url });
 export const command = (offer, what, details = {}) => post(`/api/offers/${offer}`, { do: what, ...details });
 
+export const finderCommand = (what, details = {}) => post('/api/finds', { do: what, ...details });
+export const findCommand = (id, what, details = {}) =>
+  post(`/api/finds/${encodeURIComponent(id)}`, { do: what, ...details });
+
+// One offer that was found, in full; null when it is gone.
+export async function findOffer(id) {
+  const answer = await fetch(`/api/finds/${encodeURIComponent(id)}`);
+  return answer.ok ? answer.json() : null;
+}
+
 export async function catalogue() {
   const answer = await fetch('/api/catalogue');
   if (!answer.ok) throw new Error(await answer.text());
@@ -31,9 +41,9 @@ export async function catalogue() {
 
 let stream;
 let resume;
-// Follow one offer, or none. `hear` gets the name of a part and what it is now.
-export function follow(offer, hear) {
-  resume = () => open(offer, hear);
+// Follow what `query` names. `hear` gets the name of a part and what it is now.
+export function follow(query, hear) {
+  resume = () => open(query, hear);
   if (!document.hidden) resume();
 }
 
@@ -43,10 +53,10 @@ document.addEventListener('visibilitychange', () => {
   else resume?.();
 });
 
-function open(offer, hear) {
+function open(query, hear) {
   stream?.close();
-  stream = new EventSource(offer ? `/api/events?desk=${encodeURIComponent(offer)}` : '/api/events');
-  for (const part of ['overview', 'desk', 'turn']) {
+  stream = new EventSource(`/api/events?${query}`);
+  for (const part of ['overview', 'desk', 'turn', 'search', 'finds']) {
     stream.addEventListener(part, (event) => hear(part, JSON.parse(event.data)));
   }
   stream.onopen = () => document.body.classList.remove('cut-off');

@@ -15,19 +15,33 @@ import uvicorn
 from cv_forge.control.agent.port import Ending, Event, Order, Using, Writing, Wrote
 from cv_forge.control.agent.prompt import READ_THE_OFFER
 from cv_forge.control.conversation import Halt
+from cv_forge.control.finder.find import Search
+from cv_forge.control.finder.sources import Source
 from cv_forge.control.launch import ControlServer, assemble
 from cv_forge.control.web.app import create_app
 from tests.support.control_center import (
     COBOL,
     PYTHON,
     RecordingPublisher,
+    StandInBoards,
     catalogue,
 )
+from tests.support.job_boards import TEXT, ashby, ashby_job
 
 KEY = "browser-key"
 NEW_WORDS = "Builds rankers and tools."
 QUESTION = "Which of these decide the job?"
 DRAFTED = "It now leads with **rankers**.\n\n- Cobol stays open."
+
+
+ACME = Source(vendor="ashby", token="acme", company="Acme")
+TITLES = ("Agent Engineer", "Ranking Engineer", "Search Engineer")
+
+
+def posting(title: str) -> dict:
+    # Markup in an offer is text like any other.
+    text = f"{TEXT}\n<img src=x onerror=document.title='run'>"
+    return ashby_job(title.split()[0].lower(), title=title, descriptionPlain=text)
 
 
 @dataclass(frozen=True)
@@ -52,8 +66,10 @@ class ObligingAgent:
             reply = await tool.run(tool.arguments.model_validate(arguments))
             assert not reply.is_refusal, reply.text
 
-        if READ_THE_OFFER in order.message:
-            asks = [r.model_dump(mode="json") for r in (PYTHON, COBOL)]
+        asks = [r.model_dump(mode="json") for r in (PYTHON, COBOL)]
+        if list(tools) == ["read_offer"]:
+            await use("read_offer", requirements=asks)
+        elif READ_THE_OFFER in order.message:
             await use(
                 "read_offer",
                 company="Acme",
@@ -91,7 +107,14 @@ def control_room(home: Path) -> Iterator[Room]:
     ready = threading.Event()
 
     async def serve() -> None:
-        center = assemble(home, catalogue(), ObligingAgent(), RecordingPublisher())
+        center = assemble(
+            home,
+            catalogue(),
+            ObligingAgent(),
+            RecordingPublisher(),
+            StandInBoards(acme=ashby(*map(posting, TITLES))),
+        )
+        center.finder.shelf.change_search(Search(sources=(ACME,)))
         app = create_app(center, key=KEY, hosts=frozenset({host}))
         config = uvicorn.Config(app, log_level="error", timeout_graceful_shutdown=1)
         server.append(ControlServer(config, center.bell))

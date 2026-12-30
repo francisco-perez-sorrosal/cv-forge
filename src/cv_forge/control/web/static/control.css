@@ -87,6 +87,7 @@ summary:hover { color: var(--ink); }
 main { max-width: 1400px; padding: 44px calc(var(--rail) + 52px) 72px 48px; outline: 0; }
 .loading { padding: 20vh 0; text-align: center; }
 .cover section { margin-top: 36px; }
+.cover .note + .acts, .cover .note + button { margin-top: 12px; }
 .rows > li { display: grid; grid-template-columns: 30px 1fr auto; gap: 16px; align-items: center; padding: 16px 0; border-top: 1px solid var(--hair); }
 .rows > li.two { grid-template-columns: 30px 1fr auto auto; }
 .add { display: grid; gap: 16px; max-width: 860px; margin: 24px 0 40px; }

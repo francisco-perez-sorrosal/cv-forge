@@ -13,7 +13,12 @@ from typing import Any
 from cv_forge.control.board import Board
 from cv_forge.control.catalogue import Role, Statement
 from cv_forge.control.conversation import Changed, Message
+from cv_forge.control.exhibits import Exhibits
+from cv_forge.control.finder.finder import Finder
+from cv_forge.control.finder.view import waiting_for_you
 from cv_forge.control.links import Link, LinkState
+from cv_forge.control.match import figure
+from cv_forge.control.match_view import ask_view, source_view, works_view
 from cv_forge.control.offer import Coverage, Requirement
 from cv_forge.control.press import Outcome, Proof
 from cv_forge.control.publishing import Publishing
@@ -22,6 +27,7 @@ from cv_forge.control.tailored import (
     TailoredCv,
     difference,
     missing_roles,
+    prints,
 )
 from cv_forge.control.turns import Turn, Turns
 from cv_forge.typeset.two_page import SCALES, Layout, missing_program
@@ -52,8 +58,12 @@ def stage_of(desk: Desk) -> Stage:
 # --- All offers ---
 
 
-def overview_view(board: Board, turns: Turns) -> Json:
-    return {"offers": [_offer_line(desk, board, turns) for desk in board.desks()]}
+def overview_view(board: Board, turns: Turns, finder: Finder) -> Json:
+    return {
+        "offers": [_offer_line(desk, board, turns) for desk in board.desks()],
+        "to_decide": waiting_for_you(finder),
+        "being_read": finder.reader.under_way,
+    }
 
 
 def _offer_line(desk: Desk, board: Board, turns: Turns) -> Json:
@@ -108,7 +118,9 @@ def desk_view(board: Board, turns: Turns, publishing: Publishing, desk_id: str) 
     return {
         **_offer_line(desk, board, turns),
         "text": desk.offer.text,
-        "requirements": _requirements(desk, board),
+        "requirements": _requirements(desk, cv, board),
+        "figure": figure(desk.requirements),
+        "works": works_view(desk.requirements, Exhibits(board.catalogue)),
         "cv": _cv(desk, cv, board),
         "proof": _proof(outcome),
         "timeline": _timeline(desk, board),
@@ -122,16 +134,18 @@ def turn_view(turn: Turn | None) -> Json | None:
     return turn and {"doing": turn.doing, "text": turn.text}
 
 
-def _requirements(desk: Desk, board: Board) -> list[Json]:
+def _requirements(desk: Desk, cv: TailoredCv, board: Board) -> list[Json]:
+    catalogue = board.catalogue
+    exhibits = Exhibits(catalogue)
     return [
         {
-            "quote": requirement.quote,
-            "coverage": requirement.coverage,
+            **ask_view(requirement, catalogue, exhibits),
             "decisive": requirement.quote in desk.decisive,
             "settled": requirement.quote in desk.settled,
             "needs_you": _is_exposed(requirement, desk)
             and requirement.quote not in desk.settled,
-            "evidence": [_source(i, board) for i in requirement.evidence],
+            # Whether the CV as it is now says any of what answers this.
+            "printed": any(prints(cv, i, catalogue) for i in requirement.evidence),
         }
         for requirement in desk.requirements
     ]
@@ -144,19 +158,9 @@ def _is_exposed(requirement: Requirement, desk: Desk) -> bool:
     return requirement.coverage is Coverage.NO
 
 
-def _source(source: str, board: Board) -> Json:
-    catalogue = board.catalogue
-    statement = catalogue.statements.get(source)
-    return {
-        "id": source,
-        "text": catalogue.saying(source) or "Not in your CV data any more.",
-        "entry": statement.entry if statement else "",
-        "can_be_picked": statement is not None,
-    }
-
-
 def _cv(desk: Desk, cv: TailoredCv, board: Board) -> Json:
     catalogue = board.catalogue
+    exhibits = Exhibits(catalogue)
     unvouched = set(board.unvouched(desk, cv))
     return {
         "revision": desk.current,
@@ -168,7 +172,9 @@ def _cv(desk: Desk, cv: TailoredCv, board: Board) -> Json:
             {
                 "text": sentence.text,
                 "cites": sentence.cites,
-                "sources": [_source(i, board) for i in sentence.cites],
+                "sources": [
+                    source_view(i, catalogue, exhibits) for i in sentence.cites
+                ],
                 "waits": sentence.text in unvouched,
             }
             for sentence in cv.summary
