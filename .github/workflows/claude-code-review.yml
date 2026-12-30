@@ -1,26 +1,27 @@
 name: Claude Code Review
 
+# On request: add the label `claude-review` to a pull request, and again for
+# another review. A review of a large change costs dollars, so no push starts one.
 on:
   pull_request:
-    types: [opened, synchronize]
-    # Optional: Only run on specific file changes
-    # paths:
-    #   - "src/**/*.ts"
-    #   - "src/**/*.tsx"
-    #   - "src/**/*.js"
-    #   - "src/**/*.jsx"
+    types: [labeled]
+
+permissions: {}
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   claude-review:
-    # Filter by PR author - only run for francisco-perez-sorrosal
-    if: github.event.pull_request.user.login == 'francisco-perez-sorrosal'
-    
+    if: >-
+      github.event.label.name == 'claude-review' &&
+      github.event.pull_request.user.login == 'francisco-perez-sorrosal'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
-      pull-requests: read
-      issues: read
+      pull-requests: write
       id-token: write
 
     steps:
@@ -31,54 +32,25 @@ jobs:
           persist-credentials: false
 
       - name: Run Claude Code Review
-        id: claude-review
-        # v1.0 (migrated from the stale v0.x @beta shape: direct_prompt/model
-        # top-level inputs are deprecated in favor of prompt/claude_args --
-        # see anthropics/claude-code-action docs/migration-guide.md).
         uses: anthropics/claude-code-action@9cdae7f0d995e3ba7c33f226087fdf82a59cd520 # v1.0.223
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-
-          # Prompt for automated review (no @claude mention needed); REPO/PR
-          # context included per the v1.0 migration guide's recommendation.
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}
 
-            Please review this pull request and provide feedback on:
-            - Code quality and best practices
-            - Potential bugs or issues
-            - Performance considerations
-            - Security concerns
-            - Test coverage
+            Review this pull request, whose branch is checked out here. Look for
+            bugs, security problems and missing tests, and leave style to the
+            linter. Report only what you have confirmed in the code.
 
-            Be constructive and helpful in your feedback.
+            Use `mcp__github_inline_comment__create_inline_comment` (with
+            `confirmed: true`) for a problem in one place, and `gh pr comment`
+            once for the summary. Post the summary even if you find nothing:
+            only what is posted on GitHub is read.
 
+          # Without the tools named here Claude can neither read the diff nor
+          # comment, and the job passes having said nothing.
           claude_args: |
-            --model claude-sonnet-5
-
-          # Optional: Use sticky comments to make Claude reuse the same comment on subsequent pushes to the same PR
-          # use_sticky_comment: true
-          
-          # Optional: Customize review based on file types
-          # direct_prompt: |
-          #   Review this PR focusing on:
-          #   - For TypeScript files: Type safety and proper interface usage
-          #   - For API endpoints: Security, input validation, and error handling
-          #   - For React components: Performance, accessibility, and best practices
-          #   - For tests: Coverage, edge cases, and test quality
-          
-          # Optional: Different prompts for different authors
-          # direct_prompt: |
-          #   ${{ github.event.pull_request.author_association == 'FIRST_TIME_CONTRIBUTOR' && 
-          #   'Welcome! Please review this PR from a first-time contributor. Be encouraging and provide detailed explanations for any suggestions.' ||
-          #   'Please provide a thorough code review focusing on our coding standards and best practices.' }}
-          
-          # Optional: Add specific tools for running tests or linting
-          # allowed_tools: "Bash(npm run test),Bash(npm run lint),Bash(npm run typecheck)"
-          
-          # Optional: Skip review for certain conditions
-          # if: |
-          #   !contains(github.event.pull_request.title, '[skip-review]') &&
-          #   !contains(github.event.pull_request.title, '[WIP]')
-
+            --model claude-sonnet-5-6
+            --max-budget-usd 5
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Read,Glob,Grep"
