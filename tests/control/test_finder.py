@@ -366,6 +366,18 @@ class TestTaking:
         assert center.board.messages(desk.offer.id) == [ReadTheOffer()]
         assert center.turns.running(desk.offer.id) is None
 
+    async def test_the_desk_names_the_place_the_person_looks_for(
+        self, center, finder, boards
+    ):
+        job = ashby_job(
+            location="New York", secondaryLocations=[{"location": "San Francisco"}]
+        )
+        boards.answers["acme"] = ashby(job)
+        center.turns.read_offer = lambda desk: None
+        await look(finder)
+        desk = center.board.desk(finder.take(ONE))
+        assert desk.offer.place == "San Francisco"
+
     async def test_an_unread_one_is_read_there(self, center, finder):
         scripts(center).append(ends(Halt.STOPPED))
         await look(finder)

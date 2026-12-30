@@ -84,7 +84,7 @@ class Finder:
             posting.url,
             company=posting.company,
             title=posting.title,
-            place=posting.places[0] if posting.places else "",
+            place=self.shelf.search.criteria.place_of(posting),
             requirements=reading,
         )
         self.shelf.take(find_id, desk.offer.id)
