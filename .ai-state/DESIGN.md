@@ -20,7 +20,7 @@
 
 The system turns one structured YAML description of a CV into every form a consumer might want it in — an MCP tool surface for agents, five rendered document formats for humans, and a public web page — while keeping the CV *content* in a repository that contains nothing else. The content lives in `cv`; everything that reads, renders, serves or publishes it lives in `cv-forge`. The two are joined by exactly two pinned artifacts (a reusable GitHub workflow reference and a mirrored JSON Schema pair) and one runtime data path (GitHub Release assets), with no credential crossing the boundary in either direction.
 
-Inside `cv-forge` the governing rule is a one-line layering claim: **`models` and `render` know nothing about paths or the network; `data` owns both; `mcp` and `cli` are the two drivers.** That rule is what makes the renderer usable identically from a laptop and from CI, and what makes the MCP server's data source swappable between a local directory and a GitHub release without any other module noticing.
+Inside `cv-forge` the governing rule is a one-line layering claim: **`models` and `render` know nothing about paths or the network; `data` owns both; `mcp`, `cli` and `control` are the three drivers.** That rule is what makes the renderer usable identically from a laptop and from CI, and what makes the MCP server's data source swappable between a local directory and a GitHub release without any other module noticing.
 
 ## 2. System Context
 
@@ -61,6 +61,8 @@ d2 .ai-state/diagrams/architecture/rendered/components.d2 .ai-state/diagrams/arc
 | publish-workflow | Reusable `workflow_call` pipeline owned by `cv-forge` and invoked by `cv`: render every format, compile the PDF, build `release.json`, upload eight assets, deploy the static site, verify it answered. | Built | `.github/workflows/publish.yml` |
 | plugin-cv | Consumer-facing Claude Code plugin: native `{"type":"http"}` MCP declaration plus the `cv-analyst` and `cv-tailoring` skills. See `dec-007`. | Built | `plugins/cv/.claude-plugin/plugin.json`, `plugins/cv/skills/cv-analyst/`, `plugins/cv/skills/cv-tailoring/` <!-- aac-override: text-only path correction (topology unchanged), no .c4/diagram regen run — see LEARNINGS.md M1.21 --> |
 | plugin-cv-forge | Maintainer-facing Claude Code plugin: `cv-data-edit` (edit → validate → preview → PR), `cv-publish` and `cv-forge-deploy` (both user-invocable only). No stored credentials — uses the operator's own `gh` session. | Built | `plugins/cv-forge/skills/{cv-data-edit,cv-publish,cv-forge-deploy}/**`, `plugins/cv-forge/.claude-plugin/plugin.json` |
+| typeset | Sets the two-page CV with Typst or LaTeX at the largest type that fits, and returns the PDF, pictures of the pages and the source. The one place that starts a typesetting program. | Built | `src/cv_forge/typeset/two_page.py` <!-- aac-override: new component, no .c4/diagram regen run yet --> |
+| control | A local web app where a person adapts the two-page CV to one job offer by talking with an agent. One gate for every change; append-only versions; an agent port with three tools and no reach; a publisher port. Storage, publisher and agent can each be replaced when it is hosted. | Built (local); hosting Planned | `src/cv_forge/control/` <!-- aac-override: new component, no .c4/diagram regen run yet --> |
 
 ### 3b. Capabilities
 
