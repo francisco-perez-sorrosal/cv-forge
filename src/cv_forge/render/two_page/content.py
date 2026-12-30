@@ -13,10 +13,10 @@ from itertools import groupby
 from cv_forge.models.resume import PersonalInfo, Project, Resume, WorkEntry
 from cv_forge.models.two_page import Emphasis, ProjectPick, Statement, TwoPageSpec
 from cv_forge.render.html_intro import contact_link
+from cv_forge.render.sentences import sentences_of
 
 WELL_CITED = 100
 _FIGURE = r"[+]?\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?)?%"
-_SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
 
 
 class TwoPageSpecError(ValueError):
@@ -177,8 +177,8 @@ def statements_of(entry: WorkEntry | Project) -> list[str]:
     prose = entry.description if isinstance(entry, Project) else entry.summary
     outcomes = entry.achievements if isinstance(entry, Project) else []
     unlabelled = [h.split(": ", 1)[1] for h in entry.highlights if ": " in h]
-    sentences = filter(None, _SENTENCE_BREAK.split(prose))
-    return list(dict.fromkeys([*sentences, *outcomes, *entry.highlights, *unlabelled]))
+    said = [*sentences_of(prose), *outcomes, *entry.highlights, *unlabelled]
+    return list(dict.fromkeys(said))
 
 
 # --- Entries as the layout reads them ---

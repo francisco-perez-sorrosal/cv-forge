@@ -14,7 +14,7 @@ from functools import cached_property
 
 from cv_forge.models.resume import Project, Resume, WorkEntry
 from cv_forge.models.two_page import ProjectPick, TwoPageSpec
-from cv_forge.render.html_intro import sentences_of
+from cv_forge.render.sentences import sentences_of
 from cv_forge.render.two_page.content import statements_of
 
 _DIGEST_LENGTH = 5

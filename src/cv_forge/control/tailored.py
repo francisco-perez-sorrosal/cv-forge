@@ -31,8 +31,8 @@ from cv_forge.models.two_page import (
     TwoPageSpec,
 )
 from cv_forge.models.two_page import Statement as Pick
-from cv_forge.render.html_intro import sentences_of
 from cv_forge.render.renderers import CONTACT_STAND_IN
+from cv_forge.render.sentences import sentences_of
 from cv_forge.render.two_page.content import TwoPageSpecError, two_page_content
 from cv_forge.typeset.two_page import Layout
 

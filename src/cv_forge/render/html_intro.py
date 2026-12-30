@@ -19,13 +19,13 @@ from cv_forge.render.html_timeline import (
     year_of,
     years_span,
 )
+from cv_forge.render.sentences import sentences_of
 
 # The profile a reader is sent to when they want to get in touch.
 CONTACT_NETWORK = "LinkedIn"
 # Sentences of the summary the page opens with; the profile section has it whole.
 LEDE_SENTENCES = 2
 
-_SENTENCE = re.compile(r".*?[.!?](?=\s|$)", re.DOTALL)
 _SPECIALTIES = re.compile(r"\bspeciali[sz]ing in ([^.;]+)", re.IGNORECASE)
 _LIST_SEPARATOR = re.compile(r",\s*(?:and\s+)?|\s+and\s+")
 _QUOTE_ATTRIBUTION = " -- "
@@ -34,15 +34,9 @@ _QUOTE_ATTRIBUTION = " -- "
 # --- Opening lines ---
 
 
-def sentences_of(text: str) -> list[str]:
-    """The sentences of *text*, each with its closing mark; [] when none ends."""
-    return [sentence.strip() for sentence in _SENTENCE.findall(text.strip())]
-
-
 def lede(summary: str) -> str:
-    """The first sentences of the summary, or all of it when it has no sentence end."""
-    opening = sentences_of(summary)[:LEDE_SENTENCES]
-    return " ".join(opening) or summary.strip()
+    """The first sentences of the summary."""
+    return " ".join(sentences_of(summary)[:LEDE_SENTENCES])
 
 
 def specialties(summary: str) -> tuple[str, ...]:

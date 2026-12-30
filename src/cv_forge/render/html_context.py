@@ -5,7 +5,6 @@ Pure functions over the loaded data: no paths, no network, no clock.
 
 from __future__ import annotations
 
-import re
 from collections import Counter
 from dataclasses import dataclass
 from itertools import zip_longest
@@ -15,6 +14,7 @@ from cv_forge.models.resume import PersonalInfo, Profile, Project, Resume, WorkE
 from cv_forge.models.semantics import RelationshipType
 from cv_forge.render import html_intro, html_overview, html_timeline
 from cv_forge.render.html_themes import theme_context
+from cv_forge.render.sentences import sentences_of
 
 # Outcomes a role shows without its panel being opened.
 VISIBLE_OUTCOMES_PER_ROLE = 3
@@ -22,8 +22,6 @@ VISIBLE_OUTCOMES_PER_ROLE = 3
 CV_PDF_NETWORK = "CV PDF"
 TWO_PAGE_PDF_NETWORK = "Two-page CV PDF"
 _DOCUMENTS = frozenset({CV_PDF_NETWORK, TWO_PAGE_PDF_NETWORK})
-
-_FIRST_SENTENCE = re.compile(r".*?[.!?](?=\s|$)", re.DOTALL)
 
 
 def html_page_context(
@@ -87,8 +85,7 @@ def pdf_link(info: PersonalInfo, document: str = CV_PDF_NETWORK) -> str:
 def page_description(info: PersonalInfo) -> str:
     """One line about the person: name, title and the opening of their summary."""
     headline = ", ".join(part for part in (info.name, info.label) if part)
-    opening = _FIRST_SENTENCE.match(info.summary.strip())
-    parts = (headline, opening.group() if opening else info.summary.strip())
+    parts = (headline, *sentences_of(info.summary)[:1])
     return ". ".join(part for part in parts if part)
 
 
