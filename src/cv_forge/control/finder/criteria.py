@@ -71,7 +71,9 @@ _PLACES = (
     "San Carlos",
 )
 # Where a remote job may be done from, to count as one in the United States.
-_UNITED_STATES = ("US", "USA", "United States", "America", "California", "CA")
+_UNITED_STATES = ("US", "USA", "United States", "North America", "California")
+# California, but not the Canada of "Vancouver, BC, CA".
+_CA = re.compile(r"(?<!\b[A-Z]{2}, )\bCA\b")
 
 
 class Job(Protocol):
@@ -126,7 +128,7 @@ def _any_of(words: tuple[str, ...]) -> re.Pattern[str]:
     if not words:
         return re.compile(r"(?!)")  # Nothing matches it.
     either = "|".join(re.escape(word) for word in words)
-    return re.compile(rf"\b(?:{either})s?\b", re.IGNORECASE)
+    return re.compile(rf"(?<!\w)(?:{either})s?(?!\w)", re.IGNORECASE)
 
 
 _US = _any_of(_UNITED_STATES)
@@ -134,4 +136,5 @@ _US = _any_of(_UNITED_STATES)
 
 def _is_in_the_us(where: str) -> bool:
     """A place that is nothing but "Remote" is taken at its word."""
-    return bool(_US.search(where)) or where.strip().lower() in ("", "remote")
+    named = _US.search(where) or _CA.search(where)
+    return bool(named) or where.strip().lower() in ("", "remote")

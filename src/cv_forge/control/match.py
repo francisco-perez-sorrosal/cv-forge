@@ -68,9 +68,22 @@ def closeness(requirements: Sequence[Requirement]) -> float:
     return sum(map(_value, requirements)) / most if most else 0.0
 
 
-def figure(requirements: Sequence[Requirement]) -> int | None:
-    """How much of what is asked the CV data shows, of 100. None before a reading."""
-    return round(100 * closeness(requirements)) if requirements else None
+def figure(requirements: Sequence[Requirement], catalogue: Catalogue) -> int | None:
+    """How much of what is asked the CV data shows, of 100.
+
+    None before a reading, and when the reading is out of date.
+    """
+    if not requirements or is_out_of_date(requirements, catalogue):
+        return None
+    return round(100 * closeness(requirements))
+
+
+def is_out_of_date(requirements: Iterable[Requirement], catalogue: Catalogue) -> bool:
+    """Whether a point rests only on words that left the CV data since."""
+    return any(
+        r.evidence and all(catalogue.saying(source) is None for source in r.evidence)
+        for r in requirements
+    )
 
 
 def in_order(requirements: Iterable[Requirement]) -> tuple[Requirement, ...]:

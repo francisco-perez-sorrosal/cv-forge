@@ -58,6 +58,12 @@ class TestFinding:
         expect(looked.locator("a.find")).to_have_count(1)
         expect(line(looked, "Ranking Engineer")).to_be_visible()
 
+    def test_a_filter_takes_no_more_than_the_server_does(self, looked):
+        box = looked.get_by_role("searchbox")
+        box.press_sequentially("x" * 81)
+        expect(box).to_have_value("x" * 80)
+        expect(looked.get_by_text("No offer names")).to_be_visible()
+
     def test_a_company_without_a_board_is_refused_with_the_reason(
         self, looked, script_errors
     ):
@@ -131,6 +137,11 @@ class TestTheMatch:
         button(matched, COBOL.area).click()
         expect(button(matched, "Back to the whole")).to_be_visible()
         assert drawing.bounding_box() == before
+
+    def test_going_back_to_the_whole_keeps_the_place(self, matched):
+        button(matched, COBOL.area).click()
+        button(matched, "Back to the whole").click()
+        expect(button(matched, COBOL.area)).to_be_focused()
 
     def test_the_work_tells_which_points_it_answers(self, matched):
         matched.locator("button.work").click()

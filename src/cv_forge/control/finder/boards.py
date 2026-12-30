@@ -73,7 +73,7 @@ class KeptBoards:
         self._folder = folder
 
     async def fetch(self, source: Source, *, no_older_than: timedelta) -> bytes:
-        path = self._folder / f"{source.vendor}-{source.token}.json.gz"
+        path = self._path(source)
         kept = await asyncio.to_thread(_kept, path, no_older_than)
         if kept is not None:
             return kept
@@ -81,11 +81,24 @@ class KeptBoards:
         await asyncio.to_thread(_keep, path, answer)
         return answer
 
+    def asked_at(self, source: Source) -> datetime | None:
+        """When the answer that is kept was given."""
+        try:
+            return _made(self._path(source))
+        except OSError:
+            return None
+
+    def _path(self, source: Source) -> Path:
+        return self._folder / f"{source.vendor}-{source.token}.json.gz"
+
+
+def _made(path: Path) -> datetime:
+    return datetime.fromtimestamp(path.stat().st_mtime, UTC)
+
 
 def _kept(path: Path, no_older_than: timedelta) -> bytes | None:
     try:
-        made = datetime.fromtimestamp(path.stat().st_mtime, UTC)
-        if datetime.now(UTC) - made > no_older_than:
+        if datetime.now(UTC) - _made(path) > no_older_than:
             return None
         return gzip.decompress(path.read_bytes())
     except (OSError, EOFError):

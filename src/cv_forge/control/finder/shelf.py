@@ -43,6 +43,8 @@ class Shelf:
         self._store = store
         self._bell = bell
         self._now = now
+        # Being read: these stay even if their board drops them meanwhile.
+        self._held: set[str] = set()
         self._finds = {find.posting.id: find for find in store.finds()}
 
     def finds(self) -> list[Find]:
@@ -65,13 +67,7 @@ class Shelf:
         """Look for something else. What no longer fits goes at once."""
         self._store.save_note(search)
         self.search = search
-        boards = {source.id for source in search.sources}
-        self._drop(
-            find
-            for find in self.finds()
-            if find.posting.source not in boards
-            or not search.criteria.wants(find.posting)
-        )
+        self._drop(f for f in self.finds() if not self._is_looked_for(f.posting))
         self._changed()
 
     # --- What a look brings ---
@@ -86,7 +82,7 @@ class Shelf:
             for posting in listing.postings:
                 self._shelve(posting)
             for find in before:
-                if find.posting.id not in listing.ids and find.is_kept:
+                if find.posting.id not in listing.ids and self._stays(find):
                     self._save(find, gone_at=find.gone_at or self._now())
             self._drop(find for find in before if find.posting.id not in wanted)
         self.ranking.learn(found)
@@ -105,8 +101,13 @@ class Shelf:
             kept = known.requirements if holds else ()
             self._save(known, posting=posting, gone_at=None, requirements=kept)
 
-    def end_look(self, troubles: Mapping[str, str]) -> None:
-        self.looked = Looked(at=self._now(), troubles=troubles)
+    def end_look(self, oldest: datetime | None, troubles: Mapping[str, str]) -> None:
+        """Note how a look went. *oldest* is None when no board answered.
+
+        Such a look does not count as one, so that the next is soon due.
+        """
+        before = self.looked.at if self.looked else self._now()
+        self.looked = Looked(at=oldest or before, troubles=troubles)
         self._store.save_note(self.looked)
         self._changed()
 
@@ -121,8 +122,25 @@ class Shelf:
         find = self.find(find_id)
         if Standing.TAKEN in (standing, find.standing):
             raise Refused("This offer is on your board: go on with it there.")
-        self._save(find, standing=standing)
+        if standing is Standing.OPEN and find.gone_at and not find.is_read:
+            raise Refused("The company has taken this offer off its board.")
+        self._save(find, standing=standing, decided_at=self._now())
         self._changed()
+
+    def hold(self, find_id: str) -> None:
+        """Keep an offer while it is read, whatever its board does."""
+        self._held.add(self.find(find_id).posting.id)
+
+    def release(self, find_id: str) -> None:
+        self._held.discard(find_id)
+        find = self._finds.get(find_id)
+        if find and (find.gone_at or not self._is_looked_for(find.posting)):
+            self._drop([find])
+            self._changed()
+
+    def _is_looked_for(self, posting: Posting) -> bool:
+        boards = {source.id for source in self.search.sources}
+        return posting.source in boards and self.search.criteria.wants(posting)
 
     def record(self, find_id: str, requirements: tuple[Requirement, ...]) -> None:
         """Keep what the offer asks for. Each quote must be its own words."""
@@ -146,11 +164,14 @@ class Shelf:
 
     def _drop(self, finds: Iterable[Find]) -> None:
         """Forget postings, but never one that somebody worked on."""
-        ids = [find.posting.id for find in finds if not find.is_kept]
+        ids = [find.posting.id for find in finds if not self._stays(find)]
         for find_id in ids:
             self._store.drop_find(find_id)
             del self._finds[find_id]
         self.ranking.forget(ids)
+
+    def _stays(self, find: Find) -> bool:
+        return find.is_kept or find.posting.id in self._held
 
     def _changed(self) -> None:
         self.version += 1

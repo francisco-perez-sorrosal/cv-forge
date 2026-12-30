@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -72,6 +73,23 @@ class TestReadingABoard:
         answer = ashby({"id": 5}, ashby_job("two"))
         assert only("ashby", answer).id == "ashby:acme:two"
 
+    def test_a_job_that_cannot_be_read_is_still_on_the_board(self):
+        odd = lever_job("odd", createdAt=10**18)
+        listing = listing_in(source("lever"), lever(odd, lever_job()), lambda _: True)
+        assert listing.ids == {"lever:acme:odd", "lever:acme:one"}
+        assert [posting.id for posting in listing.postings] == ["lever:acme:one"]
+
+    @pytest.mark.parametrize(
+        ("vendor", "answer"),
+        [
+            ("ashby", ashby(ashby_job(secondaryLocations=None))),
+            ("lever", lever(lever_job(lists=None))),
+            ("lever", lever(lever_job(salaryRange={"min": None, "max": None}))),
+        ],
+    )
+    def test_what_a_board_leaves_empty_does_not_cost_the_job(self, vendor, answer):
+        assert only(vendor, answer).title == "Agent Engineer"
+
     def test_a_job_not_meant_for_the_public_is_left_out(self):
         listing = listing_in(
             source("ashby"), ashby(ashby_job(isListed=False)), lambda _: True
@@ -100,6 +118,12 @@ class TestPlainText:
     def test_a_word_goes_on_across_a_change_of_looks(self):
         assert text_of("<b>re</b>train <i>models</i>") == "retrain models"
 
+    @pytest.mark.parametrize("piece", [" ", "<!--", "<a", "<script>", "&#8195;"])
+    def test_a_hostile_length_takes_no_longer_than_its_share(self, piece):
+        began = time.process_time()
+        text_of(piece * 100_000)
+        assert time.process_time() - began < 5
+
 
 class TestTheBoardBehindALink:
     @pytest.mark.parametrize(
@@ -108,6 +132,12 @@ class TestTheBoardBehindALink:
             ("https://jobs.ashbyhq.com/acme/1f-2", "ashby:acme"),
             ("https://job-boards.greenhouse.io/acme/jobs/12", "greenhouse:acme"),
             ("https://jobs.lever.co/acme", "lever:acme"),
+            ("https://jobs.ashbyhq.com/A%20B%20Co/1", "ashby:A B Co"),
+            ("https://jobs.ashbyhq.com/acme.ai/1", "ashby:acme.ai"),
+            (
+                "https://boards.greenhouse.io/embed/job_app?for=acme&token=1",
+                "greenhouse:acme",
+            ),
         ],
     )
     def test_is_found(self, link, board):
@@ -156,11 +186,18 @@ class TestWhatFits:
             job("Software Engineer Intern", "San Francisco"),
             job("Agent Engineer", "London"),
             job("Agent Engineer", "Remote - Germany", is_remote=True),
+            job("Agent Engineer", "Remote - Latin America", is_remote=True),
+            job("Agent Engineer", "Vancouver, BC, CA", is_remote=True),
         ],
         ids=lambda j: f"{j.title}, {j.places[0]}",
     )
     def test_is_not(self, found):
         assert not Criteria().wants(found)
+
+    @pytest.mark.parametrize("word", ["C++", ".NET"])
+    def test_a_word_may_begin_or_end_with_a_sign(self, word):
+        found = job(f"Senior {word} Engineer", "San Francisco")
+        assert Criteria(titles=(word,)).wants(found)
 
     def test_a_word_counts_only_whole(self):
         """ "intern" is in "internal", and "SF" is in no city."""

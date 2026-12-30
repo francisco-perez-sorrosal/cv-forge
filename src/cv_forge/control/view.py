@@ -119,7 +119,7 @@ def desk_view(board: Board, turns: Turns, publishing: Publishing, desk_id: str) 
         **_offer_line(desk, board, turns),
         "text": desk.offer.text,
         "requirements": _requirements(desk, cv, board),
-        "figure": figure(desk.requirements),
+        "figure": figure(desk.requirements, board.catalogue),
         "works": works_view(desk.requirements, Exhibits(board.catalogue)),
         "cv": _cv(desk, cv, board),
         "proof": _proof(outcome),

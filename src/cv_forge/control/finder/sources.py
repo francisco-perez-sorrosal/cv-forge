@@ -10,19 +10,17 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
-from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from enum import StrEnum
 from html import unescape
 from typing import Annotated, Any
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from pydantic import (
     BaseModel,
     BeforeValidator,
     Field,
-    ValidationError,
 )
 
 from cv_forge.control.finder.plain_text import text_of
@@ -61,7 +59,7 @@ class Source(Frozen):
 
     vendor: Vendor
     # Goes into an address: nothing in it may lead anywhere else.
-    token: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$")
+    token: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._-]{0,79}$")
     company: str = Field(min_length=1, max_length=80)
 
     @property
@@ -70,7 +68,7 @@ class Source(Frozen):
 
     @property
     def address(self) -> str:
-        return _ADDRESSES[self.vendor].format(self.token)
+        return _ADDRESSES[self.vendor].format(quote(self.token))
 
 
 class UnreadableError(ValueError):
@@ -85,7 +83,10 @@ def source_at(link: str, company: str = "") -> Source:
         (v for end, v in _PAGES.items() if host == end or host.endswith(f".{end}")),
         None,
     )
-    token = next(filter(None, address.path.split("/")), "")
+    token = unquote(next(filter(None, address.path.split("/")), ""))
+    if token == "embed":
+        # A board shown inside the company's own site names it beside the path.
+        token = parse_qs(address.query).get("for", [""])[0]
     if vendor is None or not token:
         raise ValueError(
             "Paste a link to a job or a board on ashbyhq.com, greenhouse.io or "
@@ -126,16 +127,20 @@ def listing_in(
     """Read a board. A job that makes no sense is left out."""
     shape, listed = _READERS[source.vendor]
     jobs = _jobs_in(answer)
-    found = []
+    found, unread = [], set()
     for job in jobs:
-        with suppress(ValidationError):
+        try:
             found.append(listed(shape.model_validate(job)))
+        except (ValueError, OverflowError, OSError):
+            # It is on the board all the same: an offer kept from it is not gone.
+            if isinstance(job, dict) and "id" in job:
+                unread.add(f"{source.id}:{job['id']}")
     if jobs and not found:
         raise UnreadableError("its jobs are written in a way this program cannot read")
     open_now = [job for job in found if job.is_listed]
     wanted = (_posting(source, job) for job in open_now if wants(job))
     return Listing(
-        ids=frozenset(_id(source, job) for job in open_now),
+        ids=frozenset(_id(source, job) for job in open_now) | unread,
         postings=tuple(posting for posting in wanted if posting.text),
     )
 
@@ -176,6 +181,7 @@ def _posting(source: Source, job: Listed) -> Posting:
 
 # A field that is there and empty is written as null.
 Text = Annotated[str, BeforeValidator(lambda value: value or "")]
+type Many[T] = Annotated[list[T], BeforeValidator(lambda value: value or [])]
 
 
 class _Named(BaseModel):
@@ -203,7 +209,7 @@ class _AshbyJob(BaseModel):
     id: str
     title: str
     location: Text = ""
-    secondaryLocations: list[_Place] = []
+    secondaryLocations: Many[_Place] = []
     workplaceType: Text = ""
     isRemote: bool | None = None
     isListed: bool = True
@@ -215,7 +221,7 @@ class _AshbyJob(BaseModel):
 
 class _LeverPlaces(BaseModel):
     location: Text = ""
-    allLocations: list[str] = []
+    allLocations: Many[Text] = []
 
 
 class _LeverList(BaseModel):
@@ -224,20 +230,20 @@ class _LeverList(BaseModel):
 
 
 class _LeverPay(BaseModel):
-    min: float
-    max: float
-    currency: str = "USD"
+    min: float | None = None
+    max: float | None = None
+    currency: Text = ""
 
 
 class _LeverJob(BaseModel):
     id: str
     text: str
-    categories: _LeverPlaces = _LeverPlaces()
+    categories: _LeverPlaces | None = None
     workplaceType: Text = ""
     createdAt: int | None = None
     hostedUrl: Text = ""
     descriptionPlain: Text = ""
-    lists: list[_LeverList] = []
+    lists: Many[_LeverList] = []
     additionalPlain: Text = ""
     salaryRange: _LeverPay | None = None
 
@@ -275,8 +281,7 @@ def _ashby(job: _AshbyJob) -> Listed:
 
 
 def _lever(job: _LeverJob) -> Listed:
-    pay = job.salaryRange
-    in_dollars = pay is not None and pay.currency == "USD"
+    where = job.categories or _LeverPlaces()
     made = job.createdAt and datetime.fromtimestamp(job.createdAt / 1000, UTC)
 
     def read() -> str:
@@ -286,13 +291,19 @@ def _lever(job: _LeverJob) -> Listed:
     return Listed(
         id=job.id,
         title=_line(job.text),
-        places=_places(job.categories.allLocations or [job.categories.location]),
+        places=_places(where.allLocations or [where.location]),
         is_remote=job.workplaceType == "remote",
         url=job.hostedUrl,
-        pay=f"${pay.min:,.0f} – ${pay.max:,.0f}" if in_dollars else "",
+        pay=_lever_pay(job.salaryRange),
         posted_on=_day(made),
         read=read,
     )
+
+
+def _lever_pay(pay: _LeverPay | None) -> str:
+    if pay is None or pay.currency != "USD" or not pay.min or not pay.max:
+        return ""
+    return f"${pay.min:,.0f} – ${pay.max:,.0f}"
 
 
 _READERS: dict[Vendor, tuple[type[BaseModel], Callable[[Any], Listed]]] = {

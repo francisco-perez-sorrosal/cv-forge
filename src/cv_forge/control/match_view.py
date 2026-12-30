@@ -8,7 +8,7 @@ from typing import Any
 
 from cv_forge.control.catalogue import Catalogue
 from cv_forge.control.exhibits import Exhibits
-from cv_forge.control.match import Match, figure, match
+from cv_forge.control.match import Match, figure, is_out_of_date, match
 from cv_forge.control.offer import Coverage, Requirement
 
 _WORDS_OF_A_NAME = 5
@@ -56,11 +56,14 @@ def source_view(source: str, catalogue: Catalogue, exhibits: Exhibits) -> dict:
     }
 
 
-def marks_view(requirements: Sequence[Requirement]) -> dict[str, Any]:
+def marks_view(
+    requirements: Sequence[Requirement], catalogue: Catalogue
+) -> dict[str, Any]:
     """A reading at a glance: a mark for each point, and what is not covered."""
     counts = Counter(requirement.coverage for requirement in requirements)
     return {
-        "figure": figure(requirements),
+        "figure": figure(requirements, catalogue),
+        "is_out_of_date": is_out_of_date(requirements, catalogue),
         "marks": [{"need": r.need, "coverage": r.coverage} for r in requirements],
         "counts": {coverage.value: counts[coverage] for coverage in Coverage},
         "gaps": [name_of(r) for r in requirements if r.coverage is Coverage.NO],

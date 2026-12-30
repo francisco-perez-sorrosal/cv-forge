@@ -9,6 +9,9 @@ import { createSearch } from './search.js';
 
 const FIRST = 5;
 const MORE = 40;
+// The server shows no more, and takes no longer filter.
+const MOST = 400;
+const LONGEST_FILTER = 80;
 const ORDERS = { words: 'Shared words', newest: 'Newest' };
 const ENOUGH_LETTERS_LATER = 250;
 const PLACES_SHOWN = 4;
@@ -41,6 +44,7 @@ export function createFinder(ask) {
     'aria-label': 'Only offers that name',
     placeholder: 'Company, title or place',
     value: wanted.words,
+    maxlength: LONGEST_FILTER,
     oninput: typed,
   });
   const element = h(
@@ -118,10 +122,12 @@ export function createFinder(ask) {
             ),
         ),
         finds.found_in_all > found.length &&
-          button('Show more', () => again({ most: wanted.most + MORE }), { id: 'more' }),
+          (wanted.most < MOST
+            ? button('Show more', () => again({ most: Math.min(wanted.most + MORE, MOST) }), { id: 'more' })
+            : h('p.note', {}, `These are the first ${MOST}. Name a company, a title or a place to see others.`)),
       ],
       later.length > 0 && folded('later', `Kept for later: ${later.length}`, later),
-      dismissed.length > 0 && folded('dismissed', `Not for you: ${dismissed.length}`, dismissed),
+      dismissed.length > 0 && folded('dismissed', `Not for you: ${finds.dismissed_in_all}`, dismissed),
     );
     const rows = lines();
     const stop = rows.find((row) => row.dataset.id === selected) ?? rows[0];
@@ -315,6 +321,8 @@ export function createFinder(ask) {
         ),
       ),
       offer.is_gone && h('p.warn', {}, 'The company has taken this offer off its board.'),
+      offer.is_out_of_date &&
+        h('p.warn', {}, 'Your CV data changed since this was read, so there is no figure. Read it again.'),
       reading(offer),
       h(
         'details',

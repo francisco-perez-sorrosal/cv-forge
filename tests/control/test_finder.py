@@ -17,7 +17,7 @@ from cv_forge.control.finder.finder import Finder
 from cv_forge.control.finder.sources import Source
 from cv_forge.control.finder.view import Wanted, find_view, finds_view, search_view
 from cv_forge.control.launch import assemble
-from cv_forge.control.offer import Coverage
+from cv_forge.control.offer import MOST_REQUIREMENTS, Coverage
 from cv_forge.control.web.app import ControlCenter
 from tests.support.control_center import (
     COBOL,
@@ -159,6 +159,29 @@ class TestLooking:
         assert finder.lookout.is_due
 
 
+class TestALookThatWentWrong:
+    async def test_without_a_network_the_next_look_stays_due(self, finder, boards):
+        await look(finder)
+        before = finder.shelf.looked.at
+        boards.answers.clear()
+        await look(finder, no_older_than=timedelta(0))
+        assert finder.shelf.looked.troubles
+        assert finder.shelf.looked.at == before
+
+    async def test_old_answers_do_not_pass_for_a_new_look(self, finder):
+        await look(finder)
+        before = finder.shelf.looked.at
+        await finder.change_search(finder.shelf.search)
+        await finder.lookout._looking
+        assert finder.shelf.looked.at == before
+
+    async def test_a_look_that_replaces_another_is_as_strict(self, finder, boards):
+        await look(finder)
+        finder.lookout.look(no_older_than=timedelta(0))
+        await look(finder, no_older_than=timedelta(days=1))
+        assert boards.asked == ["acme", "acme"]
+
+
 class TestWhatToLookFor:
     async def test_narrowing_applies_at_once_and_spares_what_was_worked_on(
         self, finder
@@ -185,7 +208,7 @@ class TestWhatToLookFor:
         boards.answers["bolt"] = lever(lever_job())
         await finder.add_board(BOLT)
         assert finder.shelf.search.sources == (ACME, BOLT)
-        with pytest.raises(ValueError, match="on the list already"):
+        with pytest.raises(Refused, match="on the list already"):
             await finder.add_board(BOLT)
 
     async def test_a_company_removed_takes_its_offers_along(self, finder):
@@ -286,8 +309,70 @@ class TestReading:
         with pytest.raises(Refused, match="10 at a time"):
             finder.reader.read(str(n) for n in range(11))
 
+    async def test_an_offer_that_leaves_its_board_meanwhile_is_kept(
+        self, center, finder, boards
+    ):
+        async def slowly(order, hear):
+            boards.answers["acme"] = ashby(ashby_job("two"))
+            await look(finder, no_older_than=timedelta(0))
+            return await records(order, hear)
+
+        await look(finder)
+        scripts(center).append(slowly)
+        await read(finder, ONE)
+        assert finder.shelf.find(ONE).is_read
+        assert finder.shelf.find(ONE).gone_at
+
+    async def test_one_that_left_and_was_not_read_goes_afterwards(
+        self, center, finder, boards
+    ):
+        async def fails(order, hear):
+            boards.answers["acme"] = ashby(ashby_job("two"))
+            await look(finder, no_older_than=timedelta(0))
+            return Ending(None, Halt.FAILED, "")
+
+        await look(finder)
+        scripts(center).append(fails)
+        await read(finder, ONE)
+        assert ids(finder) == {TWO}
+
+    async def test_the_agent_is_told_what_it_may_record(self, finder):
+        told = finder.reader._instructions
+        assert f"6 to {MOST_REQUIREMENTS} points" in told
+
+
+class TestPuttingAway:
+    async def test_the_last_put_away_is_the_first_listed(self, finder, boards):
+        names = [f"job-{n}" for n in range(35)]
+        boards.answers["acme"] = ashby(*map(ashby_job, names))
+        await look(finder)
+        for name in reversed(names):
+            finder.shelf.put(f"ashby:acme:{name}", Standing.DISMISSED)
+        view = finds_view(finder, Wanted())
+        assert view["dismissed"][0]["id"] == "ashby:acme:job-0"
+        assert view["dismissed_in_all"] == 35
+
+    async def test_an_offer_off_its_board_is_not_brought_back(self, finder, boards):
+        await look(finder)
+        finder.shelf.put(ONE, Standing.LATER)
+        boards.answers["acme"] = ashby(ashby_job("two"))
+        await look(finder, no_older_than=timedelta(0))
+        with pytest.raises(Refused, match="off its board"):
+            finder.shelf.put(ONE, Standing.OPEN)
+
 
 class TestTaking:
+    async def test_a_reading_that_no_longer_holds_is_made_anew(self, center, finder):
+        await look(finder)
+        lost = PYTHON.model_copy(update={"evidence": ("work-b#reworded",)})
+        finder.shelf._save(finder.shelf.find(ONE), requirements=(lost,))
+        assert find_view(finder, ONE)["is_out_of_date"]
+        asked = []
+        center.finder.turns.read_offer = asked.append
+        desk = finder.take(ONE)
+        assert asked == [desk]
+        assert center.board.desk(desk).requirements == ()
+
     async def test_a_read_offer_goes_to_a_desk_with_its_reading(self, center, finder):
         scripts(center).append(records)
         await look(finder)

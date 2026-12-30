@@ -83,7 +83,10 @@ class TestTheFigure:
         ids=["all", "none", "in part", "all but a plus", "not read"],
     )
     def test_is_how_much_of_what_is_asked_is_shown(self, asks, of_100):
-        assert figure(asks) == of_100
+        assert figure(asks, DATA) == of_100
+
+    def test_is_not_given_when_the_cv_data_lost_the_words(self):
+        assert figure([asked("a", "work-a#reworded")], DATA) is None
 
 
 class TestReadingsFromBefore:

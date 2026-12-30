@@ -15,6 +15,7 @@ from itertools import groupby
 from cv_forge.control.catalogue import Catalogue
 from cv_forge.control.conversation import Author, Changed, Message, Said
 from cv_forge.control.finder.posting import Posting
+from cv_forge.control.offer import MOST_REQUIREMENTS
 from cv_forge.control.store import Desk
 from cv_forge.control.tailored import TailoredCv
 
@@ -78,13 +79,13 @@ Ask only when the choices lead to different CVs.
 """
 
 
-_READING_RULES = """\
+_READING_RULES = f"""\
 You read one job offer for one person and record, with read_offer, what it asks \
 for and what in their CV data answers it. They see your reading as a drawing: \
 the offer's points on one side, their work on the other. It has to be true, \
 because they decide by it whether to apply.
 
-- Take 6 to 14 points that tell this job apart: the skills, the experience and \
+- Take 6 to {MOST_REQUIREMENTS} points that tell this job apart: the skills, the experience and \
 the work itself. One point is one thing. Leave out what every offer says.
 - Judge strictly. "yes" only when the CV data shows all of it, years and level \
 included. Something related is "partly", and you say what is missing. A gap is \

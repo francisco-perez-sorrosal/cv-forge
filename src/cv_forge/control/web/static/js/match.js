@@ -133,11 +133,14 @@ export function matchPlan(id, asks, unsorted, more = {}) {
   }
 
   function choose(what) {
+    const left = what ? null : [...askButtons, ...workButtons].find((b) => b.getAttribute('aria-pressed') === 'true');
     chosen.set(id, what);
     hovered = null;
     light();
     read();
     readout.scrollTop = 0;
+    // The button that led here goes away with what it closed.
+    left?.focus({ preventScroll: true });
   }
 
   function light() {

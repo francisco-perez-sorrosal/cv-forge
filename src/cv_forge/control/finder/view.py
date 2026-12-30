@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
@@ -30,6 +31,7 @@ class Wanted(Frozen):
 
     words: str = Field(default="", max_length=80)
     order: Order = Order.WORDS
+    # The page stops asking for more at the same number.
     most: int = Field(default=40, ge=1, le=400)
 
 
@@ -52,7 +54,7 @@ def finds_view(finder: Finder, wanted: Wanted) -> Json:
     unread.sort(key=_newest, reverse=True)
     if wanted.order is Order.WORDS:
         unread.sort(key=lambda find: shelf.ranking.score(_id(find)), reverse=True)
-    dismissed = by_standing[Standing.DISMISSED]
+    dismissed = sorted(by_standing[Standing.DISMISSED], key=_decided, reverse=True)
 
     def rows(finds: list[Find]) -> list[Json]:
         return [_row(find, finder) for find in finds]
@@ -64,7 +66,8 @@ def finds_view(finder: Finder, wanted: Wanted) -> Json:
         "later": rows(sorted(by_standing[Standing.LATER], key=_closest, reverse=True)),
         "found": rows(unread[: wanted.most]),
         "found_in_all": len(unread),
-        "dismissed": rows(dismissed[-_MOST_DISMISSED:][::-1]),
+        "dismissed": rows(dismissed[:_MOST_DISMISSED]),
+        "dismissed_in_all": len(dismissed),
     }
 
 
@@ -80,6 +83,10 @@ def _names(find: Find, words: str) -> bool:
 
 def _newest(find: Find) -> str:
     return (find.posting.posted_on or find.found_at.date()).isoformat()
+
+
+def _decided(find: Find) -> datetime:
+    return find.decided_at or find.found_at
 
 
 def _closest(find: Find) -> tuple[bool, float, str]:
@@ -114,7 +121,7 @@ def _row(find: Find, finder: Finder) -> Json:
         "is_read": find.is_read,
         "reading": _reading(finder.reader.reading(posting.id)),
         "terms": finder.shelf.ranking.terms(posting.id),
-        **marks_view(find.requirements),
+        **marks_view(find.requirements, finder.shelf.catalogue),
     }
 
 

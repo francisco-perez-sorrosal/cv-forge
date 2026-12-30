@@ -14,12 +14,11 @@ from cv_forge.control.agent.port import Reply, Tool
 from cv_forge.control.agent.prompt import describe_cv
 from cv_forge.control.board import Board, Refused
 from cv_forge.control.conversation import Author, HandOver
-from cv_forge.control.offer import Coverage, Need, Requirement
+from cv_forge.control.offer import MOST_REQUIREMENTS, Coverage, Need, Requirement
 from cv_forge.control.press import Unprintable
 from cv_forge.control.tailored import Edit, missing_roles
 from cv_forge.typeset.two_page import Layout
 
-MOST_REQUIREMENTS = 10
 LONGEST_QUOTE = 300
 LONGEST_AREA = 48
 LONGEST_MISSING = 120

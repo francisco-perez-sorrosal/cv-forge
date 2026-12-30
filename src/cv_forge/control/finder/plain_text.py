@@ -9,10 +9,11 @@ from __future__ import annotations
 import re
 from html import unescape
 
-_UNSEEN = re.compile(
-    r"<!--.*?-->|<(script|style|template)\b.*?</\1\s*>", re.DOTALL | re.IGNORECASE
-)
-_TAG = re.compile(r"\s*<(/?)([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>")
+# Strangers write these pages: every pattern takes time in step with the length.
+LONGEST_HTML = 400_000
+_BLANK = re.compile(r"\s+")
+_UNSEEN = re.compile(r"<(?:(!--)|(script|style|template)\b)", re.IGNORECASE)
+_TAG = re.compile(r" ?<(/?)([a-zA-Z][a-zA-Z0-9]*)\b[^<>]*>")
 _BLOCKS = frozenset(
     "address article blockquote br div dl dt h1 h2 h3 h4 h5 h6 hr ol p pre section "
     "table tr ul".split()
@@ -26,10 +27,27 @@ _LONE_DASHES = re.compile(r"\n-\s*\n+(?=\S)(?!-)")
 
 def text_of(html: str) -> str:
     # A break in the source is a space to a reader; the breaks come from tags.
-    source = _UNSEEN.sub("", html).replace("\n", " ")
+    source = _seen(_BLANK.sub(" ", html[:LONGEST_HTML]))
     text = _SPACES.sub(" ", unescape(_TAG.sub(_instead, source)))
-    text = _AROUND_BREAKS.sub("\n", text)
+    text = _GAPS.sub("\n\n", _AROUND_BREAKS.sub("\n", text))
     return _GAPS.sub("\n\n", _LONE_DASHES.sub(_ITEM, text)).strip()
+
+
+def _seen(html: str) -> str:
+    """Without comments and scripts. One that never ends is left as it is."""
+    kept, at, endless = [], 0, set()
+    for opening in _UNSEEN.finditer(html):
+        kind = (opening[1] or opening[2]).lower()
+        if opening.start() < at or kind in endless:
+            continue
+        end = "-->" if kind == "!--" else rf"</{kind} ?>"
+        closing = re.compile(end, re.IGNORECASE).search(html, opening.end())
+        if closing is None:
+            endless.add(kind)
+            continue
+        kept.append(html[at : opening.start()])
+        at = closing.end()
+    return "".join((*kept, html[at:]))
 
 
 def _instead(tag: re.Match[str]) -> str:

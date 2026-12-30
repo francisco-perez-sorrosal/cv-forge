@@ -49,6 +49,7 @@ class Lookout:
         self._now = now
         self._looking: asyncio.Task[None] | None = None
         self._watching: asyncio.Task[None] | None = None
+        self._no_older_than = EVERY
         self.version = 0
         self.progress: Progress | None = None
 
@@ -61,9 +62,14 @@ class Lookout:
         return self._now() - looked.at > EVERY
 
     def look(self, *, no_older_than: timedelta = FRESH) -> None:
-        """Begin a look, in the place of one that is under way."""
-        if self._looking:
+        """Begin a look, in the place of one that is under way.
+
+        It takes no older answers than the one it replaces would have.
+        """
+        if self._looking and not self._looking.done():
             self._looking.cancel()
+            no_older_than = min(no_older_than, self._no_older_than)
+        self._no_older_than = no_older_than
         self._looking = asyncio.create_task(self._look(no_older_than))
 
     async def check(self, source: Source) -> None:
@@ -124,7 +130,9 @@ class Lookout:
 
         try:
             await asyncio.gather(*map(ask, search.sources))
-            self._shelf.end_look(troubles)
+            answered = (s for s in search.sources if s.id not in troubles)
+            given = filter(None, map(self._boards.asked_at, answered))
+            self._shelf.end_look(min(given, default=None), troubles)
         finally:
             if self._looking is asyncio.current_task():
                 self._report(None)

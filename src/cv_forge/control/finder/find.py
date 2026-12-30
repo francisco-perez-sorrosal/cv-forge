@@ -34,6 +34,8 @@ class Find(Frozen):
     # What Claude read in it. A posting that was read asks for something.
     requirements: tuple[Requirement, ...] = ()
     desk: str | None = None
+    # When the person last decided about it.
+    decided_at: datetime | None = None
     # When its board stopped listing it.
     gone_at: datetime | None = None
 
@@ -88,6 +90,7 @@ class Search(Frozen):
 class Looked(Frozen):
     """How the last look at the boards went."""
 
+    # When the oldest answer used was given, which may be before the look.
     at: datetime
     # The boards that gave nothing, by source, and why.
     troubles: Mapping[str, str] = {}

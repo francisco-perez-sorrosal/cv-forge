@@ -44,6 +44,9 @@ class Reader:
     def reading(self, find_id: str) -> Reading | None:
         return self._readings.get(find_id)
 
+    def is_reading(self, find_id: str) -> bool:
+        return find_id in self._tasks
+
     @property
     def under_way(self) -> int:
         return len(self._tasks)
@@ -55,6 +58,7 @@ class Reader:
         for find_id in wanted:
             self._shelf.find(find_id)
         for find_id in wanted:
+            self._shelf.hold(find_id)
             self._readings[find_id] = Reading()
             self._tasks[find_id] = asyncio.create_task(self._run(find_id))
         self._changed()
@@ -64,6 +68,12 @@ class Reader:
         for find_id, task in list(self._tasks.items()):
             self._drop(find_id, task)
         self._changed()
+
+    def forget(self, find_id: str) -> None:
+        """Drop the reading of one offer, if there is any."""
+        if task := self._tasks.get(find_id):
+            self._drop(find_id, task)
+            self._changed()
 
     async def close(self) -> None:
         tasks = list(self._tasks.values())
@@ -83,6 +93,7 @@ class Reader:
                 _log.exception("reading %s failed", find_id)
                 trouble = Halted(why=Halt.FAILED, detail=str(error))
         del self._tasks[find_id]
+        self._shelf.release(find_id)
         if trouble is None:
             del self._readings[find_id]
         else:
@@ -124,6 +135,7 @@ class Reader:
         task.cancel()
         del self._tasks[find_id]
         del self._readings[find_id]
+        self._shelf.release(find_id)
 
     def _changed(self) -> None:
         self.version += 1

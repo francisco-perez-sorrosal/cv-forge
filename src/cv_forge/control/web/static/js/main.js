@@ -18,18 +18,20 @@ let following;
 
 const address = () => location.hash.slice(1).split('/').map(decodeURIComponent);
 
+// News may come when the address has changed and `turnTo` has yet to hear of it:
+// the sheet is not there then, and is drawn when it is.
 function draw() {
   const [sheet, offer, tab] = address();
   document.body.classList.toggle('at-desk', sheet === 'desk');
   document.body.classList.toggle('at-find', sheet === 'find');
   if (sheet === 'desk') {
-    if (now.desk?.id === offer) desk.show(now.desk, now.turn, tab || 'pages');
+    if (now.desk?.id === offer) desk?.show(now.desk, now.turn, tab || 'pages');
     return;
   }
   if (!now.overview) return;
   if (sheet === 'find') {
     document.title = `${TITLES.find} · CV control center`;
-    finder.show(now.finds, now.search, offer);
+    finder?.show(now.finds, now.search, offer);
     rail('find');
     return;
   }
@@ -100,7 +102,7 @@ function listen() {
 function hear(part, value) {
   if (part === 'refused') {
     $('main').replaceChildren(
-      h('p.loading', {}, 'This offer is not on the board. ', h('a', { href: '#cover' }, 'Back to the cover')),
+      h('p.loading', {}, desk ? 'This offer is not on the board. ' : 'The control center did not answer. Load the page again. ', h('a', { href: '#cover' }, 'Back to the cover')),
     );
     return;
   }

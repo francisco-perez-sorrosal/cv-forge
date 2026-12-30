@@ -43,6 +43,10 @@ class Coverage(StrEnum):
     NO = "no"
 
 
+# What one reading may record: more would not fit in one look.
+MOST_REQUIREMENTS = 10
+
+
 class Need(StrEnum):
     """How much the offer wants it."""
 

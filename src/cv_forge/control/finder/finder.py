@@ -10,6 +10,7 @@ from cv_forge.control.finder.lookout import EVERY, Lookout
 from cv_forge.control.finder.reader import Reader
 from cv_forge.control.finder.shelf import Shelf
 from cv_forge.control.finder.sources import Source, UnreadableError
+from cv_forge.control.match import misreadings
 from cv_forge.control.turns import Turns
 
 
@@ -36,6 +37,8 @@ class Finder:
             self.lookout.look(no_older_than=EVERY)
 
     async def add_board(self, source: Source) -> None:
+        if source.id.lower() in (s.id.lower() for s in self.shelf.search.sources):
+            raise Refused(f"{source.company} is on the list already.")
         try:
             await self.lookout.check(source)
         except UnreadableError as error:
@@ -53,17 +56,22 @@ class Finder:
         find = self.shelf.find(find_id)
         if find.desk:
             return find.desk
-        posting = find.posting
+        posting, reading = find.posting, find.requirements
+        # What is being read anew, or cites words the CV data lost, is no use.
+        stale = any(misreadings(posting.text, reading, self.shelf.catalogue))
+        if stale or self.reader.is_reading(find_id):
+            reading = ()
         desk = self.board.add_offer(
             posting.text,
             posting.url,
             company=posting.company,
             title=posting.title,
             place=posting.places[0] if posting.places else "",
-            requirements=find.requirements,
+            requirements=reading,
         )
         self.shelf.take(find_id, desk.offer.id)
-        if not find.is_read:
+        self.reader.forget(find_id)
+        if not reading:
             self.turns.read_offer(desk.offer.id)
         return desk.offer.id
 
