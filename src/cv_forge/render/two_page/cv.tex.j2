@@ -1,0 +1,133 @@
+%% The two-page CV in LaTeX: the same content and the same page as cv.typ.
+%% Compile with: latexmk -lualatex cv.tex   (the fonts are in fonts/)
+((* macro marked(runs) *))((* for r in runs *))((* if r.style == "bold" *))\textbf{((( r.text | tex )))}((* elif r.style == "italic" *))\emph{((( r.text | tex )))}((* else *))((( r.text | tex )))((* endif *))((* endfor *))((* endmacro *))
+((* macro linked(url, words) *))((* if url *))\href{((( url | tex_url )))}{\underLine[height=0.4pt, bottom=-2.2pt]{((( words | tex )))}}((* else *))((( words | tex )))((* endif *))((* endmacro *))
+((* macro details(team) *))
+((* for statement in team.statements *))
+\cvgap{2.4}((( marked(statement) )))\par
+((* endfor *))
+((* for project in team.projects *))
+\cvgap{2.4}\textbf{((( linked(project.url, project.name) ))).} ((( marked(project.text) )))\par
+((* endfor *))
+((* endmacro *))
+\documentclass[letterpaper]{article}
+\usepackage[letterpaper, left=50pt, right=50pt, top=42pt, bottom=44pt, footskip=22pt]{geometry}
+\usepackage{fontspec}
+\usepackage{xcolor}
+\usepackage{lua-ul}
+\usepackage[hidelinks]{hyperref}
+
+% Every measure is in units of \cvu, so one number sets the size of the type.
+\newlength{\cvu}
+\setlength{\cvu}{((( "%.3f" | format(scale) )))pt}
+
+% A character the font lacks is an error: it would print as a blank.
+\tracinglostchars=3
+
+\defaultfontfeatures{Ligatures=TeX}
+\setmainfont{Inter}[Path=((( fonts ))), Extension=.otf, UprightFont=*-Regular, BoldFont=*-SemiBold, ItalicFont=*-Italic]
+\newfontfamily{\cvheavy}{Inter}[Path=((( fonts ))), Extension=.otf, UprightFont=*-Bold, LetterSpace=-3.5]
+\newfontfamily{\cvmono}{IBMPlexMono}[Path=((( fonts ))), Extension=.otf, UprightFont=*-Regular, BoldFont=*-Medium]
+
+\definecolor{ink}{HTML}{191815}
+\definecolor{soft}{HTML}{55514A}
+\hypersetup{pdftitle={((( name | tex ))), ((( headline | tex )))}, pdfauthor={((( name | tex )))}, pdflang={en-US}}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\frenchspacing
+\widowpenalty=10000
+\clubpenalty=10000
+\raggedbottom
+% Lines end where the words end, as in the Typst page.
+\rightskip=0pt plus 4em
+
+\newcommand{\cvbody}{\fontsize{9.4\cvu}{13.5\cvu}\selectfont\color{ink}}
+\newcommand{\cvsmall}[1]{{\cvmono\fontsize{7.7\cvu}{13.5\cvu}\selectfont\color{soft}#1}}
+\newcommand{\cvquiet}[1]{{\color{soft}#1}}
+\newcommand{\cvtitle}[1]{{\fontsize{10.6\cvu}{13.5\cvu}\selectfont\bfseries #1}}
+
+% The narrow rail on the left holds dates and nothing else.
+\newlength{\cvrail}
+\setlength{\cvrail}{\dimexpr 49\cvu + 8pt\relax}
+\newcommand{\cvdate}[1]{\leavevmode\llap{\makebox[\cvrail][l]{\cvsmall{#1}}}}
+\newcommand{\cvgap}[1]{\par\addvspace{#1\cvu}}
+\newcommand{\cvsection}[1]{%
+  \par\leftskip=0pt\addvspace{13\cvu}%
+  {\color{ink}\hrule height 0.7pt}\nobreak\vskip 5pt
+  {\cvmono\bfseries\fontsize{7.7\cvu}{9.4\cvu}\selectfont\MakeUppercase{#1}\par}\nobreak\vskip 4\cvu
+  \leftskip=\cvrail}
+\makeatletter
+\renewcommand{\@oddfoot}{\cvsmall{((( name | tex )))\hfil\thepage/((( pages )))}}
+\makeatother
+
+\begin{document}
+\cvbody
+{\color{ink}\hrule height 2.4pt}
+\vskip 9\cvu
+{\cvheavy\fontsize{31\cvu}{32\cvu}\selectfont ((( name | tex )))\par}
+\vskip 4\cvu
+{\fontsize{12.5\cvu}{15\cvu}\selectfont ((( headline | tex )))}\hfill
+\cvsmall{((( place | tex )))((* for l in links *))\hspace{11\cvu}((( linked(l.url, l.label or l.name) )))((* endfor *))}\par
+\vskip 7\cvu
+((( marked(summary) )))\par
+
+\cvsection{Experience}
+((* for job in experience *))
+((* if job.teams | length == 1 *))
+((* set team = job.teams[0] *))
+\cvgap{((( 0 if loop.first else 6.5 )))}
+\cvdate{((( job.period | tex )))}\cvtitle{((( job.position | tex )))}((* if not team.projects *)) {\fontsize{10.6\cvu}{13.5\cvu}\selectfont\cvquiet{((( [job.employer, team.team] | select | join(", ") | tex )))}}((* endif *))\par\nobreak
+((( details(team) )))
+((* else *))
+\cvgap{((( 0 if loop.first else 6.5 )))}
+\cvdate{((( job.period | tex )))}\cvtitle{((( job.position | tex )))} {\fontsize{10.6\cvu}{13.5\cvu}\selectfont\cvquiet{((( job.employer | tex )))}}\par\nobreak
+((* for team in job.teams *))
+\cvgap{((( 2.4 if loop.first else 4.5 )))}
+\cvdate{((( team.period | tex )))}\textbf{((( team.team | tex )))}\par\nobreak
+((( details(team) )))
+((* endfor *))
+((* endif *))
+((* endfor *))
+((* if earlier *))
+
+\cvsection{Earlier experience}
+((* for role in earlier *))
+\cvgap{((( 0 if loop.first else 2.4 )))}
+\cvdate{((( role.period | tex )))}\textbf{((( role.position | tex )))} \cvquiet{((( role.employer.rstrip(".") | tex ))).} ((( marked(role.statement) )))\par
+((* endfor *))
+((* endif *))
+((* if patents or publications *))
+
+\cvsection{Patents and publications}
+((* for patent in patents *))
+\cvgap{((( 0 if loop.first else 2.4 )))}
+\cvdate{((( patent.date | tex )))}((( patent.title | tex ))). \cvquiet{((( linked(patent.url, "US patent " ~ patent.number ~ ", " ~ patent.status) )))}\par
+((* endfor *))
+((* for paper in publications *))
+\cvgap{2.4}
+\cvdate{((( paper.year | tex )))}((( paper.name | tex ))). \cvquiet{\emph{((( linked(paper.url, paper.publisher) )))}, ((* if paper.well_cited *))\textbf{cited ((( paper.citations ))) times}((* else *))cited ((( paper.citations ))) times((* endif *))}\par
+((* endfor *))
+((* endif *))
+((* if skills *))
+
+\cvsection{Skills}
+\leftskip=0pt
+((* for line in skills *))
+\cvgap{((( 0 if loop.first else 2.4 )))}
+\hangindent=\dimexpr 92\cvu + 8pt\relax\hangafter=1
+\makebox[\dimexpr 92\cvu + 8pt\relax][l]{\textbf{((( line.label | tex )))}}((( line.keywords | join(", ") | tex )))\par
+((* endfor *))
+((* endif *))
+((* if education *))
+
+\cvsection{Education}
+((* for degree in education *))
+\cvgap{((( 0 if loop.first else 2.4 )))}
+\cvdate{((( degree.period | tex )))}\textbf{((( degree.degree | tex ))), ((( degree.area | tex )))} \cvquiet{((( degree.school | tex ))), ((( degree.location | tex )))}\par
+((* endfor *))
+((* endif *))
+\end{document}

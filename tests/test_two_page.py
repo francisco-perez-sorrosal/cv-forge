@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import io
+import re
+import shlex
 import shutil
 import subprocess
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -11,99 +15,25 @@ import yaml
 from pydantic import ValidationError
 
 from cv_forge.cli.main import main
-from cv_forge.cli.two_page_pdf import DoesNotFitError, compile_two_page_pdf
 from cv_forge.models.resume import Resume
 from cv_forge.models.two_page import TwoPageSpec
 from cv_forge.render.two_page.content import TwoPageSpecError, two_page_content
+from cv_forge.render.two_page.latex import two_page_latex
+from cv_forge.render.two_page.web import two_page_html
+from cv_forge.typeset.two_page import (
+    DoesNotFitError,
+    Layout,
+    Typeset,
+    TypesettingError,
+    compile_two_page_pdf,
+    missing_program,
+    typeset_two_page,
+)
+from tests.support.two_page_data import RESUME, spec_with
 
-RESUME = {
-    "personal_info": {
-        "name": "Ana Test",
-        "label": "Engineer",
-        "email": "ana@example.com",
-        "url": "https://example.com/",
-        "profiles": [
-            {"network": "LinkedIn", "url": "https://linkedin.com/in/ana"},
-            {"network": "GitHub", "url": "https://github.com/ana"},
-        ],
-    },
-    "institutions": [
-        {"id": "inst-acme", "name": "Acme Inc.", "type": "company"},
-        {"id": "inst-uni", "name": "Uni", "type": "university"},
-    ],
-    "work": [
-        {
-            "id": "work-own",
-            "institution_id": "inst-acme",
-            "position": "Own Projects",
-            "start_date": "2025",
-            "projects": [
-                {
-                    "id": "proj-own",
-                    "name": "Tool",
-                    "description": "A #tool for *all*.",
-                    "url": "https://github.com/ana/tool",
-                    "achievements": ["Used by many."],
-                }
-            ],
-        },
-        {
-            "id": "work-b",
-            "institution_id": "inst-acme",
-            "position": "Engineer",
-            "department": "Search",
-            "start_date": "2022-01",
-            "end_date": "2024-05",
-            "highlights": ["Advisory: Guided two teams."],
-            "projects": [
-                {
-                    "id": "proj-b",
-                    "name": "Ranker",
-                    "description": "Built a ranker. It runs daily.",
-                    "achievements": ["Improved recall by 5%.", "Improved speed."],
-                }
-            ],
-        },
-        {
-            "id": "work-a",
-            "institution_id": "inst-acme",
-            "position": "Engineer",
-            "department": "Ads",
-            "start_date": "2020",
-            "end_date": "2021",
-            "projects": [{"id": "proj-a", "name": "Ads", "description": "Served ads."}],
-        },
-    ],
-    "publications": [
-        {"id": "pub-a", "name": "On Tests", "release_date": "2019", "citations": 150},
-        {"id": "pub-b", "name": "On Bugs", "release_date": "2018", "citations": 99},
-    ],
-    "skills": [
-        {
-            "id": "skill-code",
-            "name": "Code",
-            "skills": [{"name": "Languages", "keywords": ["Python", "Go"]}],
-        }
-    ],
-}
-
-
-def spec_with(**changes) -> TwoPageSpec:
-    base = {
-        "summary": "An engineer.",
-        "experience": [
-            {"role": "work-own", "projects": ["proj-own"]},
-            {
-                "role": "work-b",
-                "statements": [{"from": "proj-b", "begins": "Built a ranker"}],
-            },
-            {
-                "role": "work-a",
-                "statements": [{"from": "proj-a", "begins": "Served"}],
-            },
-        ],
-    }
-    return TwoPageSpec.model_validate({**base, **changes})
+# Every character one of the two layouts would read as syntax, but the backtick:
+# LaTeX prints it as a curly quote, which is what the data means by it.
+EVERY_MARK = r"50% of $5 & #1 {a} \b ~c ^d _e *f* [g] <h> @i"
 
 
 def content_of(spec: TwoPageSpec) -> dict:
@@ -153,6 +83,20 @@ class TestStatements:
     def test_statement_prints_the_words_of_the_data(self, pick, printed):
         (job,) = content_of(picking(**pick))["experience"]
         assert words(job["teams"][0]["statements"][0]) == printed
+
+    def test_a_statement_that_opens_a_longer_one_is_named_by_all_its_words(self):
+        resume = Resume.model_validate(RESUME)
+        resume.work[1].projects[0].achievements = ["Cut costs", "Cut costs by half."]
+        spec = picking(**{"from": "proj-b", "begins": "Cut costs"})
+        (job,) = two_page_content(resume, spec, "Ask me")["experience"]
+        assert words(job["teams"][0]["statements"][0]) == "Cut costs"
+
+    def test_a_project_can_be_told_in_part(self):
+        told = {"project": "proj-own", "begins": ["Used by"]}
+        spec = spec_with(experience=[{"role": "work-own", "projects": [told]}])
+        (job,) = content_of(spec)["experience"]
+        (project,) = job["teams"][0]["projects"]
+        assert (project["name"], words(project["text"])) == ("Tool", "Used by many.")
 
     def test_opening_that_matches_nothing_is_reported(self):
         assert problems_of(picking(**{"from": "proj-b", "begins": "Invented"})) == [
@@ -248,6 +192,78 @@ class TestPdf:
         with pytest.raises(DoesNotFitError):
             compile_two_page_pdf(content, tmp_path / "cv.pdf")
         assert list(tmp_path.iterdir()) == []
+
+
+class TestLayouts:
+    @pytest.fixture(scope="class", params=Layout)
+    def made(self, request) -> tuple[Layout, Typeset]:
+        missing = missing_program(request.param)
+        if missing:
+            pytest.skip(f"needs {missing}, which this machine lacks")
+        content = content_of(spec_with(summary=EVERY_MARK))
+        return request.param, typeset_two_page(content, request.param)
+
+    def test_gives_a_pdf_and_a_picture_of_each_page(self, made):
+        _, typeset = made
+        assert typeset.pdf.startswith(b"%PDF")
+        assert len(typeset.pages) == 1
+        assert typeset.pages[0].startswith(b"\x89PNG")
+        assert typeset.type_size == 9.96
+
+    def test_its_source_compiles_somewhere_else(self, made, tmp_path):
+        with zipfile.ZipFile(io.BytesIO(made[1].source)) as archive:
+            archive.extractall(tmp_path)
+        command = shlex.split((tmp_path / "README.txt").read_text())
+        subprocess.run(
+            command, cwd=tmp_path, check=True, capture_output=True, timeout=90
+        )
+        assert (tmp_path / "cv.pdf").read_bytes().startswith(b"%PDF")
+
+    @pytest.mark.skipif(not shutil.which("pdftotext"), reason="needs pdftotext")
+    def test_marks_in_the_data_print_as_they_are(self, made, tmp_path):
+        (tmp_path / "cv.pdf").write_bytes(made[1].pdf)
+        command = ["pdftotext", "-layout", str(tmp_path / "cv.pdf"), "-"]
+        typed = subprocess.run(command, capture_output=True, text=True, check=True)
+        assert EVERY_MARK in typed.stdout
+
+
+@pytest.mark.parametrize("layout", Layout)
+def test_a_character_no_font_has_is_an_error_and_not_a_blank(layout):
+    if missing := missing_program(layout):
+        pytest.skip(f"needs {missing}, which this machine lacks")
+    with pytest.raises(TypesettingError):
+        typeset_two_page(content_of(spec_with(summary="Speaks 漢字.")), layout)
+
+
+def test_a_heading_prints_only_over_something(tmp_path):
+    latex = two_page_latex(content_of(spec_with()), 1.0, pages=2)
+    assert "Experience" in latex
+    assert "Education" not in latex and "Skills" not in latex
+
+
+class TestWebPage:
+    def page(self, spec: TwoPageSpec, *, listed: bool = False) -> str:
+        return two_page_html(
+            content_of(spec), pdf_name="Ana.pdf", build="build-1", listed=listed
+        )
+
+    def test_says_what_the_pdf_says_and_links_it(self):
+        html = self.page(spec_with(publications=["pub-a"]))
+        for said in ("Ana Test", "Built a ranker.", "On Tests", 'href="Ana.pdf"'):
+            assert said in html, f"{said} is not on the page"
+
+    def test_text_of_the_data_is_never_markup(self):
+        html = self.page(spec_with(summary="<script>alert(1)</script>"))
+        assert "<script" not in html
+
+    def test_only_a_listed_page_may_be_indexed(self):
+        assert "noindex" in self.page(spec_with())
+        assert "noindex" not in self.page(spec_with(), listed=True)
+
+    def test_loads_nothing_from_another_place(self):
+        html = self.page(spec_with())
+        loaded = re.findall(r'(?:src=|url\()"?([^")]+)', html)
+        assert loaded == ["fonts/inter.woff2", "fonts/plex-mono.woff2"]
 
 
 class TestCommandLine:

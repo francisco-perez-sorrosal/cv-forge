@@ -38,11 +38,6 @@ from pydantic import BaseModel
 from starlette.types import ASGIApp
 
 from cv_forge import __version__ as CV_FORGE_VERSION
-from cv_forge.cli.two_page_pdf import (
-    TYPST,
-    DoesNotFitError,
-    compile_two_page_pdf,
-)
 from cv_forge.data.bootstrap import (
     InvalidCvDataError,
     InvalidRefreshIntervalError,
@@ -91,6 +86,11 @@ from cv_forge.render.renderers import (
     render_typst,
 )
 from cv_forge.render.two_page.content import TwoPageSpecError, two_page_content
+from cv_forge.typeset.two_page import (
+    TYPST,
+    DoesNotFitError,
+    compile_two_page_pdf,
+)
 
 ASSET_STEM = "FranciscoPerezSorrosal_CV"
 TWO_PAGE_ASSET = f"{ASSET_STEM}_2pages.pdf"

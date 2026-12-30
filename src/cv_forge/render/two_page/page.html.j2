@@ -1,0 +1,136 @@
+{#- The two-page CV as a web page: the same content and look as cv.typ, for a
+    reader who opens a link, on a phone as well. It loads its fonts and nothing
+    else, and runs no script. -#}
+{%- macro marked(runs) -%}
+{%- for r in runs -%}
+{%- if r.style == "bold" %}<strong>{{ r.text }}</strong>{% elif r.style == "italic" %}<em>{{ r.text }}</em>{% else %}{{ r.text }}{% endif -%}
+{%- endfor -%}
+{%- endmacro -%}
+{%- macro linked(url, words) -%}
+{%- if url %}<a href="{{ url }}">{{ words }}</a>{% else %}{{ words }}{% endif -%}
+{%- endmacro -%}
+{%- macro told(team) -%}
+{%- for statement in team.statements %}
+<li>{{ marked(statement) }}</li>
+{%- endfor -%}
+{%- for project in team.projects %}
+<li><strong>{{ linked(project.url, project.name) }}.</strong> {{ marked(project.text) }}</li>
+{%- endfor -%}
+{%- endmacro -%}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ name }}, {{ headline }}</title>
+{% if not listed %}<meta name="robots" content="noindex, nofollow, noarchive">
+{% endif %}<meta name="cv-build" content="{{ build }}">
+<style>
+@font-face { font-family: Inter; src: url("fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: Plex; src: url("fonts/plex-mono.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+:root { --ink: #191815; --soft: #55514a; --rail: 6.2rem; }
+* { box-sizing: border-box; }
+html { background: #efeeea; color: var(--ink); font: 1rem/1.5 Inter, system-ui, sans-serif; }
+body { max-width: 56rem; margin: 2rem auto; padding: 3rem 3.5rem; background: #fff; border-top: 4px solid var(--ink); }
+h1, h2, h3, h4, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+h1 { font-size: clamp(2rem, 6vw, 3.1rem); font-weight: 750; letter-spacing: -.035em; line-height: 1.05; }
+header .role { margin-top: .4rem; font-size: 1.2rem; font-weight: 500; }
+header ul { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; margin-top: .7rem; }
+header li, .when, h2 { font: 500 .8rem/1.5 Plex, ui-monospace, monospace; color: var(--soft); }
+header li a { display: inline-block; padding: .25rem 0; }
+.pdf { color: #fff; background: var(--ink); padding: .25rem .7rem !important; text-decoration: none; }
+.opening { margin-top: 1.2rem; }
+h2 { margin: 2.2rem 0 1rem; padding-top: .5rem; border-top: 1px solid var(--ink); color: var(--ink); letter-spacing: .06em; text-transform: uppercase; }
+.row { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); gap: 0 .8rem; margin-top: 1rem; }
+.when { padding-top: .12rem; }
+.row .row { grid-column: 1 / -1; margin-top: .7rem; }
+h3 { font-size: 1.1rem; font-weight: 620; }
+h3 span, .soft { color: var(--soft); font-weight: 400; }
+h4 { font-size: 1rem; font-weight: 620; }
+.row li, .row li + li { margin-top: .45rem; }
+dl { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: .45rem .8rem; margin: 0; }
+dt { font-weight: 620; } dd { margin: 0; }
+@media (max-width: 44rem) {
+  body { margin: 0; padding: 1.6rem 1.2rem 3rem; }
+  .row, dl { grid-template-columns: minmax(0, 1fr); }
+  dd { margin-bottom: .5rem; }
+}
+@media print { html { background: none; font-size: 10pt; } body { margin: 0; padding: 0; } .pdf { display: none !important; } }
+</style>
+</head>
+<body>
+<header>
+<h1>{{ name }}</h1>
+<p class="role">{{ headline }}</p>
+<ul>
+{% if place %}<li>{{ place }}</li>
+{% endif %}{% for link in links %}<li><a href="{{ link.url }}">{{ link.label or link.name }}</a></li>
+{% endfor %}<li><a class="pdf" href="{{ pdf_name }}" download>PDF</a></li>
+</ul>
+</header>
+<main>
+<p class="opening">{{ marked(summary) }}</p>
+<section aria-labelledby="experience">
+<h2 id="experience">Experience</h2>
+{% for job in experience %}
+{% if job.teams | length == 1 %}
+{% set team = job.teams[0] %}
+<div class="row"><p class="when">{{ job.period }}</p><div>
+<h3>{{ job.position }}{% if not team.projects %} <span>{{ [job.employer, team.team] | select | join(", ") }}</span>{% endif %}</h3>
+<ul>{{ told(team) }}</ul>
+</div></div>
+{% else %}
+<div class="row"><p class="when">{{ job.period }}</p><h3>{{ job.position }} <span>{{ job.employer }}</span></h3>
+{% for team in job.teams %}
+<div class="row"><p class="when">{{ team.period }}</p><div>
+<h4>{{ team.team }}</h4>
+<ul>{{ told(team) }}</ul>
+</div></div>
+{% endfor %}
+</div>
+{% endif %}
+{% endfor %}
+</section>
+{% if earlier %}
+<section aria-labelledby="earlier">
+<h2 id="earlier">Earlier experience</h2>
+{% for role in earlier %}
+<div class="row"><p class="when">{{ role.period }}</p><p><strong>{{ role.position }}</strong> <span class="soft">{{ role.employer.rstrip(".") }}.</span> {{ marked(role.statement) }}</p></div>
+{% endfor %}
+</section>
+{% endif %}
+{% if patents or publications %}
+<section aria-labelledby="research">
+<h2 id="research">Patents and publications</h2>
+{% for patent in patents %}
+<div class="row"><p class="when">{{ patent.date }}</p><p>{{ patent.title }}. <span class="soft">{{ linked(patent.url, "US patent " ~ patent.number ~ ", " ~ patent.status) }}</span></p></div>
+{% endfor %}
+{% for paper in publications %}
+<div class="row"><p class="when">{{ paper.year }}</p><p>{{ paper.name }}. <span class="soft"><em>{{ linked(paper.url, paper.publisher) }}</em>, {% if paper.well_cited %}<strong>cited {{ paper.citations }} times</strong>{% else %}cited {{ paper.citations }} times{% endif %}</span></p></div>
+{% endfor %}
+</section>
+{% endif %}
+{% if skills %}
+<section aria-labelledby="skills">
+<h2 id="skills">Skills</h2>
+<dl>
+{% for line in skills %}
+<dt>{{ line.label }}</dt><dd>{{ line.keywords | join(", ") }}</dd>
+{% endfor %}
+</dl>
+</section>
+{% endif %}
+{% if education %}
+<section aria-labelledby="education">
+<h2 id="education">Education</h2>
+{% for degree in education %}
+<div class="row"><p class="when">{{ degree.period }}</p><p><strong>{{ degree.degree }}, {{ degree.area }}</strong> <span class="soft">{{ degree.school }}, {{ degree.location }}</span></p></div>
+{% endfor %}
+</section>
+{% endif %}
+</main>
+</body>
+</html>

@@ -1,9 +1,9 @@
 // The two-page CV: a narrow rail that holds dates and nothing else, so the text
-// gets the rest of the page. `content.json` comes from content.py; `scale`
-// shrinks or grows the type, and the <fit> mark at the end tells the caller how
-// many pages that took.
+// gets the rest of the page. `content.json` comes from content.py; `scale`, in it
+// or on the command line, shrinks or grows the type, and the <fit> mark at the
+// end tells the caller how many pages that took.
 #let c = json("content.json")
-#let s = float(sys.inputs.at("scale", default: "1"))
+#let s = float(sys.inputs.at("scale", default: c.at("scale", default: 1)))
 #let size = 9.4pt * s
 #let lead = 4.1pt * s
 #let ink = rgb("#191815")
@@ -79,12 +79,12 @@
   }
 }
 
-== Earlier experience
+#if c.earlier != () [== Earlier experience]
 #for (i, r) in c.earlier.enumerate() {
   row(r.period, gap: if i == 0 { 0pt } else { near }, breakable: false, [*#r.position* #quiet(r.employer.trim(".", at: end) + ".") #marked(r.statement)])
 }
 
-== Patents and publications
+#if c.patents + c.publications != () [== Patents and publications]
 #for (i, p) in c.patents.enumerate() {
   row(p.date, gap: if i == 0 { 0pt } else { near }, breakable: false,
     [#p.title. #quiet(to(p.url, box[US patent #p.number, #p.status]))])
@@ -94,13 +94,13 @@
     [#p.name. #quiet[#if p.url != "" { to(p.url, emph(p.publisher)) } else { emph(p.publisher) }, #box(if p.well_cited [*cited #p.citations times*] else [cited #p.citations times])]])
 }
 
-== Skills
+#if c.skills != () [== Skills]
 #for (i, x) in c.skills.enumerate() {
   block(above: if i == 0 { 0pt } else { near }, breakable: false,
     grid(columns: (92pt * s, 1fr), column-gutter: 8pt, strong(x.label), x.keywords.join(", ")))
 }
 
-== Education
+#if c.education != () [== Education]
 #for (i, e) in c.education.enumerate() {
   row(e.period, gap: if i == 0 { 0pt } else { near }, breakable: false,
     [*#e.degree, #e.area* #quiet[#e.school, #box(e.location)]])

@@ -11,7 +11,7 @@ from collections.abc import Iterable, Iterator
 from itertools import groupby
 
 from cv_forge.models.resume import PersonalInfo, Project, Resume, WorkEntry
-from cv_forge.models.two_page import Emphasis, Statement, TwoPageSpec
+from cv_forge.models.two_page import Emphasis, ProjectPick, Statement, TwoPageSpec
 from cv_forge.render.html_intro import contact_link
 
 WELL_CITED = 100
@@ -49,7 +49,7 @@ def two_page_content(
                 **_heading(resume, work[pick.role]),
                 "team": work[pick.role].department,
                 "statements": [text.statement(s) for s in pick.statements],
-                "projects": [text.project(i) for i in pick.projects],
+                "projects": [text.project(p) for p in pick.projects],
             }
             for pick in spec.experience
         ),
@@ -80,7 +80,14 @@ def _unknown_ids(resume: Resume, spec: TwoPageSpec) -> Iterator[str]:
     statements += [pick.statement for pick in spec.earlier]
     named = {
         "role": (roles, [pick.role for pick in (*spec.experience, *spec.earlier)]),
-        "project": (projects, [i for pick in spec.experience for i in pick.projects]),
+        "project": (
+            projects,
+            [
+                p.project if isinstance(p, ProjectPick) else p
+                for pick in spec.experience
+                for p in pick.projects
+            ],
+        ),
         "project or role": (roles | projects, [s.source for s in statements]),
         "patent": ({p.id for p in resume.patents}, spec.patents),
         "publication": ({p.id for p in resume.publications}, spec.publications),
@@ -132,23 +139,36 @@ class _TextPicker:
         runs.append({"text": text[at:], "style": "plain"})
         return [run for run in runs if run["text"]]
 
-    def project(self, project_id: str) -> dict[str, object]:
-        project = self._entries[project_id]
-        text = " ".join([project.description, *project.achievements])
-        return {"name": project.name, "url": project.url, "text": self.runs(text)}
+    def project(self, pick: str | ProjectPick) -> dict[str, object]:
+        if isinstance(pick, ProjectPick):
+            project = self._entries[pick.project]
+            told = [self._find(pick.project, begins) for begins in pick.begins]
+        else:
+            project = self._entries[pick]
+            told = [project.description, *project.achievements]
+        text = self.runs(" ".join(told))
+        return {"name": project.name, "url": project.url, "text": text}
 
     def statement(self, pick: Statement) -> list[dict[str, str]]:
         entry = self._entries[pick.source]
-        found = [s for s in _statements_of(entry) if s.startswith(pick.begins)]
-        if len(found) != 1:
-            count = "no statement begins" if not found else "several statements begin"
-            self._unmatched.append(f'{pick.source}: {count} "{pick.begins}"')
-            return []
         prefix = f"{entry.name}: " if pick.named and isinstance(entry, Project) else ""
-        return self.runs(prefix + found[0])
+        return self.runs(prefix + self._find(pick.source, pick.begins))
+
+    def _find(self, source: str, begins: str) -> str:
+        """The statement of *source* that opens so; '' and a problem otherwise."""
+        said = statements_of(self._entries[source])
+        # A statement that opens a longer one is named by its whole text.
+        found = [s for s in said if s == begins] or [
+            s for s in said if s.startswith(begins)
+        ]
+        if len(found) == 1:
+            return found[0]
+        count = "several statements begin" if found else "no statement begins"
+        self._unmatched.append(f'{source}: {count} "{begins}"')
+        return ""
 
 
-def _statements_of(entry: WorkEntry | Project) -> list[str]:
+def statements_of(entry: WorkEntry | Project) -> list[str]:
     """The sentences of the prose, each outcome whole, and highlights.
 
     A highlight may open with a label ("Advisory: ..."); it can be picked with
@@ -157,7 +177,7 @@ def _statements_of(entry: WorkEntry | Project) -> list[str]:
     prose = entry.description if isinstance(entry, Project) else entry.summary
     outcomes = entry.achievements if isinstance(entry, Project) else []
     unlabelled = [h.split(": ", 1)[1] for h in entry.highlights if ": " in h]
-    sentences = _SENTENCE_BREAK.split(prose)
+    sentences = filter(None, _SENTENCE_BREAK.split(prose))
     return list(dict.fromkeys([*sentences, *outcomes, *entry.highlights, *unlabelled]))
 
 

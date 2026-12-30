@@ -36,12 +36,22 @@ class Statement(_Strict):
     )
 
 
+class ProjectPick(_Strict):
+    """A project told in some of its statements, named by how each begins."""
+
+    project: EntryId
+    begins: list[str] = Field(min_length=1)
+
+
 class RolePick(_Strict):
-    """A role with either picked statements or whole projects under it."""
+    """A role with either picked statements or projects under it.
+
+    A project named by its id alone is told whole.
+    """
 
     role: EntryId
     statements: list[Statement] = []
-    projects: list[EntryId] = []
+    projects: list[EntryId | ProjectPick] = []
 
     @model_validator(mode="after")
     def _one_kind_of_content(self) -> Self:
