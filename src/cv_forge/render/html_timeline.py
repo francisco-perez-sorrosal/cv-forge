@@ -12,7 +12,7 @@ from datetime import date
 
 from cv_forge.data.store import ResumeStore
 from cv_forge.models.resume import Resume, WorkEntry
-from cv_forge.render.html_text import EN_DASH, PRESENT
+from cv_forge.render.dates import EN_DASH, PRESENT
 
 # A calendar-versioned release tag: 2026.09.14, or 2026.09.14.2 for a later
 # release on the same day.

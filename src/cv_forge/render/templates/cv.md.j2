@@ -76,7 +76,7 @@
 <!-- SECTION: Courses and Certifications -->
 ## Courses and Certifications
 {% for c in resume.certificates %}
-{% set inst = c.institution_id | inst_name %}
+{% set inst = institution_name(c.institution_id) %}
 {% set url_part = (" — [link](" ~ c.url ~ ")") if c.url else "" %}
 {% set loc_part = (", " ~ c.location) if c.location else "" %}
 {% set fmt_part = (" [" ~ c.format ~ "]") if c.format else "" %}
@@ -87,7 +87,7 @@
 <!-- SECTION: Education -->
 ## Education
 {% for e in resume.education %}
-{% set inst = e.institution_id | inst_name %}
+{% set inst = institution_name(e.institution_id) %}
 {% set period = (e.start_date ~ "–" ~ e.end_date) if e.end_date else e.start_date %}
 {% set loc = (", " ~ e.location) if e.location else "" %}
 {# The field is left out where the title already names it, as in the other formats. #}

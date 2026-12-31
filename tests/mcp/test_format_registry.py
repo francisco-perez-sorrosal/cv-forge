@@ -8,7 +8,7 @@ it leaves out is hidden from the client, and one that is gone breaks the read.
 from __future__ import annotations
 
 from cv_forge.mcp.resources import _FORMAT_REGISTRY
-from cv_forge.render.renderers import TEMPLATES_DIR
+from cv_forge.render.environment import TEMPLATES_DIR
 
 
 def registered_templates() -> set[str]:

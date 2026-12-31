@@ -98,8 +98,8 @@
   {% for e in resume.education %}
   <li class="degree" id="{{ e.id }}"{% if span_styles.get(e.id) %} style="{{ span_styles[e.id] }}"{% endif %}>
     <span class="degree-name">{{ e | degree_name }}</span>
-    <span class="degree-school">{{ e.institution_id | inst_name }}</span>
-    <span class="degree-period">{{ e | html_period }}</span>
+    <span class="degree-school">{{ institution_name(e.institution_id) }}</span>
+    <span class="degree-period">{{ e | period }}</span>
     {% for thesis in theses.get(e.id, []) %}
     <a class="degree-thesis" href="#{{ thesis.id }}">{{ thesis.name }}</a>
     {% endfor %}
@@ -122,7 +122,7 @@
           {% else %}
           <span class="course-name">{{ c.name }}</span>
           {% endif %}
-          <span class="course-issuer">{{ c.institution_id | inst_name }}</span>
+          <span class="course-issuer">{{ institution_name(c.institution_id) }}</span>
           {% if c.location %}
           <span class="course-place">{{ c.location }}</span>
           {% endif %}

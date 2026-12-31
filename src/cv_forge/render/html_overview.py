@@ -13,12 +13,13 @@ from itertools import groupby
 from cv_forge.data.store import ResumeStore
 from cv_forge.models.resume import Certificate, Project, Resume, WorkEntry
 from cv_forge.models.semantics import RelationshipType
+from cv_forge.render.dates import html_period
 from cv_forge.render.html_intro import (
     LEDE_SENTENCES,
     employer_span,
     patents_noun,
 )
-from cv_forge.render.html_text import counted, html_period, project_label
+from cv_forge.render.html_text import counted, project_label
 from cv_forge.render.html_timeline import moment, years_span
 from cv_forge.render.sections import SECTION_KEYS
 from cv_forge.render.sentences import sentences_of

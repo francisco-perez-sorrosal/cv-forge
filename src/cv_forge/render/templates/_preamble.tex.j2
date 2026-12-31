@@ -47,7 +47,6 @@
 \name{\Huge {{ name_parts[:1] | join(" ") | latex_escape }}}{\Huge {{ name_parts[1:] | join(" ") | latex_escape }}}
 \title{{ "{" }}{{ resume.personal_info.label | latex_escape }}{{ "}" }}
 {# One argument per address line the data holds: the header prints each on a line of its own. #}
-{% set address_lines = resume.personal_info.location | address_lines %}
 {% if address_lines %}
 \address{{ "{" }}{{ address_lines | map("latex_escape") | join("}{") }}{{ "}" }}
 {% endif %}

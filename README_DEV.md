@@ -366,7 +366,7 @@ Note: `wasmer deploy` probes `/` (not configurable) and reports a false "fails w
 ### Adding a New Render Format
 
 1. Add a template file `src/cv_forge/render/templates/cv.<ext>.j2`
-2. Add a renderer function in `src/cv_forge/render/renderers.py`
+2. Add its environment (the filters it calls) in `src/cv_forge/render/environment.py` and a renderer function in `src/cv_forge/render/renderers.py`
 3. Wire it into the `cli/main.py` render subcommand
 4. Add tests in `tests/cli/test_render.py`
 5. Update `.github/workflows/publish.yml` to include the new format in release assets

@@ -22,7 +22,7 @@
   {% if proj.start_date or proj.url %}
   <p class="entry-meta">
     {% if proj.start_date %}
-    <span class="entry-period">{{ proj | html_period }}</span>
+    <span class="entry-period">{{ proj | period }}</span>
     {% endif %}
     {% if proj.url %}
     {# The span takes the separating dot, which would be underlined in the link. #}
@@ -88,11 +88,11 @@
 <article class="entry" id="{{ w.id }}" data-level="2" data-kind="role" data-ref="{{ ref }}" data-depth="{{ depths[w.id] }}"{{ span_style(w.id) }}>
   <h3 class="entry-title" id="{{ w.id }}-title">{{ w.position }}{% if w.department %}, {{ w.department }}{% endif %}</h3>
   <p class="entry-meta">
-    <span class="entry-org">{{ w.institution_id | inst_name }}</span>
+    <span class="entry-org">{{ institution_name(w.institution_id) }}</span>
     {% if w.location %}
     <span class="entry-place">{{ w.location }}</span>
     {% endif %}
-    <span class="entry-period">{{ w | html_period }}</span>
+    <span class="entry-period">{{ w | period }}</span>
   </p>
   {% if w.roles %}
   <ul class="entry-tags" aria-label="Focus">

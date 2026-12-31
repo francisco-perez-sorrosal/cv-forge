@@ -1,5 +1,5 @@
-{% set period = w | typst_period %}
-{% set employer = w | employer_name | typst_escape %}
+{% set period = w | period %}
+{% set employer = employer_name(w) | typst_escape %}
 {% set loc = w.location if w.location else "" %}
 {% if w.roles %}
 {% set roles_str = w.roles | join(", ") | typst_escape %}
@@ -18,7 +18,7 @@
 {% if w.projects %}
 #cv-line[][
 {% for p in w.projects %}
-{% set p_period = p | typst_period %}
+{% set p_period = p | period %}
 {% set show_p_period = p_period and p_period != period %}
 {% set p_name = (p.name | typst_escape) if not p.url else '#link("' ~ (p.url | typst_string) ~ '")[' ~ (p.name | typst_escape) ~ ']' %}
 {% if show_p_period %}

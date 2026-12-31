@@ -15,7 +15,8 @@ import re
 import pytest
 
 from cv_forge.data.store import ResumeStore
-from cv_forge.render.renderers import TEMPLATES_DIR, render_html
+from cv_forge.render.environment import TEMPLATES_DIR
+from cv_forge.render.renderers import render_html
 from tests.support.html_page import (
     entries,
     links_within,

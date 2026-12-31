@@ -20,7 +20,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from cv_forge.render.renderers import TEMPLATES_DIR
+from cv_forge.render.environment import TEMPLATES_DIR
 from tests.support.html_page import entries
 from tests.support.html_page_data import page_holding
 from tests.support.html_styles import (

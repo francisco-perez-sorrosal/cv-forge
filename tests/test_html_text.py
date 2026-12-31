@@ -6,13 +6,10 @@ marked inside outcomes.
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-
 import pytest
 
 from cv_forge.models.resume import EntryId, Project
 from cv_forge.render.html_text import (
-    html_period,
     mark_figures,
     panel_label,
     project_label,
@@ -20,8 +17,6 @@ from cv_forge.render.html_text import (
 )
 from tests.support.html_page import parse_page, text_inside, texts_within
 from tests.support.html_page_data import HOSTILE_MARKUP
-
-EN_DASH = "\u2013"
 
 DESCRIBED_PROJECT = Project(
     id=EntryId("proj-described"),
@@ -31,26 +26,6 @@ DESCRIBED_PROJECT = Project(
     keywords=["ranking"],
 )
 BARE_PROJECT = Project(id=EntryId("proj-bare"), name="Bare")
-
-
-class TestPeriod:
-    @pytest.mark.parametrize(
-        ("start", "end", "expected"),
-        [
-            ("2021", "2023", f"2021{EN_DASH}2023"),
-            ("2022-06", "2022-12", f"Jun{EN_DASH}Dec 2022"),
-            ("2021-11", "2022-02", f"Nov 2021{EN_DASH}Feb 2022"),
-            ("2022-06", "2023", f"Jun 2022{EN_DASH}2023"),
-            ("1999", "1999", "1999"),
-            ("2022-06", "2022-06", "Jun 2022"),
-            ("2025", "", f"2025{EN_DASH}Present"),
-            ("2025-03", "", f"Mar 2025{EN_DASH}Present"),
-            ("", "", ""),
-        ],
-    )
-    def test_formats_a_date_range_for_readers(self, start, end, expected):
-        entry = SimpleNamespace(start_date=start, end_date=end)
-        assert html_period(entry) == expected
 
 
 class TestSentences:

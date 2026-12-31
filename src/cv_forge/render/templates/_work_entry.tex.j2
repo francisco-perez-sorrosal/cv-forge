@@ -1,5 +1,5 @@
-{% set period = w | latex_period %}
-{% set employer = w | employer_name | latex_escape %}
+{% set period = w | period %}
+{% set employer = employer_name(w) | latex_escape %}
 {% set loc = w.location | latex_escape %}
 {% if w.roles %}
 {% set roles_str = "\\textbf{Roles}: " ~ (w.roles | join(", ") | latex_escape) %}
@@ -10,7 +10,7 @@
 {% if w.projects %}
 \begin{itemize}[leftmargin=*,noitemsep,topsep=0pt,parsep=3pt,partopsep=0pt]
 {% for p in w.projects %}
-{% set p_period = p | latex_period %}
+{% set p_period = p | period %}
 {% set show_p_period = p_period and p_period != period %}
 {% set p_name %}{% if p.url %}\href{{ "{" }}{{ p.url | latex_url }}{{ "}{" }}{{ p.name | latex_escape }}{{ "}" }}{% else %}{{ p.name | latex_escape }}{% endif %}{% endset %}
 {% set p_header %}{% if show_p_period %}{{ p_name }} ({{ p_period | latex_escape }}){% else %}{{ p_name }}{% endif %}{% endset %}

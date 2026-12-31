@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 
-from cv_forge.render.renderers import TEMPLATES_DIR
+from cv_forge.render.environment import TEMPLATES_DIR
 from tests.support.html_page import not_among
 from tests.support.html_styles import (
     declarations,

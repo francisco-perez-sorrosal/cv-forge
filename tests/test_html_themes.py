@@ -23,8 +23,9 @@ from pathlib import Path
 import pytest
 import yaml
 
+from cv_forge.render.environment import TEMPLATES_DIR
 from cv_forge.render.html_themes import DEFAULT_THEME, SCRIPT_ASSETS, THEMES
-from cv_forge.render.renderers import TEMPLATES_DIR, render_html
+from cv_forge.render.renderers import render_html
 from tests.support.html_page import (
     elements,
     head_script,

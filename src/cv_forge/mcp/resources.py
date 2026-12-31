@@ -8,8 +8,8 @@ from pydantic import BaseModel
 from cv_forge.data.release import ArtifactUnavailable, format_unavailable
 from cv_forge.mcp.server import get_provider, get_store, mcp
 from cv_forge.models import Resume, SemanticOverlay
+from cv_forge.render.environment import TEMPLATES_DIR
 from cv_forge.render.renderers import (
-    TEMPLATES_DIR,
     get_section,
     render_html,
     render_latex,

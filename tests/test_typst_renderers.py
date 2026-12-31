@@ -6,7 +6,6 @@ import json
 import re
 import subprocess
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -20,7 +19,6 @@ from cv_forge.models.tailoring import (
 )
 from cv_forge.render.escaping import typst_escape, typst_string
 from cv_forge.render.renderers import (
-    _typst_period_filter,
     render_tailored_typst,
     render_typst,
 )
@@ -166,39 +164,6 @@ class TestTypstStringFilter:
     )
     def test_keeps_a_value_inside_its_string_literal(self, text, escaped):
         assert typst_string(text) == escaped
-
-
-# --- Typst period filter ---
-
-
-class TestTypstPeriodFilter:
-    def test_year_range(self):
-        obj = SimpleNamespace(start_date="2020", end_date="2023")
-        assert _typst_period_filter(obj) == "2020--2023"
-
-    def test_no_end_date(self):
-        obj = SimpleNamespace(start_date="2020", end_date="")
-        assert _typst_period_filter(obj) == "2020--Now"
-
-    def test_no_start_date(self):
-        obj = SimpleNamespace(start_date="", end_date="2023")
-        assert _typst_period_filter(obj) == ""
-
-    def test_same_year_only(self):
-        obj = SimpleNamespace(start_date="2022", end_date="2022")
-        assert _typst_period_filter(obj) == "2022"
-
-    def test_same_year_with_months(self):
-        obj = SimpleNamespace(start_date="2022-06", end_date="2022-12")
-        assert _typst_period_filter(obj) == "Jun--Dec 2022"
-
-    def test_cross_year_with_months(self):
-        obj = SimpleNamespace(start_date="2021-03", end_date="2023-09")
-        assert _typst_period_filter(obj) == "Mar 2021--Sep 2023"
-
-    def test_start_month_end_year_only(self):
-        obj = SimpleNamespace(start_date="2021-06", end_date="2023")
-        assert _typst_period_filter(obj) == "Jun 2021--2023"
 
 
 # --- render_typst ---

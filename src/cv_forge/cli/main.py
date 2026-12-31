@@ -78,8 +78,8 @@ from cv_forge.models.validation import (
     validate_overlay,
     validate_resume,
 )
+from cv_forge.render.context import CONTACT_STAND_IN
 from cv_forge.render.renderers import (
-    CONTACT_STAND_IN,
     render_html,
     render_latex,
     render_markdown,

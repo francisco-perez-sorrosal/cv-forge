@@ -84,7 +84,7 @@
 \section{Courses}
 
 {% for c in resume.certificates %}
-{% set inst = c.institution_id | inst_name %}
+{% set inst = institution_name(c.institution_id) %}
 {% set cert_link = "\\href{" ~ (c.url | latex_url) ~ "}{Certificate}" if c.url else "" %}
 {% set loc_or_format = c.format | latex_escape %}
 {% set loc = c.location | latex_escape %}
@@ -97,8 +97,8 @@
 \section{Education}
 
 {% for e in resume.education %}
-{% set inst = e.institution_id | inst_name %}
-{% set period = e | latex_period %}
+{% set inst = institution_name(e.institution_id) %}
+{% set period = e | period %}
 {% set dept_inst = ((e.department | latex_escape) ~ " at " if e.department else "") ~ (inst | latex_escape) %}
 {% set loc = e.location | latex_escape %}
 {% set degree = e.study_type | latex_escape %}

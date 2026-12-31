@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from cv_forge.data.store import ResumeStore
 from cv_forge.models.resume import PatentStatus, PersonalInfo, Resume, WorkEntry
-from cv_forge.render.html_text import html_period
+from cv_forge.render.dates import html_period
 from cv_forge.render.html_timeline import (
     first_role,
     moment,

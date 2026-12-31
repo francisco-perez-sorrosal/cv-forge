@@ -84,7 +84,7 @@
 {% raw %}= Courses{% endraw %}
 
 {% for c in resume.certificates %}
-{% set inst = c.institution_id | inst_name %}
+{% set inst = institution_name(c.institution_id) %}
 {% set loc_or_format = c.format if c.format else "" %}
 {% set loc = c.location if c.location else "" %}
 {% raw %}#cv-entry({% endraw %}
@@ -106,8 +106,8 @@
 {% raw %}= Education{% endraw %}
 
 {% for e in resume.education %}
-{% set inst = e.institution_id | inst_name %}
-{% set period = e | typst_period %}
+{% set inst = institution_name(e.institution_id) %}
+{% set period = e | period %}
 {% set dept_inst = ((e.department | typst_escape) ~ " at " if e.department else "") ~ (inst | typst_escape) %}
 {% set loc = e.location if e.location else "" %}
 {% set degree = e.study_type | typst_escape %}

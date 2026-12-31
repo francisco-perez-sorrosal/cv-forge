@@ -17,7 +17,7 @@ from cv_forge.control.tailored import (
     problems,
     public_cv,
 )
-from cv_forge.render.renderers import CONTACT_STAND_IN
+from cv_forge.render.context import CONTACT_STAND_IN
 from cv_forge.render.two_page.content import two_page_content
 from tests.support.control_center import statement
 

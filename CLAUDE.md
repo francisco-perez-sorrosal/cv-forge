@@ -144,14 +144,15 @@ Complete deployment runbooks: `README_DEV.md` (local and CI deploy, native exten
 
 - Every format prints the sections of the CV in one order, stated once in `render/sections.py`: Profile, Experience, Research, Patents, Skills, Education, Courses, Leadership, Activities, Languages, Interests. `tests/test_section_order.py` pins the order and that the web page, Markdown, LaTeX and Typst follow it
 - `cv.md.j2`, `cv.tex.j2` and `cv.typ.j2` do not hold an order: each loops over `included_sections` and prints the section a name asks for. To move a section, change `render/sections.py`; to add one, add it there and a branch in each template
-- A tailored CV goes through the same templates. `_tailored_context()` replaces `included_sections` with the sections its spec asks for, in the spec's order, and sets `profile_override`: there are no separate tailored templates
+- A tailored CV goes through the same templates. `tailored_context()` in `render/context.py` replaces `included_sections` with the sections its spec asks for, in the spec's order, and sets `profile_override`: there are no separate tailored templates
 - A section has two public names: its `key` is its id on the web page (`#experience`), its `name` is what the MCP section tools and a tailoring spec call it (`Professional Experience`). Neither is renamed
 
 ## Jinja2/LaTeX Template Gotchas
 
 - `{% raw %}...{% endraw %}` blocks in templates protect LaTeX special chars from Jinja2. These work correctly inside `{% include %}` — included files process raw/endraw independently
 - `_preamble.tex.j2` contains personal data (name, title, profiles) between two raw blocks. `cv.tex.j2` gets personal data from this shared partial. A tailored render's `profile_override` is handled in `cv.tex.j2` inside `\begin{document}`, not in the preamble
-- `_template_context()` passes `enrich=False` for all LaTeX rendering — semantic enrichment (project links, skill levels) is for markdown, HTML, and Typst
+- LaTeX is always rendered with `enrich=False` — semantic enrichment (project links, skill levels) is for markdown, HTML, and Typst
+- A template gets its data from `render/context.py` and its filters from `render/environment.py`. What needs the CV to answer, such as `institution_name(id)`, is in the context; a filter knows only the value it is given, so the four environments are made once and keep their compiled templates. `period` is the same filter name in every format, and each words it in its own way
 - LaTeX commands containing `{#N}` (e.g., `\newcommand{\foo}[1]{#1}`) must be inside `{% raw %}` blocks because `{#` triggers Jinja2's comment parser. This is distinct from the `{{ "{" }}` brace-escaping used elsewhere
 - New Pydantic models follow `ConfigDict(populate_by_name=True)` + `Field()` pattern — same as `resume.py` and `semantics.py`
 
