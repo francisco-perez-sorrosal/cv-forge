@@ -12,20 +12,26 @@ CvForge: {
   PluginForge: {
     label: "plugins/cv-forge"
   }
-  McpSurface: {
-    label: "mcp"
-  }
   Cli: {
     label: "cli"
   }
-  Render: {
-    label: "render"
+  McpSurface: {
+    label: "mcp"
+  }
+  Control: {
+    label: "control"
+  }
+  Schemas: {
+    label: "schemas"
   }
   DataSource: {
     label: "data-source"
   }
-  Schemas: {
-    label: "schemas"
+  Typeset: {
+    label: "typeset"
+  }
+  Render: {
+    label: "render"
   }
   DataStore: {
     label: "data-store"
@@ -45,12 +51,18 @@ CvForge.Schemas -> CvForge.Models: "generated from"
 CvForge.Render -> CvForge.DataStore: "reads"
 CvForge.McpSurface -> CvForge.Render: "renders markdown, LaTeX, HTML, Typst"
 CvForge.Cli -> CvForge.Render: "writes rendered output"
+CvForge.Typeset -> CvForge.Render: "sets the content of"
 CvForge.DataSource -> CvForge.DataStore: "builds a store per snapshot"
 CvForge.McpSurface -> CvForge.DataSource: "reads the current snapshot per call"
 CvForge.Cli -> CvForge.DataSource: "loads a local directory"
+CvForge.Control -> CvForge.DataSource: "loads a local directory"
+CvForge.Cli -> CvForge.McpSurface: "serves locally"
 CvForge.PluginCv -> CvForge.McpSurface: "declares the deployed endpoint"
+CvForge.Cli -> CvForge.Typeset: "makes the two-page PDF"
+CvForge.Cli -> CvForge.Control: "opens"
 CvForge.Cli -> CvForge.Schemas: "exports from the models"
 CvForge.PublishWorkflow -> CvForge.Cli: "invokes cv-forge render"
 CvForge.PluginForge -> CvForge.Cli: "drives local preview and validation"
+CvForge.Control -> CvForge.Typeset: "makes the pages"
 CvForge.DataSource -> Releases: "fetches release.json, YAML, PDF"
-CvForge.PublishWorkflow -> Releases: "uploads eight assets"
+CvForge.PublishWorkflow -> Releases: "uploads nine assets"

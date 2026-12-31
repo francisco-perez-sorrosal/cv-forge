@@ -1,5 +1,5 @@
 // cv-forge architecture model — L0 context and L1 components.
-// Regenerate renders with scripts/diagram-regen-hook.sh (pre-commit) or:
+// Regenerate with:
 //   likec4 gen d2 .ai-state/diagrams/architecture/src -o .ai-state/diagrams/architecture/rendered/
 //   d2 .ai-state/diagrams/architecture/rendered/<view>.d2 .ai-state/diagrams/architecture/rendered/<view>.svg
 
@@ -25,7 +25,7 @@ model {
   }
 
   releases = datastore "cv GitHub Releases" {
-    description "CalVer-tagged releases carrying eight stable-named assets plus release.json"
+    description "CalVer-tagged releases with nine stable-named assets, release.json among them"
   }
 
   wasmer = system "Wasmer Edge" {
@@ -36,7 +36,7 @@ model {
     description "Models, renderer, CLI, MCP server, publish workflow and two Claude Code plugins"
 
     models = component "models" {
-      description "Pydantic Resume, SemanticOverlay and TailoringSpec — the shape of the data. No I/O."
+      description "Pydantic Resume, SemanticOverlay, TailoringSpec and TwoPageSpec — the shape of the data. No I/O."
       technology "pydantic"
     }
     render = component "render" {
@@ -47,15 +47,23 @@ model {
       description "ResumeStore — read-only query layer over a parsed Resume and SemanticOverlay. No I/O."
     }
     dataSource = component "data-source" {
-      description "CvDataSnapshot, CvDataProvider, ReleaseFetcher, ArtifactCache, load_local_dir — the only code that knows about paths or the network."
-      technology "httpx"
+      description "CvDataSnapshot, CvDataProvider, ReleaseFetcher, load_local_dir — the only code that knows about paths or the network."
+      technology "httpx2"
     }
     mcpSurface = component "mcp" {
-      description "MCPServer construction, ASGI app and lifespan, 17 fps-cv:// resources, 16 tools, /healthz."
-      technology "mcp 2.2"
+      description "MCPServer construction, ASGI app and lifespan, resources, tools, /healthz."
+      technology "mcp 2.x"
     }
     cli = component "cli" {
-      description "cv-forge console script: render, validate, export-schemas, fetch-snapshot."
+      description "cv-forge console script, one module for each command."
+    }
+    typeset = component "typeset" {
+      description "Sets the two-page CV at the largest type that fits. The one place that starts a typesetting program."
+      technology "typst, LaTeX"
+    }
+    control = component "control" {
+      description "Control center: a local web app that takes a job offer to a tailored CV and an application, with an agent."
+      technology "starlette, sqlite, Claude Agent SDK"
     }
     schemas = component "schemas" {
       description "Generated JSON Schemas, committed and drift-checked. Source of truth mirrored into cv."
@@ -97,12 +105,18 @@ model {
   cvForge.cli -> cvForge.dataSource "loads a local directory"
   cvForge.cli -> cvForge.render "writes rendered output"
   cvForge.cli -> cvForge.schemas "exports from the models"
+  cvForge.cli -> cvForge.typeset "makes the two-page PDF"
+  cvForge.cli -> cvForge.mcpSurface "serves locally"
+  cvForge.cli -> cvForge.control "opens"
+  cvForge.typeset -> cvForge.render "sets the content of"
+  cvForge.control -> cvForge.dataSource "loads a local directory"
+  cvForge.control -> cvForge.typeset "makes the pages"
   cvForge.schemas -> cvForge.models "generated from"
   cvForge.publishWorkflow -> cvForge.cli "invokes cv-forge render"
   cvForge.pluginForge -> cvForge.cli "drives local preview and validation"
   cvForge.pluginCv -> cvForge.mcpSurface "declares the deployed endpoint"
   cvForge.dataSource -> releases "fetches release.json, YAML, PDF"
-  cvForge.publishWorkflow -> releases "uploads eight assets"
+  cvForge.publishWorkflow -> releases "uploads nine assets"
 }
 
 views {

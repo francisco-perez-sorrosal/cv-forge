@@ -13,10 +13,10 @@
 | **System** | cv-forge (machinery) + cv (data) |
 | **Type** | MCP server + document renderer + CLI + two Claude Code plugins, across two repositories |
 | **Language / Framework** | Python 3.13 / `mcp` 2.x (`MCPServer`), Jinja2, Pydantic v2 |
-| **Architecture pattern** | Layered package with a pure core (`models`, `render`) and a single impure edge (`data`), driven by two adapters (`mcp`, `cli`); repository-level split along the data/machinery seam |
+| **Architecture pattern** | Layered package with a pure core (`models`, `render`) and a single impure edge (`data`), driven by three adapters (`mcp`, `cli`, `control`); repository-level split along the data/machinery seam |
 | **Source stage** | Phase 5 creation / Pipeline `cv-repo-split` |
 | **Current as of** | `dec-008` (finalized 2026-09-14) — all eight decisions from the `cv-repo-split` pipeline are finalized records under `.ai-state/decisions/` and folded into §1–§3. |
-| **Last verified** | 2026-09-14 by verifier (post-implementation, live probes against Wasmer Edge and GitHub Releases) |
+| **Last verified** | 2027-01-01, against the code and the live endpoints |
 
 The system turns one structured YAML description of a CV into every form a consumer might want it in — an MCP tool surface for agents, five rendered document formats for humans, and a public web page — while keeping the CV *content* in a repository that contains nothing else. The content lives in `cv`; everything that reads, renders, serves or publishes it lives in `cv-forge`. The two are joined by exactly two pinned artifacts (a reusable GitHub workflow reference and a mirrored JSON Schema pair) and one runtime data path (GitHub Release assets), with no credential crossing the boundary in either direction.
 
@@ -24,12 +24,12 @@ Inside `cv-forge` the governing rule is a one-line layering claim: **`models` an
 
 ## 2. System Context
 
-![System Context (L0) — maintainer and CV consumer outside the boundary; the cv data repo calling cv-forge's publish workflow and pulling mirrored schemas; cv GitHub Releases holding the eight published assets; Wasmer Edge hosting the MCP app and the static CV site and fetching from Releases at runtime; the bit-agora marketplace sourcing both plugins from cv-forge at ref v1](diagrams/architecture/rendered/context.svg)
+![System Context (L0) — maintainer and CV consumer outside the boundary; the cv data repo calling cv-forge's publish workflow and pulling mirrored schemas; cv GitHub Releases holding the nine published assets; Wasmer Edge hosting the MCP app and the static CV site and fetching from Releases at runtime; the bit-agora marketplace sourcing both plugins from cv-forge at ref v1](diagrams/architecture/rendered/context.svg)
 
 <details>
 <summary>Diagram source: <code>diagrams/architecture/src/architecture.c4</code></summary>
 
-The LikeC4 model backs both the context (L0) and components (L1) views. Regenerate with the repo's pre-commit `diagram-regen` hook, or manually:
+The LikeC4 model backs both the context (L0) and components (L1) views. Regenerate with:
 
 ```
 likec4 gen d2 .ai-state/diagrams/architecture/src -o .ai-state/diagrams/architecture/rendered/
@@ -43,26 +43,26 @@ d2 .ai-state/diagrams/architecture/rendered/components.d2 .ai-state/diagrams/arc
 
 ## 3. Components
 
-![Components (L1) — inside cv-forge: models and render as the pure core, data as the only layer touching paths or the network, mcp and cli as the two drivers, schemas generated from models, publish.yml invoking the cli and uploading release assets, and the two plugins attaching to the mcp surface and the cli respectively](diagrams/architecture/rendered/components.svg)
+![Components (L1) — inside cv-forge: models and render as the pure core, data as the only layer touching paths or the network, mcp, cli and control as the three drivers, typeset setting the two-page CV, schemas generated from models, publish.yml invoking the cli and uploading release assets, and the two plugins attaching to the mcp surface and the cli respectively](diagrams/architecture/rendered/components.svg)
 
-<!-- aac:generated source=.ai-state/diagrams/architecture/src/architecture.c4 view=components last-regen=2026-09-13 -->
+<!-- aac:generated source=.ai-state/diagrams/architecture/src/architecture.c4 view=components last-regen=2027-01-01 -->
 
 ### 3a. Structural components
 
 | Component | Responsibility | Status | Key Files |
 |-----------|---------------|--------|-----------|
-| models | Pydantic definitions of `Resume`, `SemanticOverlay` and `TailoringSpec` — the shape of the data and the source of the exported JSON Schemas. No I/O, no paths, no network. | Built | `src/cv_forge/models/{resume,semantics,tailoring}.py` |
+| models | Pydantic definitions of `Resume`, `SemanticOverlay` and `TailoringSpec` — the shape of the data and the source of the exported JSON Schemas. No I/O, no paths, no network. | Built | `src/cv_forge/models/` |
 | render | Jinja2 renderers and templates producing markdown, LaTeX (moderncv), HTML and Typst (moderner-cv), full and tailored. Pure functions of a store. | Built | `src/cv_forge/render/{renderers,context,environment}.py`, `src/cv_forge/render/templates/` |
 | data-store | `ResumeStore` — read-only queries over a parsed `Resume` and `SemanticOverlay`: the entry index, entries by topic, and a warning for overlay ids the resume does not have. | Built | `src/cv_forge/data/store.py` |
 | data-source | `CvDataSnapshot` (immutable, parsed at the boundary), `CvDataProvider` (the one mutable holder, owns refresh and state), `ReleaseFetcher` (GitHub release access), `load_local_dir`. The only code that knows about filesystem paths or sockets. See `dec-006`. `ReleaseFetcher` is a `Protocol` in `provider.py`, implemented by `GitHubReleaseFetcher` in `release.py` (httpx2 with a certifi-backed TLS context); the provider keeps the PDF of the current release; `bootstrap.py` builds the provider from the environment for both the CLI and the Edge entrypoint. | Built | `src/cv_forge/data/{snapshot,release,local,provider,bootstrap}.py` |
-| mcp | `MCPServer` construction, ASGI app factory and lifespan, 17 `fps-cv://` resources, 16 tools, and the `/healthz` surface. Reads the current snapshot per call; never holds it across an await. | Built | `src/cv_forge/mcp/{server,app,resources,formats,answers}.py`, `src/cv_forge/mcp/tools/` |
+| mcp | `MCPServer` construction, ASGI app factory and lifespan, 17 `fps-cv://` addresses, 16 tools, and the `/healthz` surface. Reads the current snapshot per call; never holds it across an await. | Built | `src/cv_forge/mcp/{server,app,resources,formats,answers}.py`, `src/cv_forge/mcp/tools/` |
 | cli | The `cv-forge` console script: `render`, `validate`, `update-data` (see `dec-011`), `export-schemas`, `fetch-snapshot`, `serve`, `control`. The single render path shared by the maintainer, CI and the maintainer plugin. One module per subcommand. | Built | `src/cv_forge/cli/` |
 | schemas | Generated JSON Schema pair exported from the models, committed and drift-checked in CI. Source of truth for the copy mirrored into `cv`. See `dec-001`. | Built | `schemas/{resume,semantics}.schema.json` |
-| publish-workflow | Reusable `workflow_call` pipeline owned by `cv-forge` and invoked by `cv`: render every format, compile the PDF, build `release.json`, upload eight assets, deploy the static site, verify it answered. | Built | `.github/workflows/publish.yml` |
-| plugin-cv | Consumer-facing Claude Code plugin: native `{"type":"http"}` MCP declaration plus the `cv-analyst` and `cv-tailoring` skills. See `dec-007`. | Built | `plugins/cv/.claude-plugin/plugin.json`, `plugins/cv/skills/cv-analyst/`, `plugins/cv/skills/cv-tailoring/` <!-- aac-override: text-only path correction (topology unchanged), no .c4/diagram regen run — see LEARNINGS.md M1.21 --> |
+| publish-workflow | Reusable `workflow_call` pipeline owned by `cv-forge` and invoked by `cv`: render every format, compile the PDF, build `release.json`, upload nine assets, deploy the static site, verify it answered. | Built | `.github/workflows/publish.yml` |
+| plugin-cv | Consumer-facing Claude Code plugin: native `{"type":"http"}` MCP declaration plus the `cv-analyst` and `cv-tailoring` skills. See `dec-007`. | Built | `plugins/cv/.claude-plugin/plugin.json`, `plugins/cv/skills/cv-analyst/`, `plugins/cv/skills/cv-tailoring/` |
 | plugin-cv-forge | Maintainer-facing Claude Code plugin: `cv-data-edit` (edit → validate → preview → PR), `cv-publish` and `cv-forge-deploy` (both user-invocable only). No stored credentials — uses the operator's own `gh` session. | Built | `plugins/cv-forge/skills/{cv-data-edit,cv-publish,cv-forge-deploy}/**`, `plugins/cv-forge/.claude-plugin/plugin.json` |
-| typeset | Sets the two-page CV with Typst or LaTeX at the largest type that fits, and returns the PDF, pictures of the pages and the source. The one place that starts a typesetting program. | Built | `src/cv_forge/typeset/two_page.py` <!-- aac-override: new component, no .c4/diagram regen run yet --> |
-| control | A local web app where a person adapts the two-page CV to one job offer by talking with an agent. One gate for every change; append-only versions; an agent port with three tools and no reach; a publisher port. Storage, publisher and agent can each be replaced when it is hosted. | Built (local); hosting Planned | `src/cv_forge/control/` <!-- aac-override: new component, no .c4/diagram regen run yet --> |
+| typeset | Sets the two-page CV with Typst or LaTeX at the largest type that fits, and returns the PDF, pictures of the pages and the source. The one place that starts a typesetting program. | Built | `src/cv_forge/typeset/two_page.py` |
+| control | A local web app where a person adapts the two-page CV to one job offer by talking with an agent. One gate for every change; append-only versions; an agent port with three tools and no reach; a publisher port. Storage, publisher and agent can each be replaced when it is hosted. | Built (local); hosting Planned | `src/cv_forge/control/` |
 
 ### 3b. Capabilities
 
@@ -72,7 +72,7 @@ d2 .ai-state/diagrams/architecture/rendered/components.d2 .ai-state/diagrams/arc
 | Semantic enrichment | Topic taxonomy, cross-entry relationships and skill proficiency layered over the structured resume, surfaced through query tools and enriched markdown/HTML/Typst renders. | Built | `models/semantics.py`, `data/store.py`, `mcp/tools/semantic.py` |
 | Release-sourced data serving | Serve CV content that follows `cv`'s latest release without redeploying: baked snapshot at startup, `release.json`-gated refresh, atomic swap, degradation to stale rather than failure. | Built | `data/provider.py`, `mcp/app.py` |
 | One-render-path publishing | The maintainer's local preview and the CI publish run are the same code path over the same data, so local output is evidence about published output. | Built | `cli/render.py`, `.github/workflows/publish.yml` |
-| Cross-repo contract | Two pinned artifacts (`publish.yml@v1`, mirrored schemas) and one runtime data path, with no credential crossing the boundary. | Designed | `.github/workflows/publish.yml`, `schemas/` |
+| Cross-repo contract | Two pinned artifacts (`publish.yml@v1`, mirrored schemas) and one runtime data path, with no credential crossing the boundary. | Built | `.github/workflows/publish.yml`, `schemas/` |
 
 <!-- aac:end -->
 
@@ -81,11 +81,11 @@ d2 .ai-state/diagrams/architecture/rendered/components.d2 .ai-state/diagrams/arc
 | Interface | Type | Provider | Consumer(s) | Contract |
 |-----------|------|----------|-------------|----------|
 | `publish.yml` | GitHub reusable workflow | publish-workflow | `cv` repo | `workflow_call`; inputs `ref`, `data-path`, `formats`, `deploy-site`, `site-app`, `draft`; secret `WASMER_TOKEN`; caller supplies `permissions: contents: write` and its own `GITHUB_TOKEN` |
-| Release assets | HTTPS redirect | `cv` GitHub Releases | data, browsers, plugin skills | Eight stable version-free names under `releases/latest/download/`; `release.json` schema v1, additive-only |
+| Release assets | HTTPS redirect | `cv` GitHub Releases | data, browsers, plugin skills | Nine stable version-free names under `releases/latest/download/`; `release.json` schema v1, additive-only |
 | `schemas/*.schema.json` | JSON Schema 2020-12 | schemas | `cv` CI, editors, plugin skills | Generated from the models; mirrored copy in `cv` drift-checked against the pinned `v1` ref |
-| `fps-cv://*` | MCP resources | mcp | MCP clients | 17 URIs across rendered output, structured JSON, schemas, template catalog and links |
+| `fps-cv://*` | MCP resources | mcp | MCP clients | 17 addresses across rendered output, structured JSON, schemas, template catalog and links |
 | MCP tools | MCP tools | mcp | MCP clients | 16 tools (data, query, semantic, tailoring, summarize); `get_cv(format="pdf")` may return a structured unavailable outcome |
-| `GET /healthz` | HTTP | mcp | Wasmer, deploy verification, maintainer | 200 only with a validated snapshot loaded; body carries `origin`, `release_tag`, `loaded_at`, `refresh_state`, `consecutive_failures`; 503 otherwise |
+| `GET /healthz` | HTTP | mcp | Wasmer, deploy verification, maintainer | 200 only with a validated snapshot loaded; body carries `origin`, `release_tag`, `loaded_at`, `refresh_state`, `consecutive_failures`. The server does not start without one |
 | `cv-forge` CLI | Console script | cli | maintainer, CI, plugin skills | `render -f <fmt> [-o dir]`, `validate <dir>`, `export-schemas`, `fetch-snapshot` |
 | MCP endpoint declaration | JSON | plugin-cv | Claude Code | `{"type":"http","url":"https://fps-cv-mcp.wasmer.app/mcp"}` — `type` is required; an entry with a `url` and no `type` is read as stdio |
 
@@ -99,7 +99,7 @@ The load-bearing property is that the server is answering before the first fetch
 
 ### Publishing a new CV
 
-![Publish flow — a CalVer tag push on cv invokes cv-forge's reusable publish workflow, which checks out both repos, renders every format, compiles the PDF, builds release.json, uploads eight assets to the release, deploys the HTML to the Wasmer static site, and fails unless the live site answers with the tag](diagrams/publish-flow/rendered/publish-flow.svg)
+![Publish flow — a CalVer tag push on cv invokes cv-forge's reusable publish workflow, which checks out both repos, renders every format, compiles the PDF, builds release.json, uploads nine assets to the release, deploys the HTML to the Wasmer static site, and fails unless the live site answers with the tag](diagrams/publish-flow/rendered/publish-flow.svg)
 
 ## 6. Dependencies
 
@@ -109,13 +109,13 @@ The load-bearing property is that the server is answering before the first fetch
 | `pydantic` | `>=2.12,<2.13.5` | Data model and validation. Upper bound is the WASIX `pydantic-core` ceiling (`2.46.4`), not a compatibility concern — see `dec-004` | Critical |
 | `jinja2` | `>=3.1,<4` | All rendering paths | Critical |
 | `pyyaml` | `>=6.0,<7.0` | Parsing the CV data files | Critical |
-| `httpx` | `>=0.28,<0.29` | Release fetching; already in the closure via `mcp` | Critical (degrades to baked snapshot on failure) |
+| `httpx2` | `>=2.5,<3` | Release fetching; already in the closure via `mcp` | Critical (degrades to baked snapshot on failure) |
 | `loguru` | `>=0.7.3,<0.8` | Logging | Non-critical |
 | `starlette` / `uvicorn` | via `mcp` | ASGI app and server | Critical |
 | `check-jsonschema` | `0.38.0` | `cv` repo CI validation (not a `cv-forge` runtime dependency) | Non-critical |
 | TinyTeX + `moderncv` | CI-installed | PDF compilation in the publish workflow | Critical to publishing, absent at runtime |
-| `typst` CLI | CI-installed | Typst compilation (source-only in v1) | Non-critical |
-| `anybuild` + `wasmer` CLI | `0.28.x` / `>=7` | Edge build and deploy | Critical to deployment |
+| `typst` CLI | `dev` and `control` environments | The two-page CV, and the check that the Typst source compiles | Critical to publishing, absent at runtime |
+| `anybuild` + `wasmer` CLI | current / `>=7` | Edge build and deploy | Critical to deployment |
 
 ## 7. Constraints
 
@@ -126,7 +126,7 @@ The load-bearing property is that the server is answering before the first fetch
 | Unauthenticated GitHub requests: 60/hour per source IP, and a `304` still decrements | Performance | Drives the `release.json`-gated refresh (4 req/h/instance) rather than per-request fetching or pure ETag caching. |
 | Edge instances are ephemeral and horizontally multiplied with no session affinity | Technical | The transport must be stateless (which the 2026-07-28 spec revision makes the default) and any cache is per-instance. |
 | No local Wasmer Edge emulator exists | Technical | Deployment verification is a live poke against a real deploy, not a pre-deploy gate. The previous deployment stays live through cutover. |
-| `anybuild` ignores `.gitignore` and requires `wasmer` CLI `>= 7` | Technical | Deploys must stage `git ls-files` output into a temp directory and assert the CLI version; running `anybuild` from the repo root ships untracked files and can fail the upload with a bare HTTP 500. |
+| What `anybuild` ships is the directory it runs in, and it requires `wasmer` CLI `>= 7` | Technical | Deploys stage the tracked files and the released CV data into a temporary directory and assert the CLI version. |
 | No credential crosses the repository boundary | Security | Both repositories pull; neither pushes. Eliminates a long-lived cross-repo PAT and its rotation burden. See `dec-001`. |
 | No rendered artifact is committed to either repository | Technical | Published artifacts live only as GitHub Release assets, so there is exactly one place to look for "the current CV". |
 | Unit tests must pass with no `cv` checkout present | Quality | The machinery repo's suite cannot depend on a second repository; real-data tests are gated behind `CV_DATA_DIR` and the `integration` marker. |

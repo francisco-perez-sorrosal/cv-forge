@@ -1,7 +1,7 @@
 graph TD
     subgraph Wasmer[" Wasmer Edge (owner: francisco-perez-sorrosal) "]
         subgraph AppMCP[" App: fps-cv-mcp "]
-            Runtime[WASIX CPython 3.13<br/>uvicorn + mcp 2.2 MCPServer]
+            Runtime[WASIX CPython 3.13<br/>uvicorn + mcp 2.x MCPServer]
             Baked[(baked snapshot<br/>staged at deploy)]
             Runtime --- Baked
         end
@@ -11,7 +11,7 @@ graph TD
     end
 
     Releases[(GitHub Releases on cv)]
-    Health[/healthz — 200 only with a validated snapshot/]
+    Health[/healthz — which code and which data are live/]
 
     Runtime -->|POST /mcp stateless streamable HTTP| Clients[MCP clients]
     Runtime --> Health
