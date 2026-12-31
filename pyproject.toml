@@ -7,6 +7,7 @@ authors = [
     {name = "Francisco Perez Sorrosal", email = "fperezsorrosal@gmail.com"}
 ]
 readme = "README.md"
+# As new as Wasmer Edge allows: its registry has no Python runtime after 3.13.
 requires-python = ">=3.13"
 classifiers = [
     "Development Status :: 3 - Alpha",

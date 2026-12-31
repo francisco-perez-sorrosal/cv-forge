@@ -665,7 +665,7 @@ packages:
 - pypi: .
   name: cv-forge
   version: 1.1.0
-  sha256: 80d4a0a665cbcef420b91f542db536674d29d67088cb78d106c22336d0cbdfdc
+  sha256: 979ad3780d31adba63a08fa393d96699779a007dcd077955144faf61db7eff66
   requires_dist:
   - mcp>=2.2,<3
   - loguru>=0.7.3,<0.8
