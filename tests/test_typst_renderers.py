@@ -12,16 +12,9 @@ import pytest
 from cv_forge.data.store import ResumeStore
 from cv_forge.models.resume import Profile, Resume
 from cv_forge.models.semantics import SemanticOverlay
-from cv_forge.models.tailoring import (
-    EntryEmphasis,
-    SectionDirective,
-    TailoringSpec,
-)
+from cv_forge.models.tailoring import EntryEmphasis, SectionDirective, TailoringSpec
 from cv_forge.render.escaping import typst_escape, typst_string
-from cv_forge.render.renderers import (
-    render_tailored_typst,
-    render_typst,
-)
+from cv_forge.render.renderers import render_tailored_typst, render_typst
 from tests.support.typeset import (
     HOSTILE_TEXT,
     every_section_spec,
@@ -536,7 +529,7 @@ class TestCallContractOnHostileText(CallContract):
 
         printed_plain = _printed_text(plain[variant], tmp_path, typst_package_cache)
 
-        assert FIELDS_ACROSS_THE_PAGE <= set(fields_on_the_page(printed_plain, values))
+        assert set(fields_on_the_page(printed_plain, values)) >= FIELDS_ACROSS_THE_PAGE
 
     def test_section_name_cannot_break_out_of_its_comment(self, minimal_store):
         spec = TailoringSpec(

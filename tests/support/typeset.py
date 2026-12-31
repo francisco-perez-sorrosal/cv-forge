@@ -17,11 +17,7 @@ from cv_forge.models.resume import (
     Resume,
     WorkEntry,
 )
-from cv_forge.models.semantics import (
-    Relationship,
-    RelationshipType,
-    SemanticOverlay,
-)
+from cv_forge.models.semantics import Relationship, RelationshipType, SemanticOverlay
 from cv_forge.models.tailoring import SectionDirective, TailoringSpec
 
 EVERY_SECTION = (

@@ -17,11 +17,7 @@ from cv_forge.models.resume import (
     Resume,
     WorkEntry,
 )
-from cv_forge.models.semantics import (
-    Relationship,
-    RelationshipType,
-    SemanticOverlay,
-)
+from cv_forge.models.semantics import Relationship, RelationshipType, SemanticOverlay
 from cv_forge.render.renderers import render_html
 from tests.support import minimal_data
 from tests.support.html_page import Page, parse_page
@@ -190,7 +186,9 @@ def with_a_long_career(resume: Resume) -> Resume:
                 for part in ("index", "serving", "tooling")
             ],
         )
-        for year, department in zip((2010, 2008, 2006), _EARLIER_DEPARTMENTS)
+        for year, department in zip(
+            (2010, 2008, 2006), _EARLIER_DEPARTMENTS, strict=True
+        )
     ]
     papers = [
         Publication(

@@ -185,7 +185,7 @@ class TestHostileTextInTheCompiledPdf:
 
         printed_plain = _printed_text(plain[variant], tmp_path)
 
-        assert FIELDS_ACROSS_THE_PAGE <= set(fields_on_the_page(printed_plain, values))
+        assert set(fields_on_the_page(printed_plain, values)) >= FIELDS_ACROSS_THE_PAGE
 
 
 # --- Document header ---

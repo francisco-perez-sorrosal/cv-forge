@@ -5,16 +5,8 @@ from __future__ import annotations
 import pytest
 
 from cv_forge.data.store import ResumeStore
-from cv_forge.models.resume import (
-    LeadershipCategory,
-    LeadershipItem,
-    PatentStatus,
-)
-from cv_forge.models.tailoring import (
-    EntryEmphasis,
-    SectionDirective,
-    TailoringSpec,
-)
+from cv_forge.models.resume import LeadershipCategory, LeadershipItem, PatentStatus
+from cv_forge.models.tailoring import EntryEmphasis, SectionDirective, TailoringSpec
 from cv_forge.render.context import is_academic_work, project_links, skill_levels
 from cv_forge.render.renderers import (
     get_section,

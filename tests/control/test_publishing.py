@@ -27,11 +27,7 @@ from cv_forge.control.links import (
     write_site,
 )
 from cv_forge.control.tailored import Edit
-from tests.support.control_center import (
-    OFFER,
-    RecordingPublisher,
-    control_center,
-)
+from tests.support.control_center import OFFER, RecordingPublisher, control_center
 
 pytestmark = pytest.mark.anyio
 SITE = Site(

@@ -41,9 +41,8 @@ async def test_its_folder_is_closed_to_others(tmp_path, monkeypatch):
 
 
 def test_a_second_one_on_the_same_folder_is_refused(tmp_path):
-    with only_one_in(tmp_path):
-        with pytest.raises(AlreadyRunningError, match="already running"):
-            with only_one_in(tmp_path):
-                pass
+    refusal = pytest.raises(AlreadyRunningError, match="already running")
+    with only_one_in(tmp_path), refusal, only_one_in(tmp_path):
+        pass
     with only_one_in(tmp_path):
         pass

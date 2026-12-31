@@ -22,12 +22,7 @@ from cv_forge.render.dates import (
     markdown_period,
     source_period,
 )
-from cv_forge.render.escaping import (
-    latex_escape,
-    latex_url,
-    typst_escape,
-    typst_string,
-)
+from cv_forge.render.escaping import latex_escape, latex_url, typst_escape, typst_string
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 

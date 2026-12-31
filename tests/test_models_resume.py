@@ -6,7 +6,9 @@ import pytest
 from pydantic import ValidationError
 
 from cv_forge.models.resume import (
+    Education,
     InstitutionType,
+    Location,
     PatentStatus,
     PersonalInfo,
     Profile,
@@ -47,25 +49,22 @@ class TestCamelCaseAliases:
         w = WorkEntry(
             id="w1",
             institution_id="inst-1",
-            **{"startDate": "2020", "endDate": "2023"},
+            startDate="2020",
+            endDate="2023",
         )
         assert w.start_date == "2020"
         assert w.end_date == "2023"
 
     def test_release_date_alias(self):
-        p = Publication(id="p1", name="Paper", **{"releaseDate": "2021"})
+        p = Publication(id="p1", name="Paper", releaseDate="2021")
         assert p.release_date == "2021"
 
     def test_country_code_alias(self):
-        from cv_forge.models.resume import Location
-
-        loc = Location(**{"countryCode": "US"})
+        loc = Location(countryCode="US")
         assert loc.country_code == "US"
 
     def test_study_type_alias(self):
-        from cv_forge.models.resume import Education
-
-        e = Education(id="e1", institution_id="i1", **{"studyType": "Ph.D."})
+        e = Education(id="e1", institution_id="i1", studyType="Ph.D.")
         assert e.study_type == "Ph.D."
 
     def test_roundtrip_by_alias(self):
@@ -194,5 +193,5 @@ class TestResumeConstruction:
         assert r.publications == []
 
     def test_extra_fields_ignored(self):
-        r = Resume(**{"work": [], "unknown_field": "ignored"})
+        r = Resume(work=[], unknown_field="ignored")
         assert not hasattr(r, "unknown_field")

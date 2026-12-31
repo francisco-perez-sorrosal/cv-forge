@@ -13,8 +13,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
-from cv_forge.data.bootstrap import build_provider_from_env  # noqa: E402
-from cv_forge.mcp.app import create_app, serve_http  # noqa: E402
+from cv_forge.data.bootstrap import build_provider_from_env
+from cv_forge.mcp.app import create_app, serve_http
 
 app = create_app(build_provider_from_env())
 

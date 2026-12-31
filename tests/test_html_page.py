@@ -52,15 +52,9 @@ from tests.support.html_page import (
     texts_within,
     visible_text,
 )
-from tests.support.html_page_data import (
-    THESIS,
-    page_holding,
-    work_projects,
-)
+from tests.support.html_page_data import THESIS, page_holding, work_projects
 from tests.support.html_styles import screen_rules, selectors_hidden
-from tests.support.typeset import (
-    with_publications_of_any_year,
-)
+from tests.support.typeset import with_publications_of_any_year
 
 EN_DASH = "\u2013"
 

@@ -22,9 +22,7 @@ from cv_forge.render.renderers import (
     render_tailored_typst,
     render_typst,
 )
-from cv_forge.render.renderers import (
-    section_names as list_section_names,
-)
+from cv_forge.render.renderers import section_names as list_section_names
 
 _PDF_ALTERNATIVES = (
     'Alternatives: get_cv_pdf_link(), get_cv(format="latex"), get_cv(format="typst").'

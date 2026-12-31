@@ -22,12 +22,7 @@ from tests.browser.reader import (
     scroll_y,
     top_of,
 )
-from tests.browser.views import (
-    DESKTOP,
-    TABLET,
-    every_look,
-    every_window,
-)
+from tests.browser.views import DESKTOP, TABLET, every_look, every_window
 from tests.support.html_page_data import LONG_PROJECT, LONG_ROLE
 
 LEVELS = ("experience", LONG_ROLE, LONG_PROJECT)

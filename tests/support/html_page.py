@@ -11,6 +11,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
+from itertools import pairwise
 from urllib.parse import unquote
 from xml.etree import ElementTree
 
@@ -183,7 +184,7 @@ def first_children(page: Page, tag: str) -> list[str]:
     """The tag of the first child element of every *tag* element."""
     return [
         child.tag
-        for parent, child in zip(page.elements, page.elements[1:])
+        for parent, child in pairwise(page.elements)
         if parent.tag == tag and child.ancestors and child.ancestors[-1] is parent
     ]
 

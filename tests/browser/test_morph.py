@@ -5,12 +5,7 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import CDPSession, Page
 
-from tests.browser.reader import (
-    come_to_rest,
-    control,
-    is_open,
-    open_entries,
-)
+from tests.browser.reader import come_to_rest, control, is_open, open_entries
 from tests.browser.views import every_look, every_window
 from tests.support.html_page_data import LONG_PROJECT, LONG_ROLE
 

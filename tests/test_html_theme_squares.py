@@ -17,6 +17,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
+from itertools import pairwise
 
 import pytest
 
@@ -120,7 +121,9 @@ class TestColourFamily:
     @pytest.mark.parametrize("hue", HUES)
     def test_each_panel_is_lighter_than_the_field_that_opens_it(self, hue):
         steps = steps_of(hue)
-        pairs = [(f, p) for f, p in zip(FIELD_STEPS, PANEL_STEPS) if p in steps]
+        pairs = [
+            (f, p) for f, p in zip(FIELD_STEPS, PANEL_STEPS, strict=True) if p in steps
+        ]
         darker = [(f, p) for f, p in pairs if oklch(steps[p])[0] <= oklch(steps[f])[0]]
         assert pairs and darker == []
 
@@ -175,7 +178,7 @@ class TestSections:
     def test_no_two_sections_in_a_row_share_a_field(self, section_ids):
         # In one column a tile touches the one before it and the one after.
         hues = [hue_of(section) for section in section_ids]
-        assert [pair for pair in zip(hues, hues[1:]) if pair[0] == pair[1]] == []
+        assert [pair for pair in pairwise(hues) if pair[0] == pair[1]] == []
 
 
 # --- The rows of the overview ---

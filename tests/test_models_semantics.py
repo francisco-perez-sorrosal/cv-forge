@@ -90,7 +90,9 @@ class TestTopicAnnotation:
 
     def test_camel_case_topic_id(self):
         ta = TopicAnnotation(
-            **{"topicId": "ai.ml", "confidence": 0.5, "provenance": "human"},
+            topicId="ai.ml",
+            confidence=0.5,
+            provenance="human",
         )
         assert ta.topic_id == "ai.ml"
 
@@ -128,11 +130,9 @@ class TestTopicTaxonomy:
 class TestRelationship:
     def test_camel_case_aliases(self):
         r = Relationship(
-            **{
-                "sourceId": "proj-a",
-                "targetId": "pub-b",
-                "type": "published-as",
-            },
+            sourceId="proj-a",
+            targetId="pub-b",
+            type="published-as",
         )
         assert r.source_id == "proj-a"
         assert r.target_id == "pub-b"

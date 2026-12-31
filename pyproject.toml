@@ -127,8 +127,19 @@ line-length = 88
 target-version = "py313"
 
 [tool.ruff.lint]
-select = ["E", "F", "I"]
-ignore = ["E501"]  # line length is owned by the formatter
+select = ["E", "F", "I", "UP", "B", "C4", "FURB", "PERF", "PIE", "RET", "RUF", "SIM"]
+ignore = [
+    "E501", # the formatter owns the length of a line
+    # The CV's own typography: en dashes, multiplication signs, middle dots.
+    "RUF001",
+    "RUF002",
+    "RUF003",
+    "SIM905", # a list of words reads best as one string that is split
+]
+
+[tool.ruff.lint.flake8-bugbear]
+# How an MCP tool describes its arguments.
+extend-immutable-calls = ["pydantic.Field"]
 
 [tool.ruff.format]
 quote-style = "double"

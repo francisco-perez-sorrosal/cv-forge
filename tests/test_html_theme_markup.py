@@ -125,7 +125,7 @@ class TestPenDrawnTwice:
             name: re.findall(r"stroke='%23([0-9a-f]{6})'", picture)
             for name, picture in pictures.items()
         }
-        assert strokes == dict.fromkeys(pictures, [pen])
+        assert strokes == {name: [pen] for name in pictures}
 
     def test_pictures_give_way_once_the_effects_have_entered(self):
         switched_off = re.findall(r'\[data-pen="drawn"\] \{([^}]*)\}', STYLES)

@@ -8,13 +8,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from cv_forge.cli.output import (
-    Output,
-    output_entry,
-    print_envelope,
-    print_outputs,
-    say,
-)
+from cv_forge.cli.output import Output, output_entry, print_envelope, print_outputs, say
 from cv_forge.models.resume import Resume
 from cv_forge.models.semantics import SemanticOverlay
 from cv_forge.models.two_page import TwoPageSpec

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from cv_forge.mcp.tools.data import get_tailored_cv
 from cv_forge.models.tailoring import SectionDirective, TailoringSpec
 from cv_forge.models.validation import validate_overlay
 from cv_forge.render.renderers import (
@@ -135,15 +136,11 @@ class TestCrossReferences:
 
 class TestGetTailoredCvTool:
     def test_invalid_json_returns_schema(self):
-        from cv_forge.mcp.tools.data import get_tailored_cv
-
         result = get_tailored_cv('{"not": "a valid spec"}')
         assert "Invalid TailoringSpec" in result
         assert "json_schema" in result.lower() or "properties" in result
 
     def test_empty_string_returns_schema(self):
-        from cv_forge.mcp.tools.data import get_tailored_cv
-
         result = get_tailored_cv("")
         assert "Invalid TailoringSpec" in result
 

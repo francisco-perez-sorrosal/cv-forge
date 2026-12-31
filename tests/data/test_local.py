@@ -18,7 +18,7 @@ def _write_resume(directory: Path, data: dict) -> None:
 
 class TestLoadLocalDir:
     def test_raises_a_clear_error_when_resume_yaml_is_absent(self, tmp_path):
-        with pytest.raises(FileNotFoundError, match="resume.yaml"):
+        with pytest.raises(FileNotFoundError, match=r"resume\.yaml"):
             load_local_dir(tmp_path)
 
     def test_loads_a_local_dir_origin_snapshot_when_resume_yaml_is_present(
