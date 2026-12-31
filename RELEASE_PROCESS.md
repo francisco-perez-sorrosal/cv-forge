@@ -20,39 +20,22 @@ scripts/release.sh patch --dry-run # preview only
 
 1. **Validates** the working tree is clean
 2. **Bumps** `pyproject.toml`'s `[project].version`
-3. **Propagates** the version into both `plugin.json` files (consumer + maintainer plugins) and `server.json` (the MCP registry listing)
+3. **Propagates** the version into `src/cv_forge/__init__.py`, both `plugin.json` files (consumer + maintainer plugins), `server.json` (the MCP registry listing) and `pixi.lock`
 4. **Commits** the version changes
 5. **Tags** the commit as `v<version>` (e.g., `v0.0.6`)
 6. **Re-points** the moving `v<MAJOR>` alias (e.g., `v0`) to the new tag
 7. **Pushes** the commit and tags to `origin`
 
 The push to `origin` **triggers** `.github/workflows/deploy-mcp.yml`, which:
-- Builds the MCP server app for Wasmer Edge
-- Deploys to the `fps-cv-mcp` Wasmer Edge app
-- Publishes release assets (nine files)
+- Builds the MCP server and deploys it to the `fps-cv-mcp` app on Wasmer Edge
+- Checks the new version live, and goes back to the one before if it fails
+- Lists the version in the MCP registry
 
-### Manual Workflow
-
-If you prefer not to use `release.sh`:
-
-```bash
-# 1. Edit pyproject.toml and update [project].version
-# 2. Manually edit both plugin.json files and server.json
-# 3. Commit
-git add pyproject.toml plugins/cv/.claude-plugin/plugin.json plugins/cv-forge/.claude-plugin/plugin.json server.json
-git commit -m "chore(release): 0.0.6"
-
-# 4. Tag
-git tag v0.0.6
-git tag -f v0  # re-point major alias
-
-# 5. Push
-git push origin main v0.0.6 v0
-```
+Run it with `--dry-run` first: it prints every change and command, through the same code that does them.
 
 ### Deploy-MCP Workflow
 
-When a `v*` tag is pushed, `.github/workflows/deploy-mcp.yml` automatically:
+When a full version tag (`vX.Y.Z`) is pushed, `.github/workflows/deploy-mcp.yml` automatically:
 
 1. Checks out the code at that tag
 2. Validates the WASIX dependency ceilings via `scripts/check_wasix_ceilings.py`
@@ -84,9 +67,9 @@ The reusable publish workflow (`.github/workflows/publish.yml`, invoked by the `
 - Collections: `collection-fontsrecommended` (required fonts), `collection-pictures` (pgf/tikz for moderncv), `collection-latexrecommended` (microtype, fancyhdr)
 - Utilities: `enumitem`, `multibib`, `amsfonts`, `hyperref`, `etoolbox`, `biblatex`, `biber`, `latexmk`, `collection-latex`
 
-**Why this set matters:** MacTeX and TinyTeX diverged between 2024 and 2026. The templates use hardcoded LaTeX macros from `moderncv`, which now requires `fontawesome6` instead of the older `fontawesome5`. The full set ensures both local (MacTeX) and CI (TinyTeX) produce byte-identical PDFs (verify by comparing page count and `pdftotext` output after the first publish; see `FEEDBACK.md: F-009` for the TeX Live lag discovery).
+**Why this set matters:** MacTeX and TinyTeX diverged between 2024 and 2026. The templates use hardcoded LaTeX macros from `moderncv`, which now requires `fontawesome6` instead of the older `fontawesome5`. The full set makes a local PDF (MacTeX) and the one of CI (TinyTeX) come out the same; compare their page count and `pdftotext` output when the set changes.
 
-**Rendering step:** The publish workflow runs `pixi run --manifest-path cv-forge/pyproject.toml cv-forge render -f all --release-tag <ref>` using absolute paths (`$GITHUB_WORKSPACE`) for data and output directories, since `--manifest-path` changes the working directory. The `--release-tag` parameter embeds the pushed ref into the HTML output's `<meta name="cv-release-tag" content="...">` and footer; the same tag is asserted present in the site liveness check (REQ-06).
+**Rendering step:** The publish workflow runs `cv-forge render --release-tag <ref>` through `pixi run --manifest-path cv-forge/pyproject.toml`, with absolute paths (`$GITHUB_WORKSPACE`) for data and output directories, since `--manifest-path` changes the working directory. The `--release-tag` parameter embeds the pushed ref into the HTML output's `<meta name="cv-release-tag" content="...">` and footer; the workflow then checks that the live site carries the same tag.
 
 ### Release Assets
 
@@ -118,14 +101,14 @@ gh workflow run publish.yml \
 Or via the GitHub Actions UI:
 1. Open Actions → Publish CV workflow
 2. Click "Run workflow" (top right)
-3. Enter the tag in the `ref` input field
+3. Enter the tag in the `tag` field
 4. Click "Run workflow"
 
 **What happens:**
 - The reusable workflow runs again at the exact same tag
 - Release assets are regenerated and uploaded with `--clobber` (overwrites existing files)
 - The HTML site is redeployed
-- The MCP server automatically fetches the updated release assets within its next refresh interval (15 minutes by default)
+- The MCP server changes nothing: it renders with its own templates, and a PDF it has fetched for that tag stays until the instance restarts
 
 This is useful when templates change (and hence PDF/HTML output changes) without data edits. All assets remain at the same version-free URL (`releases/latest/download/<name>`).
 
@@ -152,30 +135,26 @@ pixi run cv-forge update-data --data-dir ../cv/cv-data
    on:
      push:
        tags:
-         - '[0-9][0-9][0-9][0-9].*'  # CalVer pattern
+         - '[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9]*'  # CalVer pattern
    ```
 
 3. **`publish.yml` calls the reusable workflow from `cv-forge`:**
    ```yaml
    uses: francisco-perez-sorrosal/cv-forge/.github/workflows/publish.yml@v1
    with:
-     ref: ${{ github.ref }}
-     data-path: cv-data/
-     deploy-site: true
-     site-app: fps-cv
-     formats: markdown,latex,html,typst,pdf
+     ref: ${{ inputs.tag || github.ref_name }}
    secrets:
      WASMER_TOKEN: ${{ secrets.WASMER_TOKEN }}
    ```
 
 4. **The reusable workflow (in `cv-forge`):**
    - Checks out both `cv` and `cv-forge` repos at the specified refs
-   - Runs `cv-forge render -f all --release-tag <ref>` against `cv-data/` — the tag is embedded in the HTML output's `<meta name="cv-release-tag" content="<ref>">` and footer line
+   - Runs `cv-forge render --release-tag <ref>` against `cv-data/` — the tag is embedded in the HTML output's `<meta name="cv-release-tag" content="<ref>">` and footer line
    - Compiles the PDF with `latexmk`
    - Builds `release.json` with asset hashes and URLs
    - Uploads the nine assets to the GitHub Release
    - Deploys the HTML site to Wasmer static site app `fps-cv`
-   - Verifies the site is live by fetching `/` and asserting the `cv-release-tag` meta tag carries the pushed ref (REQ-06)
+   - Verifies the site is live by fetching `/` and asserting the `cv-release-tag` meta tag carries the pushed ref
    - Fails unless all steps succeed
 
 ### Cross-Repo Contract
@@ -195,56 +174,43 @@ No credentials cross the repo boundary:
 
 ### cv-forge Rollback
 
-If a `cv-forge` release is bad:
+A version that fails its live check is taken back by `deploy-mcp.yml` itself. For one that passed and is bad all the same, two things may need to go back, each on its own:
 
-1. **Revert the tag:**
+1. **The MCP server:** activate the version before.
    ```bash
-   git push -d origin v0.0.6  # delete remote tag
-   git tag -d v0.0.6          # delete local tag
+   wasmer app version list --all francisco-perez-sorrosal/fps-cv-mcp
+   wasmer app version activate <id>
    ```
 
-2. **Tag the previous good version and push:**
+2. **What `cv` publishes with, and the plugins:** point the alias to the release before.
    ```bash
-   git checkout <previous-commit>
-   git tag v0.0.6-rollback
-   git push origin v0.0.6-rollback
+   git tag -f v1 v1.0.9
+   git push -f origin v1
    ```
 
-3. **Or re-point `v<MAJOR>` to a previous SemVer tag:**
-   ```bash
-   git tag -f v0 v0.0.5
-   git push -f origin v0
-   ```
-
-This will trigger a new deploy of the previous version.
+Then fix it and release again. A released tag stays where it is: the MCP registry does not take the same version twice.
 
 ### cv (Data) Rollback
 
-If a CV release is bad:
+If a CV release is bad, revert the commit that brought the bad data in and publish again under the next free tag of the day:
 
-1. **Revert the commit** that introduced the bad data
-2. **Delete the bad tag:**
-   ```bash
-   git push -d origin 2026.09.14
-   ```
+```bash
+git revert <commit> && git push origin main
+git tag 2026.09.14.1
+git push origin 2026.09.14.1
+```
 
-3. **Tag a new CalVer release:**
-   ```bash
-   git tag 2026.09.14-rollback  # or the next date
-   git push origin 2026.09.14-rollback
-   ```
-
-This triggers a new publish with the reverted data.
+The new release becomes the latest, so the site, the download links and the MCP server all move to it.
 
 ### Tag Triggers Summary
 
 | Tag pattern | Repository | Workflow triggered | Result |
 |-------------|------------|-------------------|--------|
 | `vX.Y.Z` (SemVer) | `cv-forge` | `.github/workflows/deploy-mcp.yml` | Builds and deploys the MCP server to `fps-cv-mcp` Wasmer app, then updates the MCP registry listing |
-| `v<MAJOR>` alias | `cv-forge` | None — consumed by the `cv` plugin and marketplace only | Points to the latest `vX.Y.Z` release; no workflow trigger |
+| `v<MAJOR>` alias | `cv-forge` | None | Points to the latest `vX.Y.Z` release, for those who follow it |
 | `YYYY.MM.DD[.N]` (CalVer) | `cv` | `.github/workflows/publish.yml` (calls `cv-forge`'s reusable workflow) | Renders CV in all formats, publishes nine release assets, deploys HTML to `fps-cv` Wasmer app |
 
-**Note:** The `v1` alias (moving major version tag in `cv-forge`) is consumed by the consumer plugin's MCP URL and the publish workflow's reusable workflow reference (`@v1`). It is never a published release tag itself — only the latest `v1.x.x` SemVer release is deployed.
+**Note:** Two things follow the `v1` alias: `cv`'s publish workflow, which calls `publish.yml@v1`, and the marketplace, which installs both plugins from it. The deployed server does not.
 
 ## Verifying a Deployment
 
@@ -296,12 +262,11 @@ git push origin main
 git push origin v0.0.6 v0
 ```
 
-### Deploy-MCP Never Starts
+### Deploy-MCP Fails
 
-Check `.github/workflows/deploy-mcp.yml` logs:
 1. Open the GitHub Actions tab for this repo
 2. Click on the failed run
-3. Check the "Build and deploy" job for WASIX ceiling violations or `anybuild` errors
+3. Check the `deploy` job for WASIX ceiling violations or `anybuild` errors
 4. See `FEEDBACK.md` for known Wasmer issues
 
 ### Publish Fails at "Install LaTeX packages"

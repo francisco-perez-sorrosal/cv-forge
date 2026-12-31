@@ -143,7 +143,12 @@ pixi run cv-forge serve --transport stdio
 
 # HTTP mode (for browser testing)
 pixi run cv-forge serve --transport http
-# Then: curl http://localhost:10000/mcp -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+curl http://localhost:10000/mcp \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+
+# The same server in Claude Code, beside the released one the `cv` plugin uses
+claude mcp add --transport http cv-local http://localhost:10000/mcp
 ```
 
 ### Control Center
@@ -242,30 +247,25 @@ Two paths to deploy the MCP server to Wasmer Edge:
 ### Using `scripts/deploy.sh`
 
 ```bash
-./scripts/deploy.sh [--dry-run]
+scripts/deploy.sh <app-name> [--dry-run] [--allow-dirty]
 ```
 
 **Requirements:**
 - `wasmer` CLI (>=7): https://docs.wasmer.io/developers/cli
-- `anybuild` (>=0.28.4): included in `wasmer` installation
-- `WASMER_TOKEN` environment variable set to a Wasmer API token
+- `anybuild`, in the version `deploy-mcp.yml` pins: `curl -fsSL https://anybuild.run/install | sh`
+- `pixi`, and `WASMER_TOKEN` in the environment
 
 **What it does:**
-1. Stages all tracked files via `git ls-files`
-2. Verifies the working tree is clean (no untracked/uncommitted changes)
-3. Runs `anybuild build` to prepare the bundle for Wasmer Edge
-4. Uploads the bundle to Wasmer Edge app `fps-cv-mcp`
-5. Waits for the deployment to be live
-6. Probes `/healthz` to verify the MCP server is responsive
-7. Prints the public URL
+1. Stops if tracked files have changes that are not committed, or if a locked native dependency is above what Wasmer Edge can install
+2. Copies the tracked files and the latest release of the CV data to a temporary directory. Without a release to fetch it stops: data that is not published never reaches the image
+3. Runs `anybuild` there, which builds the image and deploys it to the app
+
+It does not check the app afterwards. `deploy-mcp.yml` does, and goes back to the version before if the new one fails; by hand, ask `https://<app-name>.wasmer.app/healthz`.
 
 **Example:**
 ```bash
-export WASMER_TOKEN=<your-token>
-./scripts/deploy.sh
-
-# Or with dry-run to see what would happen:
-./scripts/deploy.sh --dry-run
+scripts/deploy.sh fps-cv-mcp --dry-run   # what would ship, and stop
+scripts/deploy.sh fps-cv-mcp
 ```
 
 ### Wasmer Configuration

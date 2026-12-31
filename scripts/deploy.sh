@@ -1,26 +1,18 @@
 #!/usr/bin/env bash
-# Deploy cv-forge's MCP server to Wasmer Edge from a staged, git-tracked-only
-# copy of the repo.
+# Deploy the MCP server to Wasmer Edge.
 #
-# anybuild's Python provider ships the project directory into the app image.
-# Older versions excluded only `.venv`, `.git` and `__pycache__`; 0.35.0 also
-# applies `.gitignore`. Neither rule gives the right image from the repo
-# root, so never invoke `anybuild` there: stage `git ls-files` output into a
-# temp directory first, every time, and let the stage be exactly what ships.
-#
-# The `wasmer` CLI must be >= 7.0.0 -- 6.1.0 fails two different, unhelpful
-# ways: anybuild shells out to a `--volume` flag the older CLI rejects, and
-# even past that, package upload dies with a bare HTTP 500 (sibling
-# FEEDBACK.md: wasmer CLI < 7 fails with anybuild). Both are silent about *why*; this preflight
-# names it instead.
+# What ships is a stage: the files git tracks and the latest release of the CV
+# data, copied to a temporary directory. `anybuild` puts the directory it runs in
+# into the image, so never run it in the repository itself.
 #
 # Usage: scripts/deploy.sh <app-name> [--dry-run] [--allow-dirty]
-#   <app-name>      Wasmer app name (e.g. fps-cv-mcp). Required.
-#   --dry-run       Stage everything, print the staged file list and the
-#                    env block, then stop -- no anybuild/wasmer invocation.
-#   --allow-dirty   Skip the clean-working-tree preflight check.
+#   <app-name>      Wasmer app name, such as fps-cv-mcp.
+#   --dry-run       Stage everything, list it with the app's environment, stop.
+#   --allow-dirty   Deploy with changes to tracked files that are not committed.
 
 set -euo pipefail
+
+USAGE="Usage: scripts/deploy.sh <app-name> [--dry-run] [--allow-dirty]"
 
 APP_NAME=""
 DRY_RUN=0
@@ -29,147 +21,87 @@ for arg in "$@"; do
     case "$arg" in
         --dry-run) DRY_RUN=1 ;;
         --allow-dirty) ALLOW_DIRTY=1 ;;
-        --*)
-            echo "deploy.sh: unknown flag '$arg'" >&2
-            exit 2
-            ;;
-        *)
-            APP_NAME="$arg"
-            ;;
+        --*) echo "deploy.sh: unknown flag '$arg'" >&2; exit 2 ;;
+        *) APP_NAME="$arg" ;;
     esac
 done
+[ -n "$APP_NAME" ] || { printf 'deploy.sh: missing <app-name>.\n%s\n' "$USAGE" >&2; exit 2; }
 
-if [ -z "$APP_NAME" ]; then
-    echo "deploy.sh: missing <app-name>." >&2
-    echo "Usage: scripts/deploy.sh <app-name> [--dry-run] [--allow-dirty]" >&2
-    exit 2
-fi
-
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$REPO_ROOT"
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 fail() {
     echo "deploy.sh: preflight failed -- $1" >&2
     exit 1
 }
 
-# --- preflight ---------------------------------------------------------
+# The full path of a program: the one asked for if any, or else the first of the
+# candidates there is. Full, because the deploy runs from the stage.
+find_program() {
+    local asked_for="$1" candidate found
+    shift
+    [ -z "$asked_for" ] || set -- "$asked_for"
+    for candidate in "$@"; do
+        if found="$(command -v "$candidate")"; then
+            echo "$(cd "$(dirname "$found")" && pwd)/$(basename "$found")"
+            return
+        fi
+    done
+    return 1
+}
 
-# Resolution order: explicit WASMER_BIN, PATH, the setup-wasmer action's
-# WASMER_DIR (its bin/ is not always on PATH inside a `pixi run` step), the
-# installer's default home.
-WASMER_BIN="${WASMER_BIN:-$(command -v wasmer || true)}"
-if [ -z "$WASMER_BIN" ] && [ -n "${WASMER_DIR:-}" ] && [ -x "$WASMER_DIR/bin/wasmer" ]; then
-    WASMER_BIN="$WASMER_DIR/bin/wasmer"
-fi
-if [ -z "$WASMER_BIN" ] && [ -x "$HOME/.wasmer/bin/wasmer" ]; then
-    WASMER_BIN="$HOME/.wasmer/bin/wasmer"
-fi
-[ -n "$WASMER_BIN" ] || fail "wasmer CLI not found on PATH, \$WASMER_DIR/bin or ~/.wasmer/bin (need >= 7.0.0: curl https://get.wasmer.io -sSfL | sh)"
-WASMER_VERSION="$("$WASMER_BIN" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
-WASMER_MAJOR="${WASMER_VERSION%%.*}"
-if [ -z "$WASMER_MAJOR" ] || [ "$WASMER_MAJOR" -lt 7 ] 2>/dev/null; then
-    fail "wasmer CLI is ${WASMER_VERSION:-unparseable}, need >= 7.0.0 (anybuild shells out to a --volume flag rejected below 7.x; upgrade with: wasmer self-update)"
-fi
-# anybuild runs from the staging dir, so a relative WASMER_BIN would resolve
-# there instead of here and fail with a bare "No such file or directory".
-WASMER_BIN="$(cd "$(dirname "$WASMER_BIN")" && pwd)/$(basename "$WASMER_BIN")"
+# --- Preflight ---------------------------------------------------------------
 
-ANYBUILD="${ANYBUILD_BIN:-}"
-if [ -z "$ANYBUILD" ]; then
-    if command -v anybuild >/dev/null 2>&1; then
-        ANYBUILD="$(command -v anybuild)"
-    elif [ -x "$HOME/.anybuild/bin/anybuild" ]; then
-        ANYBUILD="$HOME/.anybuild/bin/anybuild"
-    else
-        fail "anybuild not found on PATH or ~/.anybuild/bin (curl -fsSL https://anybuild.run/install | sh)"
-    fi
-fi
+command -v pixi >/dev/null || fail "pixi not found on PATH"
 
-# Untracked files are ignored on purpose: staging copies `git ls-files` only, so
-# they can never reach the image; only tracked-but-uncommitted changes matter.
+# The setup-wasmer action says where it installs in WASMER_DIR, and does not
+# always put that on PATH.
+WASMER="$(find_program "${WASMER_BIN:-}" wasmer "${WASMER_DIR:-$HOME/.wasmer}/bin/wasmer" "$HOME/.wasmer/bin/wasmer")" \
+    || fail "wasmer CLI not found (need >= 7.0.0: curl https://get.wasmer.io -sSfL | sh)"
+# Below 7 the deploy fails too, but late and without saying why.
+WASMER_VERSION="$("$WASMER" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
+[ "${WASMER_VERSION%%.*}" -ge 7 ] 2>/dev/null \
+    || fail "wasmer CLI is ${WASMER_VERSION:-unparseable}, need >= 7.0.0 (upgrade with: wasmer self-update)"
+
+ANYBUILD="$(find_program "${ANYBUILD_BIN:-}" anybuild "$HOME/.anybuild/bin/anybuild")" \
+    || fail "anybuild not found on PATH or in ~/.anybuild/bin (curl -fsSL https://anybuild.run/install | sh)"
+
+# Files git does not track never reach the stage, so they do not matter here.
 if [ "$ALLOW_DIRTY" -ne 1 ] && [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-    fail "working tree has uncommitted tracked changes (commit/stash them, or pass --allow-dirty)"
+    fail "tracked files have changes that are not committed (commit them, or pass --allow-dirty)"
 fi
 
-if [ -f scripts/check_wasix_ceilings.py ]; then
-    # The check parses pixi.lock with pyyaml, a pixi-managed dependency --
-    # run it through pixi so it sees the same interpreter/deps as the rest
-    # of this project's tooling, not whatever bare `python3` resolves to.
-    if command -v pixi >/dev/null 2>&1; then
-        pixi run -e dev python3 scripts/check_wasix_ceilings.py \
-            || fail "WASIX dependency ceiling check failed (scripts/check_wasix_ceilings.py)"
-    else
-        python3 scripts/check_wasix_ceilings.py \
-            || fail "WASIX dependency ceiling check failed (scripts/check_wasix_ceilings.py)"
-    fi
-fi
+pixi run -e dev python scripts/check_wasix_ceilings.py \
+    || fail "WASIX dependency ceiling check failed (scripts/check_wasix_ceilings.py)"
 
-# --- stage ---------------------------------------------------------------
+# --- Stage -------------------------------------------------------------------
 
 STAGE="$(mktemp -d "${TMPDIR:-/tmp}/cv-forge-deploy.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 
 git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$STAGE"
-# The stage holds exactly what ships, so the repo's ignore rules must not
-# apply to it: they list baked/, and anybuild would leave the baked snapshot
-# staged below out of the image.
+# `anybuild` leaves out what .gitignore lists, and that includes baked/.
 rm -f "$STAGE/.gitignore"
 
-# Materialize the baked fallback data directory the server falls back to
-# when CV_DATA_DIR is unset (data/bootstrap.py::baked_snapshot_dir). Prefer
-# a real release; while no `cv` release exists yet, copy this worktree's
-# own cv-data/ -- printing which path was taken either way, since silently
-# picking one would hide a real "no release yet" signal from the operator.
-BAKED_DIR="$STAGE/baked"
-CV_DATA_REPO="${CV_RELEASE_REPO:-francisco-perez-sorrosal/cv}"
-CV_DATA_REF="${CV_DATA_REF:-main}"
-FETCH_LOG="$STAGE/.fetch-snapshot.log"
-if command -v cv-forge >/dev/null 2>&1 \
-    && cv-forge fetch-snapshot -o "$BAKED_DIR" >"$FETCH_LOG" 2>&1; then
-    echo "deploy.sh: baked fallback fetched from the latest cv release into $BAKED_DIR"
-    rm -f "$FETCH_LOG"
-elif [ -n "${CV_DATA_DIR:-}" ] && [ -f "$CV_DATA_DIR/resume.yaml" ]; then
-    echo "deploy.sh: no cv release reachable -- copying CV_DATA_DIR ($CV_DATA_DIR) as the baked fallback"
-    rm -rf "$BAKED_DIR"
-    cp -R "$CV_DATA_DIR" "$BAKED_DIR"
-elif [ -f cv-data/resume.yaml ]; then
-    echo "deploy.sh: no cv release reachable -- copying local cv-data/ as the baked fallback"
-    rm -rf "$BAKED_DIR"
-    cp -R cv-data "$BAKED_DIR"
-else
-    # The data repo is public: a shallow clone needs no token and works in CI
-    # before the first release exists. Only cv-data/ is kept.
-    echo "deploy.sh: no cv release and no local data -- cloning $CV_DATA_REPO@$CV_DATA_REF for the baked fallback"
-    CLONE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cv-data-clone.XXXXXX")"
-    git clone --quiet --depth 1 --branch "$CV_DATA_REF" "https://github.com/$CV_DATA_REPO.git" "$CLONE_DIR" \
-        || fail "could not clone $CV_DATA_REPO@$CV_DATA_REF for the baked fallback"
-    [ -f "$CLONE_DIR/cv-data/resume.yaml" ] || fail "$CV_DATA_REPO@$CV_DATA_REF has no cv-data/resume.yaml"
-    rm -rf "$BAKED_DIR"
-    cp -R "$CLONE_DIR/cv-data" "$BAKED_DIR"
-    rm -rf "$CLONE_DIR"
-fi
+# What the server answers from until it has fetched the latest release itself. It
+# must be published data: without a release to fetch there is no deploy.
+pixi run -e dev cv-forge fetch-snapshot -o "$STAGE/baked" \
+    || fail "could not fetch the latest release of the CV data"
 
-STAGED_COUNT="$(find "$STAGE" -type f | wc -l | tr -d ' ')"
-echo "deploy.sh: staged $STAGED_COUNT files (git-tracked + baked/) in $STAGE"
+echo "deploy.sh: staged $(find "$STAGE" -type f | wc -l | tr -d ' ') files in $STAGE"
 
 if [ "$DRY_RUN" -eq 1 ]; then
     echo "--- staged files ---"
     (cd "$STAGE" && find . -type f | sed 's|^\./||' | sort)
     echo "--- env ---"
-    printf '%s\n' \
-        "CV_RELEASE_REPO=francisco-perez-sorrosal/cv" \
-        "CV_REFRESH_INTERVAL=900" \
-        "CV_BAKED_DIR=baked" \
-        "CV_TRUST_HOST=1"
+    sed -n '/^env:/,$p' app.yaml | sed -n 's/^  \([A-Z_]*\): /\1=/p'
     echo "deploy.sh: dry run -- stopping before anybuild/wasmer deploy"
     exit 0
 fi
 
-# --- deploy ----------------------------------------------------------------
+# --- Deploy ------------------------------------------------------------------
 
 cd "$STAGE"
 "$ANYBUILD" --platform=wasmer \
-    --wasmer-bin "$WASMER_BIN" \
+    --wasmer-bin "$WASMER" \
     --wasmer-app-owner francisco-perez-sorrosal \
     --wasmer-app-name "$APP_NAME"

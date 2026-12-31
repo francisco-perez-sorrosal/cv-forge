@@ -1,19 +1,8 @@
 name: Deploy MCP Server
 
-# Deploys cv-forge's own MCP server (fps-cv-mcp) to Wasmer Edge. Wraps
-# scripts/deploy.sh, which stages a git-tracked-only copy of the repo and
-# invokes anybuild + the wasmer CLI -- see that script's header comment for
-# why the staging step exists (anybuild ignores .gitignore).
-#
-# By the time this workflow can fire on a `v*` tag push, the fps-cv-mcp
-# Wasmer app and its first deploy already exist from a manual,
-# workstation-run `wasmer app create` + `scripts/deploy.sh` (orchestrator
-# Phase M3, before any `cv` release exists) -- this workflow only ever
-# performs redeploys. deploy.sh's own fallback already handles the
-# no-`cv`-release case (falls back to the local cv-data/ copy when
-# `cv-forge fetch-snapshot` has nothing to fetch), so no extra CI-side flag
-# is needed here; the "WASIX preflight" job summary step below documents
-# that behavior for anyone reading a run's summary.
+# Deploys the MCP server (the app fps-cv-mcp) to Wasmer Edge with
+# scripts/deploy.sh, checks it live, goes back to the version before if it
+# fails, and lists the release in the MCP registry. The app has to exist.
 
 on:
   push:
@@ -58,9 +47,8 @@ jobs:
           # exits 0 with nothing installed.
           version: 'v7.4.1'
 
-      # Evidence for the ledger and a fast failure: where the action put the
-      # CLI and whether the step PATH sees it (deploy.sh also falls back to
-      # $WASMER_DIR/bin and ~/.wasmer/bin).
+      # The action can install nothing and still pass, so ask for the version
+      # here. Where it installs is not always on PATH; deploy.sh looks there.
       - name: Show wasmer CLI location
         run: |
           echo "WASMER_DIR=${WASMER_DIR:-<unset>}"
@@ -68,13 +56,9 @@ jobs:
           ls -l "${WASMER_DIR:-$HOME/.wasmer}/bin" 2>/dev/null || true
           "${WASMER_DIR:-$HOME/.wasmer}/bin/wasmer" --version
 
-      # Never pipe curl straight to sh: download the installer to a file so
-      # its contents are inspectable/auditable in the run log before
-      # executing, then run it with ANYBUILD_NO_PATH_UPDATE=1 (a real,
-      # supported env var -- confirmed by reading the installer script
-      # directly) so it doesn't try to rewrite a shell rc file that doesn't
-      # exist on a runner; add its install dir to GITHUB_PATH ourselves
-      # instead.
+      # Downloaded whole before it runs, so a cut connection cannot run half of
+      # it. A runner has no shell profile for the installer to edit: the step
+      # puts it on PATH itself.
       #
       # The version is pinned so the build toolchain changes only when this
       # line does: an unpinned install once deployed onto a Python runtime that
@@ -98,10 +82,6 @@ jobs:
           {
             echo "### WASIX ceiling preflight"
             echo "Passed -- resolved dependency versions are within the WASIX index's built maxima."
-            echo
-            echo "Note: if no \`cv\` GitHub release exists yet, \`scripts/deploy.sh\`'s own"
-            echo "fallback stages this worktree's local \`cv-data/\` as the baked snapshot"
-            echo "instead of failing -- expect \`origin: baked\` on \`/healthz\` in that case."
           } >> "$GITHUB_STEP_SUMMARY"
 
       # The version to return to if the new one fails its live check below.

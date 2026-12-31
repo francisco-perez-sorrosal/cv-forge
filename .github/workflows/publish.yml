@@ -1,10 +1,9 @@
 name: Publish CV
 
-# Reusable workflow, called by `cv` (the data repo) on a tag push or a
-# maintainer-dispatched republish. See RELEASE_PROCESS.md (cross-repo
-# Contract §1 for the frozen input/secret/asset contract this file
-# implements -- do not change the input names or the asset filenames
-# without a `v2` (the caller pins `@v1`, a moving major tag).
+# Called by `cv`, the data repository, on a tag push or to publish a release
+# again. It calls `@v1`, a tag that moves with every release of this one, so the
+# names of the inputs and of the assets change only with a `v2`. See the
+# cross-repo contract in RELEASE_PROCESS.md.
 
 on:
   workflow_call:
@@ -38,9 +37,8 @@ on:
         description: Required iff deploy-site is true
         required: false
 
-# The caller supplies `permissions: contents: write` and its own
-# GITHUB_TOKEN creates the release (cross-repo contract in RELEASE_PROCESS.md
-# §1) -- this workflow requests only what it uses.
+# The release is created with the caller's own token: the job below asks for the
+# one permission it needs, and the caller has to grant it.
 permissions: {}
 
 concurrency:
