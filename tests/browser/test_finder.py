@@ -11,6 +11,15 @@ from tests.support.control_center import COBOL, PYTHON
 
 EDIT_SEARCH = '[data-id="edit-search"]'
 
+# Keeps what the server tells the page until the test lets it through.
+HOLD_THE_NEWS = """
+  const listen = EventSource.prototype.addEventListener;
+  window.held = null;
+  EventSource.prototype.addEventListener = function (type, hear) {
+    listen.call(this, type, (event) => (window.held ? window.held.push(() => hear(event)) : hear(event)));
+  };
+"""
+
 
 def line(page: Page, title: str) -> Locator:
     return page.get_by_role("link", name=title)
@@ -225,6 +234,27 @@ class TestDecidingByKeys:
         line(looked, following).press("u")
         expect(looked.get_by_role("heading", name=gone)).to_be_visible()
         expect(line(looked, gone)).to_be_focused()
+
+    def test_deciding_faster_than_the_list_never_goes_back_to_one_put_away(
+        self, looked
+    ):
+        looked.add_init_script(HOLD_THE_NEWS)
+        looked.reload()
+        rows = looked.locator("a.find")
+        expect(rows).to_have_count(3)
+        undecided, second, third = rows.locator(".name").all_inner_texts()
+        line(looked, second).click()
+        expect(chosen(looked).get_by_role("heading", name=second)).to_be_visible()
+        looked.evaluate("window.held = []")
+        line(looked, second).press("x")
+        expect(chosen(looked).get_by_role("heading", name=third)).to_be_visible()
+
+        line(looked, third).press("x")
+
+        expect(chosen(looked).get_by_role("heading", name=undecided)).to_be_visible()
+        looked.evaluate("window.held.forEach((hear) => hear()); window.held = null")
+        expect(looked.get_by_text("Not for you: 2")).to_be_visible()
+        expect(chosen(looked).get_by_role("heading", name=undecided)).to_be_visible()
 
     def test_arrows_move_along_the_list(self, looked):
         rows = looked.locator("a.find")

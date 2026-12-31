@@ -46,6 +46,9 @@ export function createFinder(ask) {
   let selected;
   let shown = null;
   let last = null;
+  // What the person decided here. The list learns of it a moment later, and
+  // until then it still holds the offer.
+  const decided = new Map();
   let focusOn = null;
   let editing = null;
   // Whether the list that comes next is another one, by a filter or the order.
@@ -307,15 +310,19 @@ export function createFinder(ask) {
   // On a phone the person goes back to the list, where they can undo it.
   function after(id) {
     if (!BESIDE_EACH_OTHER.matches) return null;
-    const rows = [finds.found, finds.dismissed].find((some) => some.some((row) => row.id === id)) ?? [];
+    const rows = [stillIn(finds.found, 'open'), stillIn(finds.dismissed, 'dismissed')].find((some) =>
+      some.some((row) => row.id === id)) ?? [];
     const place = rows.findIndex((row) => row.id === id);
     return (rows[place + 1] ?? rows[place - 1])?.id ?? null;
   }
+
+  const stillIn = (rows, standing) => rows.filter(({ id }) => (decided.get(id) ?? standing) === standing);
 
   async function put(offer, standing) {
     const next = after(offer.id);
     const inList = list.contains(document.activeElement);
     if (!(await findCommand(offer.id, 'put', { standing }))) return;
+    decided.set(offer.id, standing);
     last = { id: offer.id, title: offer.title, standing: offer.standing };
     drawUndo(standing === 'kept' ? 'Among your offers' : 'Put away');
     if (inList) focusOn = next;
@@ -325,6 +332,7 @@ export function createFinder(ask) {
   async function putBack() {
     const { id, standing } = last;
     if (!(await findCommand(id, 'put', { standing }))) return;
+    decided.set(id, standing);
     last = null;
     drawUndo();
     focusOn = id;
@@ -416,8 +424,7 @@ export function createFinder(ask) {
     if (!finds.looked.at && !finds.looked.progress) drawStart();
     else refresh(detail);
     // Beside the list there is always an offer to look at: where the person was.
-    // What was just decided may be in the list until the news of it comes.
-    const rows = finds.found.filter((row) => row.id !== last?.id);
+    const rows = stillIn(finds.found, 'open');
     if (!BESIDE_EACH_OTHER.matches || !rows.length) return;
     const known = rows.find((row) => row.id === left.next);
     if (!known) list.scrollTop = 0;
