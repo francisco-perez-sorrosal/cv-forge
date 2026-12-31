@@ -55,7 +55,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout cv (data repo) at the requested ref
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.0.1
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: francisco-perez-sorrosal/cv
           ref: ${{ inputs.ref }}
@@ -67,7 +67,7 @@ jobs:
       # the exact ref the caller pinned (`uses: .../publish.yml@v1`),
       # rather than the caller's repository.
       - name: Checkout cv-forge at the pinned ref that called this workflow
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.0.1
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}

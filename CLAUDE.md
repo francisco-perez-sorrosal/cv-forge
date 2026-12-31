@@ -36,6 +36,7 @@ The codebase follows a one-line layering rule: **`models` and `render` know noth
 ```bash
 pixi install                                  # install dependencies
 pixi run -e dev python -m pytest             # run the test suite (dev environment required)
+pixi run -e dev check                        # lint, format and strict types, as CI runs them
 ```
 
 ### CLI Commands (all via `pixi run cv-forge <subcommand>`)

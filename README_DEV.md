@@ -425,13 +425,14 @@ Use the `-e dev` flag to ensure `pytest` and other dev tools resolve correctly:
 pixi run -e dev python -m pytest tests/cli/test_render.py::TestRender::test_render_pdf -v
 ```
 
-### Linting and Formatting
+### Lint, Format and Types
 
-The project uses `ruff` for linting and formatting:
+`ruff` lints and formats, and `mypy --strict` checks the types of `src/`, `scripts/` and `main.py`. Both are locked in `pixi.lock`, and CI runs the same task:
 
 ```bash
-pixi run ruff check src/                  # lint
-pixi run ruff format src/                 # auto-format
+pixi run -e dev check           # everything CI checks before the tests
+pixi run -e dev ruff check --fix .
+pixi run -e dev ruff format .
 ```
 
 ## Troubleshooting

@@ -11,10 +11,9 @@ requires-python = ">=3.13"
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License", # Or your preferred license
+    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.13",
-    "Framework :: FastAPI",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
@@ -48,8 +47,8 @@ dependencies = [
 control = ["claude-agent-sdk>=0.2.205,<0.3"]
 
 [project.urls]
-"Homepage" = "https://github.com/francisco-perez-sorrosal/cv"
-"Bug Tracker" = "https://github.com/francisco-perez-sorrosal/cv/issues"
+"Homepage" = "https://github.com/francisco-perez-sorrosal/cv-forge"
+"Bug Tracker" = "https://github.com/francisco-perez-sorrosal/cv-forge/issues"
 
 [build-system]
 build-backend = "hatchling.build"
@@ -72,8 +71,10 @@ cv_forge = { path = ".", editable = true }
 typst = "0.15.1.*"
 
 [tool.pixi.feature.dev.pypi-dependencies]
-build = ">=1.3.0,<2"
-pip = ">=25.2,<26"
+# Both checks move only when these pins do: CI runs what is locked here.
+ruff = ">=0.16.7,<0.17"
+mypy = ">=2.5,<3"
+types-pyyaml = ">=6.0,<7"
 uv = "*"
 pytest = ">=8.0,<9"
 # The browser suite (tests/browser). The package brings no browser: Chromium
@@ -90,19 +91,20 @@ dev = { features = ["dev", "control"], solve-group = "default" }
 control = { features = ["control"], solve-group = "default" }
 
 [tool.pixi.tasks]
-mcps="cv-forge serve"
-start="cv-forge serve"
-cv-forge="cv-forge"
-test = "pytest tests/ -v"
-test-unit = "pytest tests/ -v -m 'not integration'"
-test-integration = "pytest tests/ -v -m integration"
-test-browser = "pytest tests/browser -n auto"
+mcps = "cv-forge serve"
+# As a task it runs from here, wherever it is called from.
+cv-forge = "cv-forge"
 
 [tool.pixi.feature.control.tasks]
 control = "cv-forge control"
 
-[tool.hatch.metadata]
-allow-direct-references = true
+[tool.pixi.feature.dev.tasks]
+lint = "ruff check ."
+format-check = "ruff format --check ."
+types = "mypy"
+check = { depends-on = ["lint", "format-check", "types"] }
+test = "pytest -m 'not integration'"
+test-browser = "pytest tests/browser -n auto"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/cv_forge"]
@@ -112,19 +114,12 @@ cv-forge = "cv_forge.cli.main:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["scripts"]
 markers = ["integration: tests that load real YAML data files"]
 
-[tool.black]
-line-length = 88
-target-version = ['py313']
-
-[tool.isort]
-profile = "black"
-line_length = 88
-
 [tool.ruff]
-line-length = 88
-target-version = "py313"
+# The project's records hold code as it was written at the time.
+extend-exclude = [".ai-state"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "C4", "FURB", "PERF", "PIE", "RET", "RUF", "SIM"]
@@ -146,21 +141,8 @@ ignore = [
 # How an MCP tool describes its arguments.
 extend-immutable-calls = ["pydantic.Field"]
 
-[tool.ruff.format]
-quote-style = "double"
-indent-style = "space"
-
 [tool.mypy]
-python_version = "3.13"
-warnings_as_errors = true
+files = ["src", "scripts", "main.py"]
+mypy_path = "src"
 strict = true
-# For FastAPI and Pydantic, if needed:
-# plugins = "pydantic.mypy"
-
-[[tool.mypy.overrides]]
-module = [
-    "aiofiles",
-    "multipart"
-]
-ignore_missing_imports = true
-
+plugins = ["pydantic.mypy"]
