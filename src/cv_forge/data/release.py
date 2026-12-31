@@ -1,26 +1,16 @@
-"""Release wire-format types and fetcher for the `cv` <-> `cv-forge` contract.
+"""`cv`'s releases: what `release.json` says, and fetching what it lists.
 
-Pure data shapes for `release.json` and the compiled artifacts it describes,
-plus `GitHubReleaseFetcher` -- the one piece of network code in this module,
-satisfying the `ReleaseFetcher` Protocol (`cv_forge.data.provider`) against a
-`cv` GitHub Release's stable `releases/latest/download/<name>` URLs.
-
-`ReleaseManifest`, `AssetEntry` and `ArtifactUnavailable` are Pydantic
-models -- the same boundary-parsing pattern already used for `Resume` and
-`SemanticOverlay`: `extra="ignore"` for additive evolution, validation at
-construction, `pydantic.ValidationError` (a `ValueError` subclass) on a
-missing or malformed field rather than a bare `KeyError` crashing the
-refresh loop.
+Fields this version does not know are ignored, so `cv` can add to
+`release.json`; a field that is missing or malformed is an error.
 """
 
 from __future__ import annotations
 
 import ssl
 from collections.abc import Mapping
-from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from functools import lru_cache
+from functools import cache
 
 import certifi
 import httpx2
@@ -48,11 +38,7 @@ class AssetEntry(BaseModel):
 
 
 class ReleaseManifest(BaseModel):
-    """The version token of the `cv` <-> `cv-forge` contract (`release.json`).
-
-    Parsed leniently, served strictly: unknown top-level keys are ignored
-    (additive evolution); a missing required key raises `ValidationError`.
-    """
+    """`release.json`: the tag, and what each asset must be."""
 
     model_config = ConfigDict(populate_by_name=True, frozen=True, extra="ignore")
 
@@ -71,29 +57,11 @@ class ReleaseManifest(BaseModel):
         return {name: {**entry, "name": name} for name, entry in value.items()}
 
 
-@dataclass(frozen=True, slots=True)
-class CachedArtifact:
-    """A fetched release asset, cached in memory against its release tag.
-
-    `tag` mirrors `CvDataProvider.current_tag` (`str | None`) rather than
-    coercing `None` to `""` -- the boot-state tag (no successful refresh yet)
-    has to compare equal to itself across repeated calls, and only `None ==
-    None` does that; `"" == None` never does.
-    """
-
-    name: str
-    tag: str | None
-    body: bytes
-    media_type: str
-
-
 class ArtifactUnavailable(BaseModel):
-    """A release asset could not be fetched -- an error value, not an exception.
+    """An asset could not be fetched: a value to answer with, not an exception.
 
-    Carries a direct download URL so a client that cannot get bytes still
-    has an actionable next step. `http_status` is populated only when
-    `reason` came from an actual HTTP response (`http_error`/`no_release`);
-    a timeout or a missing release never reached one.
+    It names the address to download from, so whoever asked has a next step.
+    `http_status` is there only when a server answered.
     """
 
     model_config = ConfigDict(populate_by_name=True, frozen=True, extra="ignore")
@@ -103,22 +71,15 @@ class ArtifactUnavailable(BaseModel):
     download_url: str
     reason: UnavailableReason
     http_status: int | None = None
-    # Free-text diagnostic (exception text or "HTTP <status> from <final url>");
-    # surfaces in /healthz and logs, never in the closed `reason` set.
+    # What went wrong in the words of the library or the server, for `/healthz`
+    # and the logs.
     detail: str | None = None
 
 
 def format_unavailable(
     unavailable: ArtifactUnavailable, *, alternatives: str = ""
 ) -> str:
-    """Render an `ArtifactUnavailable` as the entire client-visible signal.
-
-    A tool error's text has no separate structured channel a naive client
-    reads, so the reason, release tag, HTTP status (when known) and the
-    direct download URL all have to survive as plain text -- this is the one
-    place that formatting happens, shared by the `get_cv(format="pdf")` tool
-    error and the `fps-cv://pdf` resource's JSON-RPC error.
-    """
+    """The one text a client gets: a tool error has no other field it reads."""
     release = f" for release {unavailable.tag}" if unavailable.tag else ""
     status = (
         f", http_status: {unavailable.http_status}" if unavailable.http_status else ""
@@ -128,21 +89,16 @@ def format_unavailable(
         f"(reason: {unavailable.reason}{status}). "
         f"Download directly: {unavailable.download_url}."
     )
-    return f"{message} {alternatives}".rstrip() if alternatives else message
+    return f"{message} {alternatives}".rstrip()
 
 
 RELEASE_MANIFEST_ASSET = "release.json"
 
 
-@lru_cache(maxsize=1)
+@cache
 def ca_context() -> ssl.SSLContext:
-    """TLS context verifying against certifi's bundle.
-
-    httpx2's default is the OS trust store (via truststore); the WASIX image
-    on Wasmer Edge has none, so every HTTPS fetch there failed with
-    CERTIFICATE_VERIFY_FAILED. `SSL_CERT_FILE` still wins when set, matching
-    Python's own default-context behaviour.
-    """
+    """Certificates to verify against: the image on Wasmer Edge has no store of
+    its own. `SSL_CERT_FILE` still wins when set, as it does in Python."""
     return ssl.create_default_context(cafile=certifi.where())
 
 
@@ -153,13 +109,9 @@ DEFAULT_FETCH_TIMEOUT_SECONDS = 10.0
 
 
 class GitHubReleaseFetcher:
-    """`ReleaseFetcher` backed by a `cv` GitHub Release's stable
-    `releases/latest/download/<name>` URLs.
+    """Fetches from the fixed addresses of a release's assets.
 
-    No GitHub API calls and no auth -- these are CDN-served redirects to the
-    latest release's assets, not `api.github.com` requests, so the refresh
-    loop's steady-state budget (one manifest fetch per interval) never
-    touches GitHub's unauthenticated rate limit.
+    They are not API requests, so GitHub's limit on those does not count them.
     """
 
     def __init__(
@@ -174,74 +126,59 @@ class GitHubReleaseFetcher:
         self._timeout = timeout
 
     def download_url(self, name: str) -> str:
-        if self._tag is not None:
-            return (
-                f"https://github.com/{self._repo}/releases/download/{self._tag}/{name}"
-            )
-        return f"https://github.com/{self._repo}/releases/latest/download/{name}"
+        release = f"download/{self._tag}" if self._tag else "latest/download"
+        return f"https://github.com/{self._repo}/releases/{release}/{name}"
 
     async def fetch_manifest(self) -> ReleaseManifest | ArtifactUnavailable:
-        data = await self._fetch_bytes(RELEASE_MANIFEST_ASSET)
+        data = await self.fetch_asset(RELEASE_MANIFEST_ASSET)
         if isinstance(data, ArtifactUnavailable):
             return data
         try:
             return ReleaseManifest.model_validate_json(data)
         except ValueError as exc:
-            return ArtifactUnavailable(
-                name=RELEASE_MANIFEST_ASSET,
-                tag=self._tag,
-                download_url=self.download_url(RELEASE_MANIFEST_ASSET),
-                reason=UnavailableReason.HTTP_ERROR,
-                detail=f"malformed release.json: {str(exc).splitlines()[0][:200]}",
+            return self._unavailable(
+                RELEASE_MANIFEST_ASSET,
+                UnavailableReason.HTTP_ERROR,
+                f"malformed release.json: {str(exc).splitlines()[0][:200]}",
             )
 
     async def fetch_asset(self, name: str) -> bytes | ArtifactUnavailable:
-        return await self._fetch_bytes(name)
-
-    async def _fetch_bytes(self, name: str) -> bytes | ArtifactUnavailable:
-        url = self.download_url(name)
         try:
             async with httpx2.AsyncClient(
-                timeout=self._timeout,
-                follow_redirects=True,
-                verify=ca_context(),
+                timeout=self._timeout, follow_redirects=True, verify=ca_context()
             ) as client:
-                response = await client.get(url)
-        except httpx2.TimeoutException as exc:
-            return ArtifactUnavailable(
-                name=name,
-                tag=self._tag,
-                download_url=url,
-                reason=UnavailableReason.TIMEOUT,
-                detail=f"{type(exc).__name__}: {exc}",
-            )
+                response = await client.get(self.download_url(name))
         except httpx2.HTTPError as exc:
-            # Transport-level failures (TLS, DNS, redirect handling) carry no
-            # status; the exception text is the only diagnostic available.
-            return ArtifactUnavailable(
-                name=name,
-                tag=self._tag,
-                download_url=url,
-                reason=UnavailableReason.HTTP_ERROR,
-                detail=f"{type(exc).__name__}: {exc}",
+            timed_out = isinstance(exc, httpx2.TimeoutException)
+            reason = (
+                UnavailableReason.TIMEOUT if timed_out else UnavailableReason.HTTP_ERROR
             )
+            return self._unavailable(name, reason, f"{type(exc).__name__}: {exc}")
+        status = response.status_code
+        if status < 400:
+            return response.content
+        return self._unavailable(
+            name,
+            UnavailableReason.NO_RELEASE
+            if status == 404
+            else UnavailableReason.HTTP_ERROR,
+            f"HTTP {status} from {response.url}",
+            http_status=status,
+        )
 
-        if response.status_code == 404:
-            return ArtifactUnavailable(
-                name=name,
-                tag=self._tag,
-                download_url=url,
-                reason=UnavailableReason.NO_RELEASE,
-                http_status=response.status_code,
-                detail=f"HTTP {response.status_code} from {response.url}",
-            )
-        if response.status_code >= 400:
-            return ArtifactUnavailable(
-                name=name,
-                tag=self._tag,
-                download_url=url,
-                reason=UnavailableReason.HTTP_ERROR,
-                http_status=response.status_code,
-                detail=f"HTTP {response.status_code} from {response.url}",
-            )
-        return response.content
+    def _unavailable(
+        self,
+        name: str,
+        reason: UnavailableReason,
+        detail: str,
+        *,
+        http_status: int | None = None,
+    ) -> ArtifactUnavailable:
+        return ArtifactUnavailable(
+            name=name,
+            tag=self._tag,
+            download_url=self.download_url(name),
+            reason=reason,
+            http_status=http_status,
+            detail=detail,
+        )

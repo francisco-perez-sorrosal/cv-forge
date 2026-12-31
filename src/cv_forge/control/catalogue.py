@@ -174,12 +174,11 @@ class Catalogue:
 def _roles(resume: Resume, public: TwoPageSpec) -> Iterator[Role]:
     by_project = {pick.role for pick in public.experience if pick.projects}
     for work in resume.work:
-        institution = resume.institution_by_id(work.institution_id)
         start, end = work.start_date[:4], work.end_date[:4] or "now"
         yield Role(
             id=work.id,
             title=work.position,
-            employer=institution.name if institution else work.institution_id,
+            employer=resume.institution_name(work.institution_id),
             years=start if start == end else f"{start}–{end}",
             by_project=work.id in by_project,
         )
@@ -218,8 +217,7 @@ def _facts(resume: Resume, public: TwoPageSpec) -> Iterator[Fact]:
     yield Fact("count#papers", f"{papers} papers")
     yield Fact("count#patents", f"{patents} US patents")
     for work in resume.work:
-        institution = resume.institution_by_id(work.institution_id)
-        employer = institution.name if institution else work.institution_id
+        employer = resume.institution_name(work.institution_id)
         period = f"{work.start_date[:4]} to {work.end_date[:4] or 'now'}"
         yield Fact(work.id, f"{work.position}, {employer}, {period}")
     for degree in resume.education:

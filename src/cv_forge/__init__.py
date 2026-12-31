@@ -1,3 +1,3 @@
-"""CV MCP Server Package using Anthropic Library."""
+"""One description of a CV, served and printed in every form it is asked for."""
 
 __version__ = "1.1.0"

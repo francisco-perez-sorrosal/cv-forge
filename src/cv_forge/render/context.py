@@ -41,7 +41,7 @@ def template_context(store: ResumeStore, *, enrich: bool) -> Context:
     resume = store.resume
     return {
         "resume": resume,
-        "institution_name": store.institution_name,
+        "institution_name": store.resume.institution_name,
         "employer_name": partial(_employer_name, store),
         "industry_work": [w for w in resume.work if not is_academic_work(w, store)],
         "academic_work": [w for w in resume.work if is_academic_work(w, store)],
@@ -67,7 +67,7 @@ def role_context(work: WorkEntry, store: ResumeStore, *, enrich: bool) -> Contex
     """What one role prints by itself, in Markdown."""
     return {
         "w": work,
-        "institution_name": store.institution_name,
+        "institution_name": store.resume.institution_name,
         "project_links": project_links(store) if enrich else {},
     }
 
@@ -109,7 +109,7 @@ def is_academic_work(work: WorkEntry, store: ResumeStore) -> bool:
 
     Other roles at a university (lecturer, sysadmin) count as industry.
     """
-    institution = store.institution_by_id(work.institution_id)
+    institution = store.resume.institution_by_id(work.institution_id)
     if institution is None or institution.type is not InstitutionType.university:
         return False
     return any(role.lower() in _ACADEMIC_ROLES for role in work.roles)
@@ -119,7 +119,7 @@ def _employer_name(store: ResumeStore, work: WorkEntry) -> str:
     """The employer as the data wants it shown, or the team and who it is at."""
     if work.employer_display:
         return work.employer_display
-    institution = store.institution_name(work.institution_id)
+    institution = store.resume.institution_name(work.institution_id)
     return f"{work.department} @ {institution}" if work.department else institution
 
 

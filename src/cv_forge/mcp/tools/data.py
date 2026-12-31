@@ -7,17 +7,17 @@ from typing import Literal
 from loguru import logger
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import BlobResourceContents, EmbeddedResource
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from cv_forge.data.release import ArtifactUnavailable, format_unavailable
+from cv_forge.mcp.answers import link_to, sections_index
 from cv_forge.mcp.server import READ_ONLY_TOOL, get_provider, get_store, mcp
-from cv_forge.models import TailoringSpec
+from cv_forge.models.tailoring import TailoringSpec
 from cv_forge.render.renderers import (
     get_section,
     render_html,
     render_latex,
     render_markdown,
-    render_sections,
     render_tailored_latex,
     render_tailored_typst,
     render_typst,
@@ -60,35 +60,33 @@ async def get_cv(
     format='html': one self-contained page in three looks, its sections opening up to three levels deep.
     format='typst': full CV as Typst source (moderner-cv package) for typeset PDF generation.
     """
+    logger.debug(f"Returning the CV as {format}")
     store = get_store()
-    if format == "pdf":
-        logger.debug("Fetching the CV as PDF binary...")
-        pdf_data = await get_provider().fetch_pdf()
-        if isinstance(pdf_data, ArtifactUnavailable):
-            raise ToolError(
-                format_unavailable(pdf_data, alternatives=_PDF_ALTERNATIVES)
-            )
-        return [
-            EmbeddedResource(
-                type="resource",
-                resource=BlobResourceContents(
-                    uri="fps-cv://pdf",
-                    blob=base64.b64encode(pdf_data).decode("ascii"),
-                    mimeType="application/pdf",
-                ),
-            )
-        ]
-    if format == "latex":
-        logger.debug("Returning the CV as LaTeX source...")
-        return render_latex(store)
-    if format == "html":
-        logger.debug("Returning the CV as interactive HTML...")
-        return render_html(store, enrich=enrich)
-    if format == "typst":
-        logger.debug("Returning the CV as Typst source...")
-        return render_typst(store, enrich=enrich)
-    logger.debug("Returning the CV in markdown format...")
-    return render_markdown(store, enrich=enrich)
+    match format:
+        case "pdf":
+            return [await _pdf_document()]
+        case "latex":
+            return render_latex(store)
+        case "html":
+            return render_html(store, enrich=enrich)
+        case "typst":
+            return render_typst(store, enrich=enrich)
+        case "markdown":
+            return render_markdown(store, enrich=enrich)
+
+
+async def _pdf_document() -> EmbeddedResource:
+    pdf = await get_provider().fetch_pdf()
+    if isinstance(pdf, ArtifactUnavailable):
+        raise ToolError(format_unavailable(pdf, alternatives=_PDF_ALTERNATIVES))
+    return EmbeddedResource(
+        type="resource",
+        resource=BlobResourceContents(
+            uri="fps-cv://pdf",
+            blob=base64.b64encode(pdf).decode("ascii"),
+            mimeType="application/pdf",
+        ),
+    )
 
 
 @mcp.tool(annotations=READ_ONLY_TOOL)
@@ -113,7 +111,7 @@ def get_tailored_cv(
     """
     try:
         spec = TailoringSpec.model_validate_json(tailoring_config)
-    except Exception as exc:
+    except ValidationError as exc:
         schema = json.dumps(TailoringSpec.model_json_schema(), indent=2)
         return f"Invalid TailoringSpec: {exc}\n\nExpected JSON schema:\n{schema}"
     # Anyone can call this server: text a caller wrote must not come back as
@@ -137,22 +135,14 @@ def get_link(
     ),
 ) -> str:
     """Return a profile or document link by network name."""
-    store = get_store()
-    name_lower = name.lower()
-    for profile in store.resume.personal_info.profiles:
-        if profile.network.lower() == name_lower:
-            return profile.url
-    available = ", ".join(p.network for p in store.resume.personal_info.profiles)
-    return f"Link '{name}' not found. Available: {available}"
+    return link_to(name)
 
 
 @mcp.tool(annotations=READ_ONLY_TOOL)
 def list_links() -> str:
     """List all available profile and document links."""
-    store = get_store()
-    return "\n".join(
-        f"- {p.network}: {p.url}" for p in store.resume.personal_info.profiles if p.url
-    )
+    profiles = get_store().resume.personal_info.profiles
+    return "\n".join(f"- {p.network}: {p.url}" for p in profiles if p.url)
 
 
 @mcp.tool(annotations=READ_ONLY_TOOL)
@@ -172,21 +162,15 @@ def get_cv_sections(
     Reports any unrecognized names with the list of available sections.
     """
     store = get_store()
-    results = []
-    missing = []
-    for name in section_names:
-        content = get_section(store, name, enrich=enrich)
-        if content is not None:
-            results.append(content)
-        else:
-            missing.append(name)
-    output = "\n\n".join(results)
-    if missing:
-        available = ", ".join(list_section_names(store))
-        output += (
-            f"\n\nSections not found: {', '.join(missing)}. Available: {available}"
-        )
-    return output
+    found = {name: get_section(store, name, enrich=enrich) for name in section_names}
+    output = "\n\n".join(text for text in found.values() if text is not None)
+    missing = [name for name, text in found.items() if text is None]
+    if not missing:
+        return output
+    available = ", ".join(list_section_names(store))
+    return (
+        f"{output}\n\nSections not found: {', '.join(missing)}. Available: {available}"
+    )
 
 
 @mcp.tool(annotations=READ_ONLY_TOOL)
@@ -195,29 +179,22 @@ def list_cv_sections() -> str:
 
     Helps AI assistants pick the right section for targeted queries.
     """
-    store = get_store()
-    lines = []
-    for name, content in render_sections(store).items():
-        line_count = content.count("\n") + 1
-        lines.append(f"- {name} (~{line_count} lines)")
-    return "\n".join(lines)
+    return sections_index()
 
 
 @mcp.tool(annotations=READ_ONLY_TOOL)
 def get_cv_pdf_link() -> str:
     """Return the direct link to the PDF version of the CV."""
-    store = get_store()
-    for p in store.resume.personal_info.profiles:
-        if p.network.lower() == "cv pdf":
-            return p.url
-    return store.resume.meta.canonical or "PDF link not available."
+    resume = get_store().resume
+    return (
+        resume.personal_info.address_of("CV PDF")
+        or resume.meta.canonical
+        or "PDF link not available."
+    )
 
 
 @mcp.tool(annotations=READ_ONLY_TOOL)
 def get_google_scholar_link() -> str:
     """Return the Google Scholar profile link."""
-    store = get_store()
-    for p in store.resume.personal_info.profiles:
-        if p.network.lower() == "google scholar":
-            return p.url
-    return "Google Scholar link not available."
+    info = get_store().resume.personal_info
+    return info.address_of("Google Scholar") or "Google Scholar link not available."

@@ -1,19 +1,4 @@
-"""Tests for `cv-forge export-schemas`: generation and the drift gate.
-
-**Invocation contract** (fixed by `tests/cli/test_render.py`, reused here
-unchanged): `cv_forge.cli.main.main(argv) -> int`, called in-process.
-
-Contract under test: `export-schemas -o <dir>` writes exactly
-`resume.schema.json`, `semantics.schema.json` and `two-page.schema.json`,
-generated from the models with `model_json_schema()` and `$schema` set to
-the JSON Schema 2020-12 dialect URI. `--check` compares the files on disk
-against a fresh generation and writes nothing either way; it exits `0` when
-they match and `4` on drift.
-
-Drift is simulated by editing the *written file* after a real generation --
-never by touching the Pydantic models themselves, since a genuine model
-change is not what these tests are about.
-"""
+"""`cv-forge export-schemas`: the files it writes, and `--check` against them."""
 
 from __future__ import annotations
 

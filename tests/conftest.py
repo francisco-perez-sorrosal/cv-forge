@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from cv_forge.data.local import load_local_dir
 from cv_forge.data.store import ResumeStore
 from cv_forge.models.resume import (
     Education,
@@ -143,4 +144,5 @@ def real_store() -> ResumeStore:
             "no real cv-data checkout found and $CV_DATA_DIR is unset -- "
             "set CV_DATA_DIR to a cv-data directory to run real-data tests"
         )
-    return ResumeStore.load(DATA_DIR)
+    snapshot = load_local_dir(DATA_DIR)
+    return ResumeStore(snapshot.resume, snapshot.semantics)

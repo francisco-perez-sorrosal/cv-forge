@@ -1,9 +1,15 @@
 """Summarize tool and summary prompt — coupled because the tool delegates to the prompt."""
 
+from pathlib import Path
+
+import yaml
 from pydantic import Field
 
 from cv_forge.mcp.server import READ_ONLY_TOOL, mcp
-from cv_forge.utils import load_prompt
+
+_PROMPT: dict[str, str] = yaml.safe_load(
+    Path(__file__).with_name("summary.yaml").read_text(encoding="utf-8")
+)
 
 
 @mcp.prompt()
@@ -20,11 +26,7 @@ def summary(
     include_citations: bool = False,
 ) -> str:
     """Configurable prompt for generating a summary of Francisco Perez-Sorrosal's CV."""
-    prompt_data = load_prompt("summary")
-    citations_text = (
-        prompt_data.get("citation_instructions", "") if include_citations else ""
-    )
-    return prompt_data["prompt"].format(
+    return _PROMPT["prompt"].format(
         depth_level=depth_level,
         context=context,
         emphasis_distribution=emphasis_distribution,
@@ -34,7 +36,9 @@ def summary(
         length_constraint=length_constraint,
         tone=tone,
         additional_instructions=additional_instructions,
-        citation_instructions=citations_text,
+        citation_instructions=(
+            _PROMPT["citation_instructions"] if include_citations else ""
+        ),
     )
 
 

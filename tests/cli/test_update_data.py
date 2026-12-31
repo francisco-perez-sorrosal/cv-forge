@@ -6,7 +6,8 @@ import json
 
 import pytest
 
-from cv_forge.cli import main as cli
+from cv_forge.cli import update_data
+from cv_forge.cli.main import main
 from cv_forge.data.public_record import PageRefusedError
 from tests.support.public_pages import scholar_page
 
@@ -41,17 +42,17 @@ def test_writes_the_new_count_then_has_nothing_to_do(data_dir, scholar_file, cap
     command = ["update-data", "--data-dir", str(data_dir)]
     command += ["--scholar-page", str(scholar_file)]
 
-    assert cli.main(command) == 0
+    assert main(command) == 0
     assert "pub-cogs-2010  citations: 10 -> 12" in capsys.readouterr().out
     assert "citations: 12" in (data_dir / "resume.yaml").read_text()
-    assert cli.main([*command, "--check"]) == 0
+    assert main([*command, "--check"]) == 0
     assert "up to date" in capsys.readouterr().out
 
 
 def test_check_reports_and_writes_nothing(data_dir, scholar_file, capsys):
     command = ["update-data", "--check", "--json", "--data-dir", str(data_dir)]
 
-    assert cli.main([*command, "--scholar-page", str(scholar_file)]) == 4
+    assert main([*command, "--scholar-page", str(scholar_file)]) == 4
     envelope = json.loads(capsys.readouterr().out)
     assert envelope["status"] == "failed"
     assert envelope["outputs"] == [
@@ -64,9 +65,9 @@ def test_a_refusal_changes_nothing_and_says_what_to_do(data_dir, monkeypatch, ca
     def refuse(url):
         raise PageRefusedError(f"{url}: HTTP 429")
 
-    monkeypatch.setattr(cli, "fetch_page", refuse)
+    monkeypatch.setattr(update_data, "fetch_page", refuse)
 
-    assert cli.main(["update-data", "--data-dir", str(data_dir)]) == 1
+    assert main(["update-data", "--data-dir", str(data_dir)]) == 1
     message = capsys.readouterr().err
     assert "user=testAAAAJ" in message
     assert "--scholar-page" in message
@@ -75,4 +76,4 @@ def test_a_refusal_changes_nothing_and_says_what_to_do(data_dir, monkeypatch, ca
 
 def test_no_data_directory_is_a_usage_error(monkeypatch):
     monkeypatch.delenv("CV_DATA_DIR", raising=False)
-    assert cli.main(["update-data"]) == 2
+    assert main(["update-data"]) == 2

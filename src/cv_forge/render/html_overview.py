@@ -129,7 +129,7 @@ def _latest_role_highlight(
         label="Latest" if latest.end_date else "Now",
         text=latest.position,
         detail=_joined(
-            store.institution_name(latest.institution_id), html_period(latest)
+            store.resume.institution_name(latest.institution_id), html_period(latest)
         ),
     )
 
@@ -251,7 +251,7 @@ def _education(store: ResumeStore) -> Section | None:
             Highlight(
                 label=html_period(degree),
                 text=degree_name(degree),
-                detail=store.institution_name(degree.institution_id),
+                detail=store.resume.institution_name(degree.institution_id),
             )
             for degree in resume.education[:HIGHLIGHTS_PER_TILE]
         ),
@@ -279,7 +279,7 @@ def _courses(store: ResumeStore) -> Section | None:
             Highlight(
                 label=course.date,
                 text=course.name,
-                detail=store.institution_name(course.institution_id),
+                detail=store.resume.institution_name(course.institution_id),
             )
             for course in courses[:HIGHLIGHTS_PER_TILE]
         ),

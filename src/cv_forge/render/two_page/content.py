@@ -188,7 +188,7 @@ def _heading(resume: Resume, work: WorkEntry) -> dict[str, str]:
     start, end = work.start_date[:4], work.end_date[:4]
     return {
         "position": work.position,
-        "employer": _institution(resume, work.institution_id),
+        "employer": resume.institution_name(work.institution_id),
         "start": start,
         "end": end,
         "period": _period(start, end),
@@ -252,7 +252,7 @@ def _education(resume: Resume, ids: list[str]) -> list[dict[str, str]]:
         {
             "degree": e.study_type,
             "area": e.area,
-            "school": _institution(resume, e.institution_id),
+            "school": resume.institution_name(e.institution_id),
             "location": e.location,
             "period": _period(e.start_date[:4], e.end_date[:4]),
         }
@@ -262,12 +262,11 @@ def _education(resume: Resume, ids: list[str]) -> list[dict[str, str]]:
 
 def _links(info: PersonalInfo, contact_stand_in: str) -> list[dict[str, str]]:
     """The header's links. One without words is an icon everybody knows."""
-    urls = {p.network: p.url for p in info.profiles}
     links = [
         ("mail", "Contact", contact_stand_in, contact_link(info)),
-        ("linkedin", "LinkedIn", "", urls.get("LinkedIn", "")),
-        ("github", "GitHub", "", urls.get("GitHub", "")),
-        ("scholar", "Google Scholar", "Scholar", urls.get("Google Scholar", "")),
+        ("linkedin", "LinkedIn", "", info.address_of("LinkedIn")),
+        ("github", "GitHub", "", info.address_of("GitHub")),
+        ("scholar", "Google Scholar", "Scholar", info.address_of("Google Scholar")),
         ("document", "Full CV", "Full CV", info.url),
     ]
     return [
@@ -275,11 +274,6 @@ def _links(info: PersonalInfo, contact_stand_in: str) -> list[dict[str, str]]:
         for icon, name, label, url in links
         if url
     ]
-
-
-def _institution(resume: Resume, institution_id: str) -> str:
-    institution = resume.institution_by_id(institution_id)
-    return institution.name if institution else institution_id
 
 
 def _period(start: str, end: str) -> str:

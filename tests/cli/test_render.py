@@ -1,28 +1,7 @@
-"""Tests for `cv-forge render`: exit codes, `--json` envelope, R1 determinism.
+"""`cv-forge render`: the files it writes, its envelope and its exit codes.
 
-Written before `src/cv_forge/cli/main.py` exists (the package currently has only
-an empty `__init__.py`) -- derived from `INTERFACE_DESIGN.md §1.1-1.6` and the
-one-renderer-two-callers behavior, not from reading the implementation.
-
-**Invocation contract fixed here for the M1.12 implementer to satisfy**:
-
-    def main(argv: list[str] | None = None) -> int
-
-`cv_forge.cli.main.main` is called in-process (no subprocess) with `argv`
-excluding the program name, matching the console-script entry `cv-forge =
-"cv_forge.cli.main:main"`. Tests capture stdout/stderr via `capsys` and write
-to `tmp_path`. A single cheap `pixi run cv-forge --help` subprocess smoke was
-considered and skipped: the console script only registers on package
-reinstall, which this in-process test suite must not depend on.
-
-Asset filenames are pinned to the release-asset contract (`FranciscoPerezSorrosal_CV.<ext>`,
-no `_English` suffix) rather than the legacy `scripts/render_cv.py` naming --
-`render`'s whole reason to exist is producing the same bytes, at the same
-names, that the publish workflow uploads.
-
-No default for `render`'s `-o/--out` is documented in `INTERFACE_DESIGN.md §1.2`
-(unlike `export-schemas`/`fetch-snapshot`, which do state one) -- every test
-below passes `-o` explicitly rather than assuming a default output directory.
+Files have the names of the release assets, since this is what the publish
+workflow runs.
 """
 
 from __future__ import annotations

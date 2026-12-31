@@ -1,11 +1,4 @@
-"""Tests for ReleaseManifest / ArtifactUnavailable -- release.json wire-format invariants.
-
-Derived from SYSTEMS_PLAN.md § Cross-Repo Contract item 3 (`release.json` schema v1:
-additive evolution, unknown top-level keys ignored, required keys `schema_version`,
-`tag`, `published_at`, `assets`) and (`ArtifactUnavailable`'s closed `reason`
-enum: `http_error | timeout | no_release | checksum_mismatch | too_large`). Written
-before src/cv_forge/data/release.py exists -- confirm RED (ImportError) first.
-"""
+"""`release.json` as `cv` writes it, and an asset that cannot be had."""
 
 from __future__ import annotations
 
@@ -16,8 +9,7 @@ from pydantic import ValidationError
 
 from cv_forge.data.release import ArtifactUnavailable, ReleaseManifest
 
-# Literal wire shape from SYSTEMS_PLAN.md § Cross-Repo Contract item 3 -- per-asset
-# entries are keyed by filename and carry no "name" field of their own.
+# As the publish workflow writes it: an asset has its name only as its key.
 VALID_MANIFEST = {
     "schema_version": 1,
     "tag": "2026.09.13",

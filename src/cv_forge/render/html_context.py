@@ -41,8 +41,8 @@ def html_page_context(
     scale = html_timeline.career_scale(resume, release_tag)
     return {
         "release_tag": release_tag,
-        "pdf_link": pdf_link(info),
-        "two_page_link": pdf_link(info, TWO_PAGE_PDF_NETWORK),
+        "pdf_link": info.address_of(CV_PDF_NETWORK),
+        "two_page_link": info.address_of(TWO_PAGE_PDF_NETWORK),
         "shown_profiles": profiles,
         "page_description": page_description(info),
         "structured_data": structured_data(resume, profiles, release_tag),
@@ -75,11 +75,6 @@ def html_page_context(
 def shown_profiles(info: PersonalInfo) -> list[Profile]:
     """The profiles the page links to by name; the PDFs have their own links."""
     return [p for p in info.profiles if p.url and p.network not in _DOCUMENTS]
-
-
-def pdf_link(info: PersonalInfo, document: str = CV_PDF_NETWORK) -> str:
-    """Address of a typeset PDF, or '' when the data names none."""
-    return next((p.url for p in info.profiles if p.network == document), "")
 
 
 def page_description(info: PersonalInfo) -> str:

@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
-import yaml
+import pytest
+from loguru import logger
 
 from cv_forge.data.store import ResumeStore
 from cv_forge.models.resume import EntryId, Institution, Project, WorkEntry
-from cv_forge.models.semantics import EntryAnnotations, SemanticOverlay
+from cv_forge.models.semantics import (
+    EntryAnnotations,
+    SemanticOverlay,
+    Topic,
+    TopicAnnotation,
+    TopicTaxonomy,
+)
 
 # --- Construction and properties ---
 
@@ -74,155 +81,51 @@ class TestEntryLabel:
         assert minimal_store.entry_label("nonexistent") == "nonexistent"
 
 
-# --- Institution lookup ---
-
-
-class TestInstitutionLookup:
-    def test_institution_by_id(self, minimal_store):
-        inst = minimal_store.institution_by_id("inst-acme")
-        assert inst is not None
-        assert inst.name == "Acme Corp"
-
-    def test_institution_name(self, minimal_store):
-        assert minimal_store.institution_name("inst-acme") == "Acme Corp"
-
-    def test_institution_name_fallback(self, minimal_store):
-        assert minimal_store.institution_name("nonexistent") == "nonexistent"
-
-
-# --- work_by_company ---
-
-
-class TestWorkByCompany:
-    def test_exact_name(self, minimal_store):
-        results = minimal_store.work_by_company("Acme Corp")
-        assert len(results) == 1
-        assert results[0].id == "work-acme-2023"
-
-    def test_case_insensitive(self, minimal_store):
-        results = minimal_store.work_by_company("acme corp")
-        assert len(results) == 1
-
-    def test_alias_match(self, minimal_store):
-        results = minimal_store.work_by_company("Acme Inc.")
-        assert len(results) == 1
-
-    def test_no_match(self, minimal_store):
-        assert minimal_store.work_by_company("Unknown Corp") == []
-
-
-# --- work_by_date_range ---
-
-
-class TestWorkByDateRange:
-    def test_overlapping(self, minimal_store):
-        results = minimal_store.work_by_date_range("2020", "2022")
-        ids = {w.id for w in results}
-        assert "work-acme-2023" in ids
-
-    def test_no_overlap(self, minimal_store):
-        results = minimal_store.work_by_date_range("2025", "2026")
-        assert results == []
-
-
 # --- entries_by_topic ---
 
 
 class TestEntriesByTopic:
     def test_with_descendants(self, minimal_store):
-        results = minimal_store.entries_by_topic("ai")
-        ids = {r["id"] for r in results}
-        assert "work-acme-2023" in ids
-        assert "proj-widget" in ids
+        found = minimal_store.entries_by_topic("ai")
+        assert {"work-acme-2023", "proj-widget"} <= set(found)
 
-    def test_filters_unknown_ids(self, minimal_store):
-        for r in minimal_store.entries_by_topic("ai"):
-            assert r["entry"] is not None
+    def test_only_the_topic_itself(self, minimal_store):
+        found = minimal_store.entries_by_topic("ai.ml", include_descendants=False)
+        assert "work-acme-2023" in found
+        assert "proj-widget" not in found
 
-
-# --- audience_relevant_entries ---
-
-
-class TestAudienceRelevantEntries:
-    def test_known_audience(self, minimal_store):
-        results = minimal_store.audience_relevant_entries("hiring-manager")
-        assert len(results) >= 1
-        assert results[0]["relevance"] == "primary"
-
-    def test_unknown_audience(self, minimal_store):
-        assert minimal_store.audience_relevant_entries("unknown") == []
-
-
-# --- Cross-reference validation ---
-
-
-class TestCrossReferenceValidation:
-    def test_no_warning_with_valid_data(self, minimal_store):
-        warnings: list[str] = []
-        from loguru import logger
-
-        handler_id = logger.add(lambda msg: warnings.append(str(msg)), level="WARNING")
-        try:
-            minimal_store._validate_cross_references()
-        finally:
-            logger.remove(handler_id)
-        assert not any("unknown entry IDs" in w for w in warnings)
-
-    def test_warns_on_dangling_refs(self, minimal_resume):
+    def test_leaves_out_ids_the_resume_does_not_have(self, minimal_resume):
+        topic = TopicAnnotation(topic_id="ai", confidence=1.0, provenance="human")
         semantics = SemanticOverlay(
+            taxonomy=TopicTaxonomy(topics=[Topic(id="ai", label="AI")]),
             annotations=[
-                EntryAnnotations(entry_id=EntryId("dangling-id")),
+                EntryAnnotations(entry_id=EntryId("gone"), topics=[topic]),
+                EntryAnnotations(entry_id=EntryId("proj-widget"), topics=[topic]),
             ],
         )
         store = ResumeStore(minimal_resume, semantics)
-        warnings: list[str] = []
-        from loguru import logger
-
-        handler_id = logger.add(
-            lambda msg: warnings.append(str(msg)),
-            level="WARNING",
-            format="{message}",
-        )
-        try:
-            store._validate_cross_references()
-        finally:
-            logger.remove(handler_id)
-        assert any("unknown entry IDs" in w for w in warnings)
+        assert store.entries_by_topic("ai") == ["proj-widget"]
 
 
-# --- load() class method ---
+# --- References to entries that do not exist ---
 
 
-class TestLoad:
-    def test_load_with_semantics(self, tmp_path):
-        resume_data = {
-            "personal_info": {"name": "Loader Test"},
-            "institutions": [],
-            "work": [],
-        }
-        sem_data = {
-            "version": "1.0.0",
-            "taxonomy": {"topics": []},
-            "annotations": [],
-        }
-        with open(tmp_path / "resume.yaml", "w") as f:
-            yaml.dump(resume_data, f)
-        with open(tmp_path / "resume-semantics.yaml", "w") as f:
-            yaml.dump(sem_data, f)
+@pytest.fixture
+def warnings():
+    said: list[str] = []
+    handler = logger.add(said.append, level="WARNING", format="{message}")
+    yield said
+    logger.remove(handler)
 
-        store = ResumeStore.load(tmp_path)
-        assert store.resume.personal_info.name == "Loader Test"
-        assert store.semantics.version == "1.0.0"
 
-    def test_load_without_semantics(self, tmp_path):
-        resume_data = {
-            "personal_info": {"name": "No Semantics"},
-            "institutions": [],
-            "work": [],
-        }
-        with open(tmp_path / "resume.yaml", "w") as f:
-            yaml.dump(resume_data, f)
+class TestUnknownEntries:
+    def test_sound_data_gives_no_warning(
+        self, minimal_resume, minimal_semantics, warnings
+    ):
+        ResumeStore(minimal_resume, minimal_semantics)
+        assert warnings == []
 
-        store = ResumeStore.load(tmp_path)
-        assert store.resume.personal_info.name == "No Semantics"
-        assert store.semantics.annotations == []
+    def test_an_unknown_id_is_named_in_a_warning(self, minimal_resume, warnings):
+        unknown = EntryAnnotations(entry_id=EntryId("dangling-id"))
+        ResumeStore(minimal_resume, SemanticOverlay(annotations=[unknown]))
+        assert "1 unknown entry IDs: ['dangling-id']" in warnings[0]

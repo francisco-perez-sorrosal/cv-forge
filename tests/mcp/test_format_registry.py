@@ -7,16 +7,12 @@ it leaves out is hidden from the client, and one that is gone breaks the read.
 
 from __future__ import annotations
 
-from cv_forge.mcp.resources import _FORMAT_REGISTRY
+from cv_forge.mcp.formats import FORMATS
 from cv_forge.render.environment import TEMPLATES_DIR
 
 
 def registered_templates() -> set[str]:
-    return {
-        template["name"]
-        for format_meta in _FORMAT_REGISTRY.values()
-        for template in format_meta["files"]
-    }
+    return {name for format in FORMATS.values() for name in format.files}
 
 
 def test_every_registered_template_exists():
@@ -31,7 +27,7 @@ def test_every_template_belongs_to_a_format():
 
 def test_each_format_has_one_main_template():
     mains = {
-        format_id: [t["name"] for t in meta["files"] if t["role"] == "main"]
-        for format_id, meta in _FORMAT_REGISTRY.items()
+        format_id: sum(t["role"] == "main" for t in format.templates())
+        for format_id, format in FORMATS.items()
     }
-    assert [format_id for format_id, main in mains.items() if len(main) != 1] == []
+    assert mains == dict.fromkeys(FORMATS, 1)

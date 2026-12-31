@@ -7,8 +7,9 @@ from pydantic import ValidationError
 
 from cv_forge.models.resume import (
     InstitutionType,
-    LanguageFluency,
     PatentStatus,
+    PersonalInfo,
+    Profile,
     Project,
     Publication,
     Resume,
@@ -23,10 +24,6 @@ class TestEnums:
     def test_patent_status_values(self):
         assert PatentStatus.application.value == "application"
         assert PatentStatus.granted.value == "granted"
-
-    def test_language_fluency_values(self):
-        expected = {"native", "fluent", "professional", "intermediate", "beginner"}
-        assert {f.value for f in LanguageFluency} == expected
 
     def test_institution_type_values(self):
         expected = {
@@ -151,6 +148,20 @@ class TestResumeMethods:
 
     def test_institution_by_id_not_found(self, minimal_resume):
         assert minimal_resume.institution_by_id("inst-nonexistent") is None
+
+    def test_institution_name(self, minimal_resume):
+        assert minimal_resume.institution_name("inst-acme") == "Acme Corp"
+
+    def test_an_unknown_institution_goes_by_its_id(self, minimal_resume):
+        assert minimal_resume.institution_name("nonexistent") == "nonexistent"
+
+    @pytest.mark.parametrize("network", ["LinkedIn", "linkedin"])
+    def test_address_of_a_profile(self, network):
+        info = PersonalInfo(profiles=[Profile(network="LinkedIn", url="https://li")])
+        assert info.address_of(network) == "https://li"
+
+    def test_a_profile_the_data_lacks_has_no_address(self):
+        assert PersonalInfo().address_of("LinkedIn") == ""
 
     def test_all_entry_ids_completeness(self, minimal_resume):
         ids = minimal_resume.all_entry_ids()

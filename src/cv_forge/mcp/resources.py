@@ -1,27 +1,25 @@
-"""MCP resources: 17 fps-cv:// endpoints + format registry."""
+"""The `fps-cv://` resources: the CV rendered, its data, and how both are made."""
 
 import json
 
 from mcp.server.mcpserver.exceptions import ResourceError
-from pydantic import BaseModel
 
 from cv_forge.data.release import ArtifactUnavailable, format_unavailable
+from cv_forge.mcp.answers import as_json, link_to, sections_index
+from cv_forge.mcp.formats import FORMATS
 from cv_forge.mcp.server import get_provider, get_store, mcp
-from cv_forge.models import Resume, SemanticOverlay
-from cv_forge.render.environment import TEMPLATES_DIR
+from cv_forge.models.resume import Resume
+from cv_forge.models.semantics import SemanticOverlay
 from cv_forge.render.renderers import (
     get_section,
     render_html,
     render_latex,
     render_markdown,
-    render_sections,
     render_typst,
-)
-from cv_forge.render.renderers import (
-    section_names as list_section_names,
+    section_names,
 )
 
-# --- Rendered output (PDF, Markdown, LaTeX) ---
+# --- The CV rendered ---
 
 
 @mcp.resource("fps-cv://pdf")
@@ -32,10 +30,10 @@ async def cv_pdf() -> bytes:
     PDF cannot be fetched -- a resource has no `isError` channel, so a
     JSON-RPC error is the only way to carry the reason.
     """
-    pdf_data = await get_provider().fetch_pdf()
-    if isinstance(pdf_data, ArtifactUnavailable):
-        raise ResourceError(format_unavailable(pdf_data))
-    return pdf_data
+    pdf = await get_provider().fetch_pdf()
+    if isinstance(pdf, ArtifactUnavailable):
+        raise ResourceError(format_unavailable(pdf))
+    return pdf
 
 
 @mcp.resource("fps-cv://md")
@@ -47,22 +45,16 @@ def cv_md() -> str:
 @mcp.resource("fps-cv://md/sections")
 def cv_sections_index() -> str:
     """Return available CV section names with approximate line counts."""
-    store = get_store()
-    lines = []
-    for name, content in render_sections(store).items():
-        line_count = content.count("\n") + 1
-        lines.append(f"- {name} (~{line_count} lines)")
-    return "\n".join(lines)
+    return sections_index()
 
 
 @mcp.resource("fps-cv://md/sections/{name}")
 def cv_section(name: str) -> str:
     """Return a single CV section by name."""
     store = get_store()
-    content = get_section(store, name)
-    if content is not None:
-        return content
-    available = ", ".join(list_section_names(store))
+    if (section := get_section(store, name)) is not None:
+        return section
+    available = ", ".join(section_names(store))
     return f"Section '{name}' not found. Available sections: {available}"
 
 
@@ -84,14 +76,13 @@ def cv_typst() -> str:
     return render_typst(get_store())
 
 
-# --- Structured data (JSON) ---
+# --- Its data ---
 
 
 @mcp.resource("fps-cv://resume")
 def resume_json() -> str:
     """Return the full resume data as JSON."""
-    store = get_store()
-    return json.dumps(store.resume.model_dump(by_alias=True), indent=2, default=str)
+    return as_json(get_store().resume)
 
 
 @mcp.resource("fps-cv://resume/entry/{entry_id}")
@@ -100,51 +91,37 @@ def entry_json(entry_id: str) -> str:
     entry = get_store().entry_by_id(entry_id)
     if entry is None:
         return json.dumps({"error": f"Entry '{entry_id}' not found"})
-    if isinstance(entry, BaseModel):
-        return json.dumps(entry.model_dump(by_alias=True), indent=2, default=str)
-    return str(entry)
+    return as_json(entry)
 
 
 @mcp.resource("fps-cv://semantics")
 def semantics_json() -> str:
     """Return the full semantic overlay data as JSON."""
-    store = get_store()
-    return json.dumps(store.semantics.model_dump(by_alias=True), indent=2, default=str)
+    return as_json(get_store().semantics)
 
 
 @mcp.resource("fps-cv://semantics/{entry_id}")
 def entry_semantics_json(entry_id: str) -> str:
     """Return semantic annotations for a specific entry as JSON."""
-    ann = get_store().semantics.annotations_for(entry_id)
-    if ann is None:
+    annotations = get_store().semantics.annotations_for(entry_id)
+    if annotations is None:
         return json.dumps({"error": f"No annotations for '{entry_id}'"})
-    return json.dumps(ann.model_dump(by_alias=True), indent=2, default=str)
+    return as_json(annotations)
 
 
 @mcp.resource("fps-cv://taxonomy")
 def taxonomy_json() -> str:
     """Return the topic taxonomy as JSON."""
-    return json.dumps(
-        get_store().semantics.taxonomy.model_dump(by_alias=True), indent=2, default=str
-    )
-
-
-# --- Links ---
+    return as_json(get_store().semantics.taxonomy)
 
 
 @mcp.resource("fps-cv://links/{name}")
 def cv_link(name: str) -> str:
     """Return a profile or document link by network name."""
-    store = get_store()
-    name_lower = name.lower()
-    for profile in store.resume.personal_info.profiles:
-        if profile.network.lower() == name_lower:
-            return profile.url
-    available = ", ".join(p.network for p in store.resume.personal_info.profiles)
-    return f"Link '{name}' not found. Available: {available}"
+    return link_to(name)
 
 
-# --- Introspection (schemas, template catalog) ---
+# --- How both are made ---
 
 
 @mcp.resource("fps-cv://schema/resume")
@@ -159,105 +136,12 @@ def semantics_schema() -> str:
     return json.dumps(SemanticOverlay.model_json_schema(), indent=2)
 
 
-_FORMAT_REGISTRY: dict[str, dict] = {
-    "markdown": {
-        "description": "LLM-readable markdown for analysis and summarization",
-        "files": [
-            {"name": "cv.md.j2", "role": "main"},
-            {"name": "_work_entry.md.j2", "role": "partial"},
-        ],
-        "capabilities": {
-            "sections": True,
-            "enrichment": True,
-            "summarization": True,
-        },
-    },
-    "latex": {
-        "description": "LaTeX document using moderncv package for typeset PDF generation",
-        "files": [
-            {"name": "cv.tex.j2", "role": "main"},
-            {"name": "_preamble.tex.j2", "role": "partial"},
-            {"name": "_work_entry.tex.j2", "role": "partial"},
-        ],
-        "capabilities": {
-            "sections": False,
-            "enrichment": False,
-            "summarization": False,
-        },
-    },
-    "tailored-latex": {
-        "description": "Job-tailored LaTeX CV with section reordering, entry filtering, and profile override. Accessed via get_tailored_cv tool.",
-        "files": [
-            {"name": "cv.tex.j2", "role": "main"},
-            {"name": "_preamble.tex.j2", "role": "partial"},
-            {"name": "_work_entry.tex.j2", "role": "partial"},
-        ],
-        "capabilities": {
-            "sections": True,
-            "enrichment": False,
-            "summarization": False,
-        },
-    },
-    "html": {
-        "description": "One self-contained page in three looks, its sections opening up to three levels deep, with print CSS",
-        "files": [
-            {"name": "cv.html.j2", "role": "main"},
-            {"name": "_cv_theme_choice.js.j2", "role": "partial"},
-            {"name": "_cv_trail.html.j2", "role": "partial"},
-            {"name": "_cv_intro.html.j2", "role": "partial"},
-            {"name": "_cv_sections.html.j2", "role": "partial"},
-            {"name": "_cv_entries.html.j2", "role": "partial"},
-            {"name": "_cv_styles.css.j2", "role": "partial"},
-            {"name": "_cv_print.css.j2", "role": "partial"},
-            {"name": "_cv_scripts.js.j2", "role": "partial"},
-            {"name": "_theme_markup.css.j2", "role": "partial"},
-            {"name": "_theme_markup.js.j2", "role": "partial"},
-            {"name": "_theme_blueprint.css.j2", "role": "partial"},
-            {"name": "_theme_blueprint.js.j2", "role": "partial"},
-            {"name": "_theme_squares.css.j2", "role": "partial"},
-            {"name": "_theme_squares.js.j2", "role": "partial"},
-        ],
-        "capabilities": {
-            "sections": False,
-            "enrichment": True,
-            "summarization": False,
-        },
-    },
-    "typst": {
-        "description": "Typst document using moderner-cv package for typeset PDF generation",
-        "files": [
-            {"name": "cv.typ.j2", "role": "main"},
-            {"name": "_preamble.typ.j2", "role": "partial"},
-            {"name": "_work_entry.typ.j2", "role": "partial"},
-        ],
-        "capabilities": {
-            "sections": False,
-            "enrichment": True,
-            "summarization": False,
-        },
-    },
-    "tailored-typst": {
-        "description": "Job-tailored Typst CV with section reordering, entry filtering, and profile override. Accessed via get_tailored_cv tool with format='typst'.",
-        "files": [
-            {"name": "cv.typ.j2", "role": "main"},
-            {"name": "_preamble.typ.j2", "role": "partial"},
-            {"name": "_work_entry.typ.j2", "role": "partial"},
-        ],
-        "capabilities": {
-            "sections": True,
-            "enrichment": False,
-            "summarization": False,
-        },
-    },
-}
-
-
 @mcp.resource("fps-cv://templates")
 def template_catalog() -> str:
     """Lightweight catalog of available output formats and their capabilities."""
     catalog = [
-        {"id": fmt_id, "description": meta["description"], **meta["capabilities"]}
-        for fmt_id, meta in _FORMAT_REGISTRY.items()
+        {"id": format_id, "description": format.description, **format.capabilities}
+        for format_id, format in FORMATS.items()
     ]
     return json.dumps(catalog, indent=2)
 
@@ -265,20 +149,13 @@ def template_catalog() -> str:
 @mcp.resource("fps-cv://templates/{format_id}")
 def template_detail(format_id: str) -> str:
     """Per-format detail: metadata, file roles, and template source code."""
-    meta = _FORMAT_REGISTRY.get(format_id)
-    if not meta:
-        available = ", ".join(_FORMAT_REGISTRY)
-        return f"Format '{format_id}' not found. Available: {available}"
-    files = []
-    for f in meta["files"]:
-        source = (TEMPLATES_DIR / f["name"]).read_text()
-        files.append({"name": f["name"], "role": f["role"], "source": source})
-    return json.dumps(
-        {
-            "id": format_id,
-            "description": meta["description"],
-            "capabilities": meta["capabilities"],
-            "files": files,
-        },
-        indent=2,
-    )
+    format = FORMATS.get(format_id)
+    if format is None:
+        return f"Format '{format_id}' not found. Available: {', '.join(FORMATS)}"
+    detail = {
+        "id": format_id,
+        "description": format.description,
+        "capabilities": format.capabilities,
+        "files": format.templates(),
+    }
+    return json.dumps(detail, indent=2)

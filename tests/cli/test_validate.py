@@ -1,24 +1,7 @@
-"""Tests for `cv-forge validate`: schema/xref findings and exit codes.
+"""`cv-forge validate`: what it finds, how it says so, and its exit code.
 
-Written before `validate`'s command body exists (M1.12 registered it as a
-stub that exits 2 "not implemented" and does not yet accept `--data-dir`) --
-derived from the schema-export-and-drift-gate behavioral spec and
-`INTERFACE_DESIGN.md §1.3-1.6`, not from reading the implementation.
-
-**Invocation contract** (fixed by `tests/cli/test_render.py` for `render`,
-reused here unchanged): `cv_forge.cli.main.main(argv) -> int`, called
-in-process, `capsys`/`tmp_path` for I/O.
-
-Findings shape (§1.4): `{severity, code, pointer, message, hint?}` --
-`code` is `schema.*` for JSON-Schema-expressible failures (type/format/pattern),
-`xref.*` for cross-reference invariants JSON Schema cannot express. `pointer`
-is a JSON Pointer into the document. Exit codes (§1.3): `0` valid, `3` data
-invalid (schema and/or cross-reference).
-
-Fixtures use `inst-yahoo`/`inst-yahooo` deliberately -- the exact typo pair
-`INTERFACE_DESIGN.md §1.6`'s worked example uses, itself drawn from the real
-`cv-data/resume.yaml` institution id, so the "did you mean" hint has a real
-precedent to match against.
+The misspelled `inst-yahooo` is one letter away from an institution of the
+real data, so there is something to suggest.
 """
 
 from __future__ import annotations
@@ -68,8 +51,7 @@ def _valid_data_dir(tmp_path: Path) -> Path:
 
 
 def _unknown_institution_data_dir(tmp_path: Path) -> Path:
-    """A work entry references "inst-yahooo" (typo) instead of the declared
-    "inst-yahoo" -- the exact pair from `INTERFACE_DESIGN.md §1.6`'s example."""
+    """A work entry names "inst-yahooo" where the data declares "inst-yahoo"."""
     data_dir = tmp_path / "cv-data"
     _write_resume(
         data_dir,
@@ -166,7 +148,7 @@ class TestMalformedStartDate:
         assert "March 2019" in finding["message"]
 
 
-# --- --json envelope shape (generic, §1.4) ---
+# --- The JSON envelope ---
 
 
 class TestJsonEnvelopeShape:
@@ -185,7 +167,7 @@ class TestJsonEnvelopeShape:
         assert len(envelope["findings"]) >= 1
 
 
-# --- stdout/stderr discipline (§1.4) ---
+# --- What goes to stdout, and what to stderr ---
 
 
 class TestStdoutDisciplineWithoutJson:

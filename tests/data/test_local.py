@@ -1,16 +1,4 @@
-"""Tests for load_local_dir() -- local/CI data override.
-
-Derived from the local-data-override requirement ("When CV_DATA_DIR points at a directory
-containing resume.yaml ... the system loads from that directory, performs no
-network fetch, and reports pinned as its refresh state") and the M1.4 file list
-(`data/local.py` -> `load_local_dir(path) -> CvDataSnapshot`). Written before
-src/cv_forge/data/local.py exists -- confirm RED (ImportError) first.
-
-The "no network fetch" / "pinned" state assertions belong to CvDataProvider
-(M1.6/M1.7, tested in tests/data/test_provider.py) -- this file covers only the
-loader's own contract: it either returns a fully-parsed LocalDir-origin snapshot
-or raises a clear, actionable error.
-"""
+"""`load_local_dir()`: the CV data of a directory, or a clear error."""
 
 from __future__ import annotations
 
@@ -81,7 +69,7 @@ class TestLoadLocalDir:
         self, tmp_path
     ):
         # A work entry missing its required `id` must still fail -- load_local_dir
-        # must not bypass CvDataSnapshot.parse()'s Invariant I1.
+        # must not get past CvDataSnapshot.parse().
         _write_resume(
             tmp_path,
             {

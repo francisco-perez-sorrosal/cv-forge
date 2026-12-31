@@ -7,7 +7,8 @@ All annotations reference resume entries by their stable IDs.
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
+from itertools import chain
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -16,7 +17,7 @@ from cv_forge.models.resume import EntryId
 # --- Enums ---
 
 
-class Provenance(str, Enum):
+class Provenance(StrEnum):
     """Who authored this annotation."""
 
     human = "human"
@@ -24,7 +25,7 @@ class Provenance(str, Enum):
     derived = "derived"  # Computed from other annotations
 
 
-class RelationshipType(str, Enum):
+class RelationshipType(StrEnum):
     """Types of cross-entry relationships."""
 
     relates_to = "relates-to"
@@ -38,7 +39,7 @@ class RelationshipType(str, Enum):
     continuation_of = "continuation-of"  # project -> earlier project
 
 
-class ProficiencyLevel(str, Enum):
+class ProficiencyLevel(StrEnum):
     """Skill proficiency on a standardized scale."""
 
     novice = "novice"
@@ -49,7 +50,7 @@ class ProficiencyLevel(str, Enum):
     thought_leader = "thought-leader"
 
 
-class RelevanceLevel(str, Enum):
+class RelevanceLevel(StrEnum):
     """How relevant an entry is for a given audience."""
 
     primary = "primary"  # Must include
@@ -93,10 +94,12 @@ class TopicTaxonomy(BaseModel):
     topics: list[Topic] = []
 
     def topic_by_id(self, topic_id: str) -> Topic | None:
-        for t in self.topics:
-            if t.id == topic_id:
-                return t
-        return None
+        return next((topic for topic in self.topics if topic.id == topic_id), None)
+
+    def label_of(self, topic_id: str) -> str:
+        """What a person calls the topic, or its id when it is not declared."""
+        topic = self.topic_by_id(topic_id)
+        return topic.label if topic else topic_id
 
     def descendants(self, topic_id: str) -> list[str]:
         """Return all topic IDs that are descendants of (or equal to) the given ID."""
@@ -243,17 +246,10 @@ class SemanticOverlay(BaseModel):
     skill_proficiency: list[SkillProficiency] = Field([], alias="skillProficiency")
 
     def annotations_for(self, entry_id: str) -> EntryAnnotations | None:
-        for a in self.annotations:
-            if a.entry_id == entry_id:
-                return a
-        return None
+        return next((a for a in self.annotations if a.entry_id == entry_id), None)
 
     def relationships_for(self, entry_id: str) -> list[Relationship]:
-        return [
-            r
-            for r in self.relationships
-            if r.source_id == entry_id or r.target_id == entry_id
-        ]
+        return [r for r in self.relationships if entry_id in (r.source_id, r.target_id)]
 
     def entries_by_topic(
         self, topic_id: str, include_descendants: bool = True
@@ -272,22 +268,17 @@ class SemanticOverlay(BaseModel):
 
     def all_referenced_ids(self) -> set[EntryId]:
         """Collect all entry IDs referenced anywhere in the overlay."""
-        ids: set[EntryId] = set()
-        for ann in self.annotations:
-            ids.add(ann.entry_id)
-            for s in ann.summaries:
-                ids.add(s.entry_id)
-            for ar in ann.audience_relevance:
-                ids.add(ar.entry_id)
-            for imp in ann.impact:
-                ids.add(imp.entry_id)
-        for rel in self.relationships:
-            ids.add(rel.source_id)
-            ids.add(rel.target_id)
-        for sp in self.skill_proficiency:
-            if sp.entry_id:
-                ids.add(sp.entry_id)
-        return ids
+        notes = (
+            note
+            for ann in self.annotations
+            for note in (ann, *ann.summaries, *ann.audience_relevance, *ann.impact)
+        )
+        levels = (level for level in self.skill_proficiency if level.entry_id)
+        return {
+            *(note.entry_id for note in chain(notes, levels)),
+            *(r.source_id for r in self.relationships),
+            *(r.target_id for r in self.relationships),
+        }
 
     def all_referenced_topic_ids(self) -> set[str]:
         """Collect all topic IDs the overlay uses, declared or not."""

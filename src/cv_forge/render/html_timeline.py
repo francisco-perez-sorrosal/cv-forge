@@ -181,7 +181,7 @@ def milestones(store: ResumeStore, scale: CareerScale | None) -> tuple[Milestone
     return tuple(
         Milestone(
             year=str(year_of(role.start_date)),
-            label=store.institution_name(role.institution_id),
+            label=store.resume.institution_name(role.institution_id),
             entry_id=role.id,
             style=f"--at:{scale.position(moment(role.start_date)):.4f}",
         )

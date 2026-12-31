@@ -1,11 +1,4 @@
-"""Tests for CvDataSnapshot and the DataOrigin sum type -- parse-boundary invariants.
-
-The invariant (a
-snapshot is always fully parsed and validated; `parse()` is the only boundary
-constructor) and the `DataOrigin` sum-type shape (`LocalDir | ReleaseAssets |
-BakedSnapshot`, mutually exclusive, no nullable-field combos). Written before
-src/cv_forge/data/snapshot.py exists -- confirm RED (ImportError) first.
-"""
+"""`CvDataSnapshot`: data is parsed whole or not at all, and has one origin."""
 
 from __future__ import annotations
 
@@ -40,7 +33,7 @@ VALID_SEMANTICS_YAML = yaml.dump(
 ).encode()
 
 
-# --- CvDataSnapshot.parse() -- Invariant I1 ---
+# --- CvDataSnapshot.parse() ---
 
 
 class TestParseBoundary:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from cv_forge.models.tailoring import SectionDirective, TailoringSpec
+from cv_forge.models.validation import validate_overlay
 from cv_forge.render.renderers import (
     get_section,
     render_latex,
@@ -13,6 +14,7 @@ from cv_forge.render.renderers import (
     render_tailored_latex,
     render_tailored_typst,
     render_typst,
+    section_names,
 )
 
 pytestmark = pytest.mark.integration
@@ -127,26 +129,8 @@ class TestEnrichmentToggle:
 
 
 class TestCrossReferences:
-    def test_no_dangling_warnings(self, real_store):
-        warnings: list[str] = []
-        from loguru import logger
-
-        handler_id = logger.add(lambda msg: warnings.append(str(msg)), level="WARNING")
-        try:
-            real_store._validate_cross_references()
-        finally:
-            logger.remove(handler_id)
-        assert not any("unknown entry IDs" in w for w in warnings)
-
-
-class TestWorkQueries:
-    def test_work_by_company_yahoo(self, real_store):
-        results = real_store.work_by_company("Yahoo")
-        assert len(results) >= 1
-
-    def test_work_by_alias_verizon(self, real_store):
-        results = real_store.work_by_company("Verizon Media")
-        assert len(results) >= 1
+    def test_every_name_the_overlay_uses_exists(self, real_store):
+        assert validate_overlay(real_store.resume, real_store.semantics) == []
 
 
 class TestGetTailoredCvTool:
@@ -185,28 +169,18 @@ class TestRenderTailoredLatexRealData:
         assert r"\section{Education}" in tailored
         assert len(tailored) < len(full)
 
-    def test_section_names_match_list_cv_sections(self, real_store):
-        """Regression test for F-02: section names in tailored template must match
-        the names returned by list_cv_sections (markdown renderer)."""
-        from cv_forge.render.renderers import section_names
-
-        md_names = section_names(real_store)
-        # These three sections had mismatched names before the fix
-        previously_mismatched = [
+    @pytest.mark.parametrize(
+        "name",
+        [
             "Courses and Certifications",
             "Leadership & Communication",
             "Other Activities Related to CS",
-        ]
-        for name in previously_mismatched:
-            assert name in md_names, f"'{name}' not in list_cv_sections output"
-            spec = TailoringSpec(
-                job_title="Test",
-                section_order=[
-                    SectionDirective(section_name=name, include=True, position=0)
-                ],
-            )
-            tailored = render_tailored_latex(real_store, spec)
-            # Each section renders its LaTeX \section{} -- verify it appears
-            assert r"\section{" in tailored, (
-                f"Section '{name}' not rendered in tailored output"
-            )
+        ],
+    )
+    def test_a_section_goes_by_the_name_the_section_tools_give_it(
+        self, real_store, name
+    ):
+        assert name in section_names(real_store)
+        asked = SectionDirective(section_name=name, include=True, position=0)
+        spec = TailoringSpec(job_title="Test", section_order=[asked])
+        assert r"\section{" in render_tailored_latex(real_store, spec)

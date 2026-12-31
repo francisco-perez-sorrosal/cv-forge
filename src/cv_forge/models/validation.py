@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import difflib
 import re
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Literal
 
 from cv_forge.models.resume import Resume
@@ -50,15 +50,8 @@ class Finding:
     hint: str | None = None
 
     def to_dict(self) -> dict[str, object]:
-        payload: dict[str, object] = {
-            "severity": self.severity,
-            "code": self.code,
-            "pointer": self.pointer,
-            "message": self.message,
-        }
-        if self.hint is not None:
-            payload["hint"] = self.hint
-        return payload
+        """For the JSON envelope, which has no `hint` when there is none."""
+        return {key: value for key, value in asdict(self).items() if value is not None}
 
 
 def validate_resume(resume: Resume) -> list[Finding]:

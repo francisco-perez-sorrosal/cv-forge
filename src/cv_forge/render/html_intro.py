@@ -109,7 +109,7 @@ def _role_fact(store: ResumeStore, role: WorkEntry | None) -> Fact | None:
     """The latest role: 'Now' while its end is open, 'Latest' once it has one."""
     if role is None:
         return None
-    employer = store.institution_name(role.institution_id)
+    employer = store.resume.institution_name(role.institution_id)
     return Fact(
         label="Latest" if role.end_date else "Now",
         text=role.position,
@@ -143,7 +143,7 @@ def employer_span(store: ResumeStore, institution_id: str) -> EmployerSpan:
         if w.institution_id == institution_id and moment(w.start_date) is not None
     ]
     held.sort(key=lambda w: moment(w.start_date))
-    return EmployerSpan(store.institution_name(institution_id), tuple(held))
+    return EmployerSpan(store.resume.institution_name(institution_id), tuple(held))
 
 
 def previous_employer(store: ResumeStore, current: WorkEntry | None):
@@ -181,7 +181,7 @@ def _degree_fact(store: ResumeStore) -> Fact | None:
     if not store.resume.education:
         return None
     degree = store.resume.education[0]
-    school = store.institution_name(degree.institution_id)
+    school = store.resume.institution_name(degree.institution_id)
     return Fact(
         label=degree.study_type or "Degree",
         text=degree.area,
@@ -209,7 +209,7 @@ def contact_link(info: PersonalInfo) -> str:
     It does not depend on the data holding an email address or a phone number:
     neither is shown, and neither needs to be there.
     """
-    return next((p.url for p in info.profiles if p.network == CONTACT_NETWORK), "")
+    return info.address_of(CONTACT_NETWORK)
 
 
 # --- Key figures ---

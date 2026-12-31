@@ -3,22 +3,14 @@
 Uses snake_case field names natively; camelCase aliases for JSON Resume export
 via model_dump(by_alias=True).
 
-Custom extensions beyond JSON Resume:
-- work[].projects: nested projects within positions
-- work[].roles: role tags per position
-- patents[]: patent section
-- conferences[]: conference attendance and reviewer roles
-- memberships[]: professional memberships
-- leadership[]: leadership & communication section
-- publications[].citations: citation count
-- publications[].authors: author list
-- book_reviews[]: technical book reviewer credits
-- All entry types have an 'id' field for semantic overlay references
+`Resume` lists what it adds to the JSON Resume schema.
 """
 
 from __future__ import annotations
 
-from enum import Enum
+from collections.abc import Iterator
+from enum import StrEnum
+from itertools import chain
 from typing import NewType
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -31,20 +23,12 @@ EntryId = NewType("EntryId", str)
 # --- Enums ---
 
 
-class PatentStatus(str, Enum):
+class PatentStatus(StrEnum):
     application = "application"
     granted = "granted"
 
 
-class LanguageFluency(str, Enum):
-    native = "native"
-    fluent = "fluent"
-    professional = "professional"
-    intermediate = "intermediate"
-    beginner = "beginner"
-
-
-class InstitutionType(str, Enum):
+class InstitutionType(StrEnum):
     company = "company"
     university = "university"
     research_institution = "research_institution"
@@ -121,6 +105,11 @@ class PersonalInfo(BaseModel):
     summary: str = ""
     location: Location = Location()
     profiles: list[Profile] = []
+
+    def address_of(self, network: str) -> str:
+        """The url of a profile or document, or '' when the data has none."""
+        named = (p for p in self.profiles if p.network.lower() == network.lower())
+        return next((profile.url for profile in named), "")
 
 
 # --- Work ---
@@ -407,16 +396,18 @@ class Resume(BaseModel):
         """Look up an institution by ID."""
         return next((i for i in self.institutions if i.id == inst_id), None)
 
-    def all_entry_ids(self) -> set[EntryId]:
-        """Collect all entry IDs across all sections for overlay validation."""
-        ids: set[EntryId] = set()
-        for inst in self.institutions:
-            ids.add(inst.id)
-        for work in self.work:
-            ids.add(work.id)
-            for project in work.projects:
-                ids.add(project.id)
-        for section in [
+    def institution_name(self, inst_id: str) -> str:
+        """The name of an institution, or its ID when it is not declared."""
+        institution = self.institution_by_id(inst_id)
+        return institution.name if institution else inst_id
+
+    def entries(self) -> Iterator[ResumeEntry]:
+        """Everything the overlay can refer to, the projects of a role included."""
+        yield from self.institutions
+        for role in self.work:
+            yield role
+            yield from role.projects
+        yield from chain(
             self.education,
             self.publications,
             self.skills,
@@ -427,7 +418,7 @@ class Resume(BaseModel):
             self.conferences,
             self.memberships,
             self.book_reviews,
-        ]:
-            for entry in section:
-                ids.add(entry.id)
-        return ids
+        )
+
+    def all_entry_ids(self) -> set[EntryId]:
+        return {entry.id for entry in self.entries()}

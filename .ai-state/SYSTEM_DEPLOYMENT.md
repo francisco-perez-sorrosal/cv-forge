@@ -84,12 +84,12 @@ its default rather than an override.
 
 | Variable | Default | Where read | Edge value (`app.yaml`) |
 |----------|---------|------------|--------------------------|
-| `CV_DATA_DIR` | unset | `data/bootstrap.py::initial_snapshot_from_env`/`build_provider_from_env` — when set, pins the provider to a local directory (no release fetch, `refresh_state: pinned`). Used by development, tests and CI. | unset (Edge always runs the fetch+baked-fallback path) |
-| `CV_BAKED_DIR` | `<repo_root>/baked`, falling back to `<repo_root>/cv-data` if that path is not a directory | `data/bootstrap.py::baked_snapshot_dir` — the directory `scripts/deploy.sh` stages the fallback snapshot into before an image build | `baked` |
+| `CV_DATA_DIR` | unset | `data/bootstrap.py::build_provider_from_env` — when set, pins the provider to a local directory (no release fetch, `refresh_state: pinned`). Used by development, tests and CI. | unset (Edge always runs the fetch+baked-fallback path) |
+| `CV_BAKED_DIR` | `<repo_root>/baked`, falling back to `<repo_root>/cv-data` if that path is not a directory | `data/bootstrap.py` — the directory `scripts/deploy.sh` stages the fallback snapshot into before an image build | `baked` |
 | `CV_RELEASE_REPO` | `francisco-perez-sorrosal/cv` | `data/bootstrap.py::build_provider_from_env` — repository whose latest release supplies the data | `francisco-perez-sorrosal/cv` |
 | `CV_REFRESH_INTERVAL` | `900` (seconds) | `data/bootstrap.py::build_provider_from_env` — refresh-loop period; raising it is the first lever if GitHub rate-limiting is ever observed | `900` |
-| `HOST` | `0.0.0.0` | `cli/main.py::_cmd_serve`, `main.py`'s `__main__` guard — a real env var, not a code-pinned constant. There is no `--host` CLI flag. | unset (default already correct) |
-| `PORT` / `FASTMCP_PORT` | `10000` (`cv_forge.data.bootstrap.DEFAULT_PORT`), `PORT` checked first | `cli/main.py::_cmd_serve`, `main.py`'s `__main__` guard — `anybuild` injects `FASTMCP_PORT`, which the `mcp` SDK itself does not read; this project's own code resolves it explicitly | unset (Wasmer Edge assigns and injects the bind port itself) |
+| `HOST` | `0.0.0.0` | `mcp/app.py::serve_http` — a real env var, not a code-pinned constant. There is no `--host` CLI flag. | unset (default already correct) |
+| `PORT` / `FASTMCP_PORT` | `10000` (`mcp/app.py::DEFAULT_PORT`), `PORT` checked first | `mcp/app.py::serve_http` — `anybuild` injects `FASTMCP_PORT`, which the `mcp` SDK itself does not read; this project's own code resolves it explicitly | unset (Wasmer Edge assigns and injects the bind port itself) |
 | `CV_TRUST_HOST` | unset (DNS-rebinding protection **on**) | `mcp/app.py::_transport_security` — `"1"` disables the SDK's Host/Origin allowlist entirely. Required on Edge: Wasmer's proxy terminates the public hostname in front of this app, so the SDK's own localhost-only defaults would 421 every request. | `"1"` |
 | `CV_ALLOWED_ORIGINS` | unset | `mcp/app.py::_local_allowed_origins` — comma-separated list extending the local dev allowlist (e.g. a non-default dev frontend port). Irrelevant once `CV_TRUST_HOST=1` disables the check. | unset |
 

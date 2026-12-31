@@ -46,7 +46,7 @@ Each subcommand supports `--help` and `--json` for machine-readable output (wher
 - `validate --data-dir <dir>` — Check data directory against schemas and cross-references.
 - `update-data --data-dir <dir> [--check] [--scholar-page <file>]` — Bring citation counts (Google Scholar) and patent statuses (Google Patents) up to date in `resume.yaml`. Run it before a CV release.
 - `export-schemas` — Generate `schemas/*.schema.json` from Pydantic models.
-- `fetch-snapshot [--tag <release-tag>] [--output <dir>]` — Download a GitHub Release snapshot into a directory.
+- `fetch-snapshot -o <dir> [--tag <release-tag>]` — Download a GitHub Release snapshot into a directory.
 - `serve [--transport stdio|http] [--port <port>]` — Run the MCP server locally. Bind host comes from the `HOST` env var (default `0.0.0.0`), not a flag.
 - `control --data-dir <dir> [--port <port>] [--model <model>] [--no-open]` — Open the control center in the browser. Needs the `control` or `dev` environment: `pixi run -e control cv-forge control --data-dir ../cv/cv-data`.
 

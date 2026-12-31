@@ -27,7 +27,6 @@ src/cv_forge/
   cli/             # Console script: render, validate, update-data, export-schemas, fetch-snapshot, serve, control
   typeset/         # Runs typst or LaTeX on the two-page CV
   control/         # Control center: adapt the CV to a job offer with an agent, on this machine
-  prompts/         # YAML prompt templates
 plugins/cv/        # Consumer plugin: MCP declaration + skills
 plugins/cv-forge/  # Maintainer plugin: edit, publish, deploy skills
 schemas/           # Generated JSON schemas (source of truth for cv repo)
@@ -50,23 +49,23 @@ Render CV data to one or more output formats.
 pixi run cv-forge render -f <format> [--data-dir <path>] [-o <output-dir>] [--json] [--release-tag <tag>]
 ```
 
-**Formats:** `markdown`, `latex`, `html`, `typst`, `pdf`, `all`
+**Formats:** `md`, `html`, `tex`, `typst`, `pdf`, `two-page`, `all`
 
-**`--release-tag <tag>`** — embeds the tag in the HTML output's `<meta name="cv-release-tag" content="<tag>">` and footer line; ignored by every other format. The publish workflow passes the pushed `cv` ref here so the deployed site's liveness check (REQ-06) can assert the release actually landed.
+**`--release-tag <tag>`** — embeds the tag in the HTML output's `<meta name="cv-release-tag" content="<tag>">` and footer line; ignored by every other format. The publish workflow passes the pushed `cv` ref here so that the deployed site can be checked for the release it serves.
 
 **Examples:**
 ```bash
 # Render all formats to ./rendered-cv/
 pixi run cv-forge render -f all --data-dir ../cv/cv-data
 
-# Render PDF to stdout (exit 0 on success, exit 1 on failure)
-pixi run cv-forge render -f pdf --data-dir ../cv/cv-data -o - 2>/dev/null | file -
+# Print one text format (a PDF needs a directory)
+pixi run cv-forge render -f md --data-dir ../cv/cv-data -o - | less
 
 # Render with JSON summary (includes sha256 per output)
 pixi run cv-forge render -f all --json
 ```
 
-**Exit codes:** 0 = success, 1 = error, 2 = not implemented
+**Exit codes:** 0 = success, 1 = a failure while rendering, 2 = wrong arguments or no data directory, 3 = the data is not valid, 5 = `latexmk` or `typst` is not installed
 
 ### Validate
 
@@ -78,7 +77,7 @@ pixi run cv-forge validate --data-dir <path>
 
 Validates `resume.yaml` and `resume-semantics.yaml` against the generated schemas and enforces cross-references (entry IDs, topic names, relationship targets).
 
-**Exit codes:** 0 = valid, 1 = invalid
+**Exit codes:** 0 = valid, 1 = the files do not have the shape of CV data, 2 = no data directory, 3 = a reference or value is wrong
 
 ### Update Citations and Patents
 
@@ -120,10 +119,10 @@ These are committed to git and mirrored into the `cv` repository for validation.
 Download a GitHub Release snapshot into a directory (for testing release-based data loading).
 
 ```bash
-pixi run cv-forge fetch-snapshot [--tag <tag>] [--output <dir>]
+pixi run cv-forge fetch-snapshot -o <dir> [--tag <tag>]
 ```
 
-**Defaults:** `--tag latest`, `--output .`
+**Defaults:** the latest release. The directory (`-o`) must be named.
 
 Downloads the data assets (`resume.yaml`, `resume-semantics.yaml`, `release.json`) into the specified directory.
 
@@ -352,7 +351,7 @@ Returns 200 only when a validated snapshot is loaded. The JSON body includes:
 - `origin.kind` — `"baked"` (startup), `"release"` (fetched from GitHub), or `"local_dir"` (from `CV_DATA_DIR`)
 - `last_error` — empty string if healthy; error message if refresh failed
 - `consecutive_failures` — count of consecutive failed refresh attempts
-- `cv_forge_version` — detected from `pyproject.toml` or reported as `"unknown"` if running from a bundle
+- `cv_forge_version` — the version of the running code, `__version__` of the package
 
 **Diagnostic tools:**
 - `wasmer app logs fps-cv-mcp` — tails live stderr + structured logs (errors, refresh attempts)
@@ -367,7 +366,7 @@ Note: `wasmer deploy` probes `/` (not configurable) and reports a false "fails w
 
 1. Add a template file `src/cv_forge/render/templates/cv.<ext>.j2`
 2. Add its environment (the filters it calls) in `src/cv_forge/render/environment.py` and a renderer function in `src/cv_forge/render/renderers.py`
-3. Wire it into the `cli/main.py` render subcommand
+3. Add it to `_SOURCES` in `src/cv_forge/cli/render.py`, and to `FORMATS` in `src/cv_forge/mcp/formats.py`
 4. Add tests in `tests/cli/test_render.py`
 5. Update `.github/workflows/publish.yml` to include the new format in release assets
 
@@ -375,7 +374,7 @@ Note: `wasmer deploy` probes `/` (not configurable) and reports a false "fails w
 
 1. Create the tool/resource in a new or existing file under `src/cv_forge/mcp/tools/` or directly in `resources.py`
 2. Use the `@mcp.tool()` or `@mcp.resource()` decorator
-3. The decorator automatically registers it (via a `pkgutil` walk over `cv_forge.mcp.tools` in `mcp/server.py`)
+3. A new tool module is registered by importing it in `src/cv_forge/mcp/app.py`, next to the others
 4. Add tests in `tests/mcp/`
 
 ### Site Assets
