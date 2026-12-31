@@ -6,19 +6,15 @@ import asyncio
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 from cv_forge.control.bell import Bell
+from cv_forge.control.board import utc_now
 from cv_forge.control.finder.boards import KeptBoards
 from cv_forge.control.finder.criteria import Criteria
 from cv_forge.control.finder.posting import Posting
 from cv_forge.control.finder.shelf import Shelf
-from cv_forge.control.finder.sources import (
-    Listing,
-    Source,
-    UnreadableError,
-    listing_in,
-)
+from cv_forge.control.finder.sources import Listing, Source, UnreadableError, listing_in
 from cv_forge.control.finder.vocabulary import Found, Vocabulary
 
 AT_ONCE = 5
@@ -41,7 +37,7 @@ class Lookout:
         shelf: Shelf,
         boards: KeptBoards,
         bell: Bell,
-        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        now: Callable[[], datetime] = utc_now,
     ) -> None:
         self._shelf = shelf
         self._boards = boards

@@ -8,10 +8,10 @@ from __future__ import annotations
 
 import secrets
 from collections.abc import Callable, Iterable, Mapping
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 
 from cv_forge.control.bell import Bell
-from cv_forge.control.board import Refused
+from cv_forge.control.board import Refused, utc_now
 from cv_forge.control.catalogue import Catalogue
 from cv_forge.control.finder.find import Find, Looked, Search, Standing
 from cv_forge.control.finder.origin import link_in
@@ -28,17 +28,13 @@ _LONGEST_HEARD = 80
 _TAKEN = "You are writing a CV for this offer: go on with it there."
 
 
-def _utc_now() -> datetime:
-    return datetime.now(UTC)
-
-
 class Shelf:
     def __init__(
         self,
         store: Store,
         catalogue: Catalogue,
         bell: Bell,
-        now: Callable[[], datetime] = _utc_now,
+        now: Callable[[], datetime] = utc_now,
     ) -> None:
         self.catalogue = catalogue
         self.version = 0

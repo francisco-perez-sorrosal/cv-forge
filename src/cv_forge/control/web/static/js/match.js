@@ -50,7 +50,7 @@ export function strip({ marks, counts }) {
   );
 }
 
-export const tally = (counts) =>
+const tally = (counts) =>
   [
     counts.yes && `${counts.yes} covered`,
     counts.partly && `${counts.partly} partly`,

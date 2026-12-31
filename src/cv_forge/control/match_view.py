@@ -11,8 +11,11 @@ from cv_forge.control.exhibits import Exhibits
 from cv_forge.control.match import Match, figure, is_out_of_date, match
 from cv_forge.control.offer import Coverage, Requirement
 
+# What the page is sent.
+type Json = dict[str, Any]
 
-def works_view(requirements: Sequence[Requirement], exhibits: Exhibits) -> list[Any]:
+
+def works_view(requirements: Sequence[Requirement], exhibits: Exhibits) -> list[Json]:
     """The work that answers something, with the places of what it answers."""
     found: Match = match(requirements, exhibits)
     return [
@@ -31,7 +34,7 @@ def works_view(requirements: Sequence[Requirement], exhibits: Exhibits) -> list[
 
 def ask_view(
     requirement: Requirement, catalogue: Catalogue, exhibits: Exhibits
-) -> dict[str, Any]:
+) -> Json:
     return {
         "area": requirement.area,
         "quote": requirement.quote,
@@ -42,7 +45,7 @@ def ask_view(
     }
 
 
-def source_view(source: str, catalogue: Catalogue, exhibits: Exhibits) -> dict:
+def source_view(source: str, catalogue: Catalogue, exhibits: Exhibits) -> Json:
     statement = catalogue.statements.get(source)
     exhibit = exhibits.showing(source)
     return {
@@ -54,9 +57,7 @@ def source_view(source: str, catalogue: Catalogue, exhibits: Exhibits) -> dict:
     }
 
 
-def marks_view(
-    requirements: Sequence[Requirement], catalogue: Catalogue
-) -> dict[str, Any]:
+def marks_view(requirements: Sequence[Requirement], catalogue: Catalogue) -> Json:
     """A reading at a glance: a mark for each point, and what is not covered."""
     counts = Counter(requirement.coverage for requirement in requirements)
     return {

@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from datetime import date, datetime
 from enum import StrEnum
-from typing import Any
 
 from pydantic import Field
 
@@ -15,11 +14,11 @@ from cv_forge.control.finder.find import Find, Standing
 from cv_forge.control.finder.finder import Finder
 from cv_forge.control.finder.origin import origin_of
 from cv_forge.control.finder.reader import Reading
+from cv_forge.control.finder.sources import Source
 from cv_forge.control.match import closeness
-from cv_forge.control.match_view import ask_view, marks_view, works_view
+from cv_forge.control.match_view import Json, ask_view, marks_view, works_view
 from cv_forge.control.offer import Frozen
 
-type Json = dict[str, Any]
 _MOST_DISMISSED = 30
 
 
@@ -183,9 +182,8 @@ def search_view(finder: Finder) -> Json:
     """What is looked for, and how each board did at the last look."""
     search, looked = finder.shelf.search, finder.shelf.looked
     troubles = looked.troubles if looked else {}
-    count: Callable[[str], int] = [
-        find.posting.source for find in finder.shelf.finds() if not find.gone_at
-    ].count
+    listed = (find for find in finder.shelf.finds() if not find.gone_at)
+    count = Counter(find.posting.source for find in listed)
     return {
         **search.criteria.model_dump(mode="json"),
         "focus": search.focus,
@@ -193,7 +191,7 @@ def search_view(finder: Finder) -> Json:
             {
                 "id": source.id,
                 "company": source.company,
-                "found": count(source.id),
+                "found": count[source.id],
                 "trouble": troubles.get(source.id, ""),
             }
             for source in sorted(search.sources, key=_by_company)
@@ -201,5 +199,5 @@ def search_view(finder: Finder) -> Json:
     }
 
 
-def _by_company(source: Any) -> str:
+def _by_company(source: Source) -> str:
     return source.company.lower()

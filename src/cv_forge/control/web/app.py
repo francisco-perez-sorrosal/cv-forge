@@ -28,15 +28,11 @@ from cv_forge.control.bell import Bell
 from cv_forge.control.board import Board, Refused
 from cv_forge.control.finder.finder import Finder
 from cv_forge.control.finder.view import Wanted, find_view, finds_view, search_view
+from cv_forge.control.match_view import Json
 from cv_forge.control.pipeline import pipeline_view
 from cv_forge.control.publishing import Publishing
 from cv_forge.control.turns import Turns
-from cv_forge.control.view import (
-    Json,
-    catalogue_view,
-    desk_view,
-    turn_view,
-)
+from cv_forge.control.view import catalogue_view, desk_view, turn_view
 from cv_forge.control.web.commands import COMMAND, carry_out
 from cv_forge.control.web.finder_commands import (
     FIND_COMMAND,

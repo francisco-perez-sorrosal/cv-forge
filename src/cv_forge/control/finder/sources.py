@@ -17,11 +17,7 @@ from html import unescape
 from typing import Annotated, Any
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
-from pydantic import (
-    BaseModel,
-    BeforeValidator,
-    Field,
-)
+from pydantic import BaseModel, BeforeValidator, Field
 
 from cv_forge.control.finder.plain_text import text_of
 from cv_forge.control.finder.posting import Posting
@@ -284,7 +280,8 @@ def _ashby(job: _AshbyJob) -> Listed:
 
 def _lever(job: _LeverJob) -> Listed:
     where = job.categories or _LeverPlaces()
-    made = job.createdAt and datetime.fromtimestamp(job.createdAt / 1000, UTC)
+    at = job.createdAt
+    made = datetime.fromtimestamp(at / 1000, UTC) if at else None
 
     def read() -> str:
         lists = (f"{part.text}\n{text_of(part.content)}" for part in job.lists)
@@ -319,8 +316,8 @@ def _line(text: str) -> str:
     return " ".join(text.split())
 
 
-def _day(moment: datetime | int | None) -> date | None:
-    return moment.date() if isinstance(moment, datetime) else None
+def _day(moment: datetime | None) -> date | None:
+    return moment.date() if moment else None
 
 
 def _places(named: list[str]) -> tuple[str, ...]:

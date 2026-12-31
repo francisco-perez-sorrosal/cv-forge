@@ -6,6 +6,7 @@ rule its function states, never written: change the rule, not the text.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from itertools import groupby
@@ -14,11 +15,7 @@ from cv_forge.data.store import ResumeStore
 from cv_forge.models.resume import Certificate, Project, Resume, WorkEntry
 from cv_forge.models.semantics import RelationshipType
 from cv_forge.render.dates import html_period
-from cv_forge.render.html_intro import (
-    LEDE_SENTENCES,
-    employer_span,
-    patents_noun,
-)
+from cv_forge.render.html_intro import LEDE_SENTENCES, employer_span, patents_noun
 from cv_forge.render.html_text import counted, project_label
 from cv_forge.render.html_timeline import moment, years_span
 from cv_forge.render.sections import SECTION_KEYS
@@ -138,10 +135,8 @@ def _main_employer_highlight(
     store: ResumeStore, roles: list[WorkEntry]
 ) -> Highlight | None:
     """The employer that appears in the most roles, when it appears more than once."""
-    per_employer: dict[str, int] = {}
-    for role in roles:
-        per_employer[role.institution_id] = per_employer.get(role.institution_id, 0) + 1
-    employer, count = max(per_employer.items(), key=lambda item: item[1])
+    per_employer = Counter(role.institution_id for role in roles)
+    ((employer, count),) = per_employer.most_common(1)
     if count < 2:
         return None
     span = employer_span(store, employer)
@@ -251,7 +246,7 @@ def _education(store: ResumeStore) -> Section | None:
             Highlight(
                 label=html_period(degree),
                 text=degree_name(degree),
-                detail=store.resume.institution_name(degree.institution_id),
+                detail=resume.institution_name(degree.institution_id),
             )
             for degree in resume.education[:HIGHLIGHTS_PER_TILE]
         ),

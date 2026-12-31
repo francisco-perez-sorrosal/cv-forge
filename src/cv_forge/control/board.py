@@ -28,20 +28,14 @@ from cv_forge.control.match import in_order, misreadings
 from cv_forge.control.offer import MOST_DECISIVE, Offer, Requirement
 from cv_forge.control.press import Outcome, Press, Unprintable
 from cv_forge.control.store import Approval, Desk, Revision, Store
-from cv_forge.control.tailored import (
-    Edit,
-    TailoredCv,
-    printed,
-    problems,
-    public_cv,
-)
+from cv_forge.control.tailored import Edit, TailoredCv, printed, problems, public_cv
 
 
-class Refused(Exception):  # noqa: N818 - it is an answer, not a failure
+class Refused(Exception):
     """Why something is not done, in words for whoever asked."""
 
 
-def _utc_now() -> datetime:
+def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
@@ -52,7 +46,7 @@ class Board:
         catalogue: Catalogue,
         files: ApprovedFiles,
         bell: Bell,
-        now: Callable[[], datetime] = _utc_now,
+        now: Callable[[], datetime] = utc_now,
     ) -> None:
         self.catalogue = catalogue
         self.files = files

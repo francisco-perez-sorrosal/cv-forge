@@ -66,9 +66,6 @@ button.hint { border-color: var(--hair); font: 13.5px/1.3 Inter, sans-serif; let
 .warn + .warn, .warn + h2 { margin-top: 14px; }
 .also { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 8px 14px; margin: 12px 0; font-size: 14.5px; }
 .also dt { font-weight: 620; }
-.req { display: grid; grid-template-columns: 30px 1fr; gap: 12px; padding: 14px 0; border-top: 1px solid var(--hair); }
-.req > div, .req .ev, .req .ev .acts { display: grid; gap: 8px; }
-.req > div > .acts, .req .ev .acts { display: flex; }
 .colhead + ol { margin-top: 14px; }
 .posting { max-width: 76ch; margin-top: 10px; white-space: pre-line; overflow-wrap: anywhere; }
 .step { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 16px; padding: 20px 0; border-top: 1px solid var(--hair); }

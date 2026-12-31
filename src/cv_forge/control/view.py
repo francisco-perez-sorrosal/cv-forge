@@ -7,30 +7,21 @@ what changed is decided here, so the page cannot disagree with the board.
 from __future__ import annotations
 
 from itertools import groupby
-from typing import Any
 
 from cv_forge.control.board import Board
 from cv_forge.control.catalogue import Role, Statement
 from cv_forge.control.conversation import Changed, Message
 from cv_forge.control.exhibits import Exhibits
 from cv_forge.control.finder.finder import Finder
-from cv_forge.control.match_view import ask_view, source_view, works_view
+from cv_forge.control.match_view import Json, ask_view, source_view, works_view
 from cv_forge.control.offer import Coverage, Requirement
 from cv_forge.control.pipeline import desk_card, link_view, not_withdrawn
 from cv_forge.control.press import Outcome, Proof
 from cv_forge.control.publishing import Publishing
 from cv_forge.control.store import Desk
-from cv_forge.control.tailored import (
-    TailoredCv,
-    difference,
-    missing_roles,
-    prints,
-)
+from cv_forge.control.tailored import TailoredCv, difference, missing_roles, prints
 from cv_forge.control.turns import Turn, Turns
 from cv_forge.typeset.two_page import SCALES, Layout, missing_program
-
-type Json = dict[str, Any]
-
 
 # --- The CV data, sent once ---
 

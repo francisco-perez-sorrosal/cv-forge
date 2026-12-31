@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 from enum import StrEnum
-from typing import Any
 
 from cv_forge.control.board import Board
 from cv_forge.control.finder.find import Find, Standing
@@ -26,10 +25,9 @@ from cv_forge.control.finder.view import (
 )
 from cv_forge.control.links import Link, LinkState
 from cv_forge.control.match import figure
+from cv_forge.control.match_view import Json
 from cv_forge.control.store import Desk
 from cv_forge.control.turns import Turns
-
-type Json = dict[str, Any]
 
 
 class Step(StrEnum):
