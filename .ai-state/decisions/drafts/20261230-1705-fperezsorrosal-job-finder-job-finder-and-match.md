@@ -50,4 +50,4 @@ The first version put the finder beside the sheets that were there: a cover, a l
 
 ## Consequences
 
-A few points between two offers mean nothing, since readings differ slightly. A company without one of the three boards is not found; its offers can still be pasted in. Data goes to version 3: what was saved for later or read counts as chosen.
+A few points between two offers mean nothing, since readings differ slightly. A company without one of the three boards is not found; its offers can still be pasted in. Data of an earlier format is refused, not converted: the owner wants no code for older versions.

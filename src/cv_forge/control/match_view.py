@@ -11,8 +11,6 @@ from cv_forge.control.exhibits import Exhibits
 from cv_forge.control.match import Match, figure, is_out_of_date, match
 from cv_forge.control.offer import Coverage, Requirement
 
-_WORDS_OF_A_NAME = 5
-
 
 def works_view(requirements: Sequence[Requirement], exhibits: Exhibits) -> list[Any]:
     """The work that answers something, with the places of what it answers."""
@@ -35,7 +33,7 @@ def ask_view(
     requirement: Requirement, catalogue: Catalogue, exhibits: Exhibits
 ) -> dict[str, Any]:
     return {
-        "area": name_of(requirement),
+        "area": requirement.area,
         "quote": requirement.quote,
         "need": requirement.need,
         "coverage": requirement.coverage,
@@ -66,14 +64,5 @@ def marks_view(
         "is_out_of_date": is_out_of_date(requirements, catalogue),
         "marks": [{"need": r.need, "coverage": r.coverage} for r in requirements],
         "counts": {coverage.value: counts[coverage] for coverage in Coverage},
-        "gaps": [name_of(r) for r in requirements if r.coverage is Coverage.NO],
+        "gaps": [r.area for r in requirements if r.coverage is Coverage.NO],
     }
-
-
-def name_of(requirement: Requirement) -> str:
-    """A reading from before points had names is named by its first words."""
-    if requirement.area:
-        return requirement.area
-    words = requirement.quote.split()
-    more = "…" if len(words) > _WORDS_OF_A_NAME else ""
-    return " ".join(words[:_WORDS_OF_A_NAME]) + more

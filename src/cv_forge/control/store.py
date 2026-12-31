@@ -20,9 +20,9 @@ from cv_forge.control.links import Link
 from cv_forge.control.offer import Frozen, Offer, Requirement
 from cv_forge.control.tailored import TailoredCv
 
-# What each version of the file adds to the one before.
-_STEPS = (
-    """
+# Of the shape of what is kept. Change it with the tables or the models in them.
+SCHEMA_VERSION = 3
+_TABLES = """
     CREATE TABLE desks (id TEXT PRIMARY KEY, desk TEXT NOT NULL);
     CREATE TABLE revisions (
         desk TEXT NOT NULL REFERENCES desks (id) ON DELETE CASCADE,
@@ -36,18 +36,9 @@ _STEPS = (
         message TEXT NOT NULL,
         PRIMARY KEY (desk, number)
     );
-    """,
-    """
     CREATE TABLE finds (id TEXT PRIMARY KEY, find TEXT NOT NULL);
     CREATE TABLE notes (name TEXT PRIMARY KEY, note TEXT NOT NULL);
-    """,
-    """
-    UPDATE finds SET find = json_set(find, '$.standing', 'kept')
-    WHERE find ->> '$.standing' = 'later'
-    OR find ->> '$.standing' = 'open' AND json_array_length(find, '$.requirements');
-    """,
-)
-SCHEMA_VERSION = len(_STEPS)
+"""
 
 
 class Revision(Frozen):
@@ -104,6 +95,7 @@ class Store:
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         # Created here, so that nobody else can read it at any moment.
         path.touch(mode=0o600, exist_ok=True)
+        self._path = path
         self._db = sqlite3.connect(path, autocommit=True)
         self._db.execute("PRAGMA journal_mode = WAL")
         self._db.execute("PRAGMA foreign_keys = ON")
@@ -209,17 +201,17 @@ class Store:
         return self._db.execute(query, (desk_id,)).fetchone()[0]
 
     def _prepare(self) -> None:
-        """Make the file, or bring an older one up to date and lose nothing."""
+        """Make the file. Data of another version is left alone, not converted."""
         (found,) = self._db.execute("PRAGMA user_version").fetchone()
-        if found > SCHEMA_VERSION:
-            raise RuntimeError(
-                f"the control center's data is version {found}; this program "
-                f"reads version {SCHEMA_VERSION}"
-            )
         if found == SCHEMA_VERSION:
             return
+        if found:
+            raise RuntimeError(
+                f"the control center's data is version {found} and this program "
+                f"reads version {SCHEMA_VERSION}: move {self._path.parent} away "
+                "to start anew"
+            )
         with self.together():
-            for step in _STEPS[found:]:
-                for statement in filter(str.strip, step.split(";")):
-                    self._db.execute(statement)
+            for statement in filter(str.strip, _TABLES.split(";")):
+                self._db.execute(statement)
             self._db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")

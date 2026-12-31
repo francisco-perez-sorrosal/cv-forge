@@ -58,8 +58,8 @@ class Requirement(Frozen):
     """Something the offer asks for, in its own words, and what answers it."""
 
     quote: str = Field(min_length=1)
-    # A name for it, short enough for a drawing. Older readings have none.
-    area: str = ""
+    # A name for it, short enough for a drawing.
+    area: str = Field(min_length=1)
     need: Need = Need.MUST
     coverage: Coverage
     evidence: tuple[str, ...] = ()

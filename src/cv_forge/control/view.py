@@ -63,11 +63,10 @@ def desk_view(
     board: Board, turns: Turns, publishing: Publishing, finder: Finder, desk_id: str
 ) -> Json:
     desk = board.desk(desk_id)
-    find = finder.find_at(desk_id)
     cv = board.cv(desk_id)
     outcome = board.peek_proof(cv)
     return {
-        **desk_card(desk, board, turns, {desk_id: find} if find else {}),
+        **desk_card(desk, board, turns, finder.find_at(desk_id)),
         "text": desk.offer.text,
         "requirements": _requirements(desk, cv, board),
         "works": works_view(desk.requirements, Exhibits(board.catalogue)),

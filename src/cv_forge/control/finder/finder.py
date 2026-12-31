@@ -28,9 +28,9 @@ class Finder:
         """Moves on with every change of any part."""
         return self.shelf.version + self.lookout.version + self.reader.version
 
-    def find_at(self, desk_id: str) -> Find | None:
-        """The posting this desk was made for, if the finder had it."""
-        return next((f for f in self.shelf.finds() if f.desk == desk_id), None)
+    def find_at(self, desk_id: str) -> Find:
+        """The posting this desk was made for."""
+        return next(f for f in self.shelf.finds() if f.desk == desk_id)
 
     async def change_search(self, search: Search) -> None:
         """Look for something else, in the answers the boards gave today."""

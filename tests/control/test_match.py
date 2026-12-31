@@ -7,8 +7,8 @@ import pytest
 from cv_forge.control.board import Refused
 from cv_forge.control.exhibits import Exhibits
 from cv_forge.control.match import closeness, figure, in_order, match
-from cv_forge.control.match_view import ask_view, name_of, works_view
-from cv_forge.control.offer import Coverage, Need, Requirement
+from cv_forge.control.match_view import ask_view, works_view
+from cv_forge.control.offer import Coverage, Requirement
 from cv_forge.control.tailored import prints, public_cv
 from tests.support.control_center import catalogue, statement
 
@@ -21,7 +21,7 @@ SERVED = statement("Served", DATA)
 def asked(quote: str, *evidence: str, need: str = "must", **more) -> Requirement:
     coverage = more.pop("coverage", "yes" if evidence else "no")
     return Requirement(
-        quote=quote, need=need, coverage=coverage, evidence=evidence, **more
+        quote=quote, area=quote, need=need, coverage=coverage, evidence=evidence, **more
     )
 
 
@@ -87,15 +87,6 @@ class TestTheFigure:
 
     def test_is_not_given_when_the_cv_data_lost_the_words(self):
         assert figure([asked("a", "work-a#reworded")], DATA) is None
-
-
-class TestReadingsFromBefore:
-    def test_a_point_without_a_name_goes_by_its_first_words(self):
-        old = Requirement.model_validate(
-            {"quote": "Ten years of work on large systems", "coverage": "no"}
-        )
-        assert old.need is Need.MUST
-        assert name_of(old) == "Ten years of work on…"
 
 
 class TestWhatTheCvPrints:

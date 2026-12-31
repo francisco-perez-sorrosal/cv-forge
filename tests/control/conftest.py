@@ -14,9 +14,9 @@ from cv_forge.control.finder.find import Search
 from cv_forge.control.finder.finder import Finder
 from cv_forge.control.web.app import ControlCenter
 from tests.support.control_center import (
-    OFFER,
     StandInBoards,
     control_center,
+    desk_for,
     typeset_without_a_program,
 )
 from tests.support.finding import ACME, TODAY, ticking
@@ -63,5 +63,5 @@ def catalogue(board: Board) -> Catalogue:
 
 
 @pytest.fixture
-def desk(board: Board) -> str:
-    return board.add_offer(OFFER, "https://acme.example/job").offer.id
+def desk(center: ControlCenter) -> str:
+    return desk_for(center, whence="https://acme.example/job")

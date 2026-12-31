@@ -15,7 +15,7 @@ from typing import Any
 from cv_forge.control.board import Board
 from cv_forge.control.finder.find import Find, Standing
 from cv_forge.control.finder.finder import Finder
-from cv_forge.control.finder.origin import Origin, origin_at, origin_of
+from cv_forge.control.finder.origin import origin_of
 from cv_forge.control.finder.view import (
     Within,
     closest,
@@ -56,7 +56,11 @@ def pipeline_view(board: Board, turns: Turns, finder: Finder) -> Json:
     taken = {find.desk: find for find in finds if find.desk}
     cards = [
         *_cards_of_finds(kept, finder),
-        *(desk_card(d, board, turns, taken) for d in desks if not d.archived_at),
+        *(
+            desk_card(d, board, turns, taken[d.offer.id])
+            for d in desks
+            if not d.archived_at
+        ),
     ]
     return {
         "steps": {step: [c for c in cards if c["step"] is step] for step in Step},
@@ -77,12 +81,9 @@ def _cards_of_finds(kept: list[Find], finder: Finder) -> Iterator[Json]:
         yield {**row(find, finder), "step": Step.MATCH}
 
 
-def desk_card(
-    desk: Desk, board: Board, turns: Turns, taken: Mapping[str | None, Find]
-) -> Json:
-    """An offer with a CV of its own. *taken* says which find each came from."""
-    find = taken.get(desk.offer.id)
-    posted = find and find.posting.posted_on
+def desk_card(desk: Desk, board: Board, turns: Turns, find: Find) -> Json:
+    """An offer with a CV of its own, made for *find*."""
+    origin, posted = origin_of(find.posting), find.posting.posted_on
     return {
         "id": desk.offer.id,
         "step": step_of(desk),
@@ -91,11 +92,11 @@ def desk_card(
         "title": desk.offer.title or "New offer",
         "place": desk.offer.place,
         "url": desk.offer.url,
-        "origin": _origin(desk, find).label,
-        "whence": _origin(desk, find).words,
+        "origin": origin.label,
+        "whence": origin.words,
         "posted_on": posted and posted.isoformat(),
         "found_on": desk.offer.added_at.date().isoformat(),
-        "is_gone": bool(find and find.gone_at),
+        "is_gone": find.gone_at is not None,
         "figure": figure(desk.requirements, board.catalogue),
         "is_read": bool(desk.requirements),
         "working": turns.running(desk.offer.id) is not None,
@@ -107,23 +108,18 @@ def desk_card(
     }
 
 
-def _origin(desk: Desk, find: Find | None) -> Origin:
-    """An offer from before there was a finder has only its link to tell."""
-    if find:
-        return origin_of(find.posting)
-    return origin_at(desk.offer.url, desk.offer.company)
-
-
 def _put_away(
     finds: list[Find],
     desks: list[Desk],
     board: Board,
     turns: Turns,
     finder: Finder,
-    taken: Mapping[str | None, Find],
+    taken: Mapping[str, Find],
 ) -> Iterator[Json]:
     """What the person got further with than the list, and then let go of."""
-    yield from (desk_card(d, board, turns, taken) for d in desks if d.archived_at)
+    yield from (
+        desk_card(d, board, turns, taken[d.offer.id]) for d in desks if d.archived_at
+    )
     gone = [f for f in finds if f.standing is Standing.DISMISSED and is_their_own(f)]
     for find in sorted(gone, key=decided, reverse=True):
         yield row(find, finder)

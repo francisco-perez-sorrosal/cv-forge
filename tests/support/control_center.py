@@ -155,3 +155,11 @@ def control_center(
         publisher or RecordingPublisher(),
         boards or StandInBoards(),
     )
+
+
+def desk_for(center: ControlCenter, text: str = OFFER, whence: str = "") -> str:
+    """A CV for an offer the person brought, which nobody has read."""
+    find = center.finder.shelf.bring(text, whence)
+    desk = center.board.add_offer(text, find.posting.url).offer.id
+    center.finder.shelf.take(find.posting.id, desk)
+    return desk

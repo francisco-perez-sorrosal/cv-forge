@@ -189,6 +189,7 @@ Complete deployment runbooks: `README_DEV.md` (local and CI deploy, native exten
 - `Shelf` (`control/finder/shelf.py`) is to the offers found what `Board` is to the ones worked on. The finder asks only public job-board APIs (Ashby, Greenhouse, Lever), keeps their answers on disk, and never looks before the person's first look
 - `control/match.py` holds the match of an offer with the CV. Its one figure, of 100, is worked out from the reading (partly counts half, required points count double) and never asked of the agent. It says how much of what is asked the CV data shows, not the chance of getting the job, and an unread offer has none
 - `agent/port.py` names no vendor. Only `agent/claude.py` imports the Claude Agent SDK
+- No code serves data of an earlier format: when the shape of what is kept changes, raise `SCHEMA_VERSION` in `store.py` and change the tables in place
 - Private data lives in `~/.cv-forge/control` (`CV_CONTROL_DIR` moves it), readable by its owner only, never in a repository
 - A link is an app of its own on Wasmer, always named `cv-...`. Ask whether the name is taken before recording it: withdrawing deletes the app a link names
 - The page is plain ES modules with no build step. Text reaches it only as text nodes (`js/dom.js`); nothing sets `innerHTML`, and the content policy refuses inline script

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import stat
 from pathlib import Path
 
@@ -12,7 +11,6 @@ import pytest
 from cv_forge.control.board import Board, Refused
 from cv_forge.control.catalogue import Catalogue
 from cv_forge.control.conversation import Author
-from cv_forge.control.finder.find import Standing
 from cv_forge.control.offer import Coverage, Requirement
 from cv_forge.control.press import Unprintable
 from cv_forge.control.store import SCHEMA_VERSION, Store
@@ -51,14 +49,20 @@ class TestOffers:
         assert found.requirements == (PYTHON, COBOL)
 
     def test_a_quote_may_differ_only_in_spaces_and_capitals(self, board, desk):
-        across_lines = Requirement(quote="python and have built", coverage=Coverage.NO)
+        across_lines = Requirement(
+            quote="python and have built", area="Python", coverage=Coverage.NO
+        )
         read(board, desk, across_lines)
 
     @pytest.mark.parametrize(
         ("requirements", "reason"),
         [
             pytest.param(
-                [Requirement(quote="ten years of Rust", coverage=Coverage.NO)],
+                [
+                    Requirement(
+                        quote="ten years of Rust", area="Rust", coverage=Coverage.NO
+                    )
+                ],
                 'does not say "ten years of Rust"',
                 id="invented quote",
             ),
@@ -236,43 +240,13 @@ class TestStorage:
         assert again.cv(desk) == first.cv(desk)
         assert again.messages(desk) == first.messages(desk)
 
-    def test_data_of_a_newer_program_is_left_alone(self, tmp_path):
+    @pytest.mark.parametrize("version", [SCHEMA_VERSION - 1, SCHEMA_VERSION + 1])
+    def test_data_of_another_format_is_left_alone(self, tmp_path, version):
         store = Store(tmp_path / "control.db")
-        store._db.execute(f"PRAGMA user_version = {SCHEMA_VERSION + 1}")
+        store._db.execute(f"PRAGMA user_version = {version}")
         store.close()
-        with pytest.raises(RuntimeError, match=f"version {SCHEMA_VERSION + 1}"):
+        with pytest.raises(RuntimeError, match=f"version {version}"):
             Store(tmp_path / "control.db")
-
-    def test_data_of_the_first_program_is_brought_up_to_date(self, tmp_path):
-        first = control_center(tmp_path).board
-        desk = first.add_offer("An offer")
-        # What the first program did not have.
-        for table in ("finds", "notes"):
-            first._store._db.execute(f"DROP TABLE {table}")
-        first._store._db.execute("PRAGMA user_version = 1")
-        again = control_center(tmp_path)
-        assert again.board.desks() == [desk]
-        assert again.finder.shelf.finds() == []
-
-    @pytest.mark.parametrize(
-        ("standing", "requirements"), [("later", []), ("open", [PYTHON])]
-    )
-    def test_offers_put_off_or_read_before_are_the_persons_own_now(
-        self, tmp_path, standing, requirements
-    ):
-        shelf = control_center(tmp_path).finder.shelf
-        find = shelf.bring("know Python")
-        asked = [r.model_dump(mode="json") for r in requirements]
-        shelf._store._db.execute(
-            "UPDATE finds SET find ="
-            " json_set(find, '$.standing', ?, '$.requirements', json(?))",
-            (standing, json.dumps(asked)),
-        )
-        shelf._store._db.execute("PRAGMA user_version = 2")
-        (again,) = control_center(tmp_path).finder.shelf.finds()
-        assert again.standing is Standing.KEPT
-        assert again.requirements == tuple(requirements)
-        assert again.posting == find.posting
 
     def test_a_write_that_fails_half_way_leaves_nothing(self, tmp_path, board, desk):
         store = board._store

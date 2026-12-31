@@ -91,7 +91,7 @@ class TestTheCard:
         assert card["is_gone"]
         assert card["figure"] == 33
 
-    async def test_one_from_before_the_finder_has_its_link(self, desk, see):
+    async def test_one_the_person_brought_has_its_link(self, desk, see):
         (card,) = see()["steps"]["tailor"]
         assert (card["id"], card["origin"]) == (desk, "acme.example")
         assert card["posted_on"] is None
