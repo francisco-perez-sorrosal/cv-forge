@@ -5,12 +5,11 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from cv_forge.cli.command import Commands
 from cv_forge.cli.output import say
 
 
-def add_to(
-    commands: argparse._SubParsersAction, shared: argparse.ArgumentParser
-) -> None:
+def add_to(commands: Commands, shared: argparse.ArgumentParser) -> None:
     parser = commands.add_parser(
         "serve",
         help="Run the MCP server locally (stdio or streamable-http)",

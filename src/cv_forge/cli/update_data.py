@@ -6,8 +6,9 @@ import argparse
 from dataclasses import asdict
 from pathlib import Path
 
+from cv_forge.cli.command import CommandError, Commands
 from cv_forge.cli.data_dir import add_data_dir_option, load_data_dir, origin_of
-from cv_forge.cli.output import CommandError, print_envelope
+from cv_forge.cli.output import print_envelope
 from cv_forge.data.local import RESUME_FILENAME, SEMANTICS_FILENAME
 from cv_forge.data.public_record import (
     PageRefusedError,
@@ -24,9 +25,7 @@ _REFUSED = """
 with  --scholar-page FILE"""
 
 
-def add_to(
-    commands: argparse._SubParsersAction, shared: argparse.ArgumentParser
-) -> None:
+def add_to(commands: Commands, shared: argparse.ArgumentParser) -> None:
     parser = commands.add_parser(
         "update-data",
         help="Update citation counts (Google Scholar) and patent statuses "

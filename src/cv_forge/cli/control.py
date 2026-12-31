@@ -4,14 +4,12 @@ from __future__ import annotations
 
 import argparse
 
+from cv_forge.cli.command import CommandError, Commands
 from cv_forge.cli.data_dir import add_data_dir_option, load_data_dir
-from cv_forge.cli.output import CommandError
 from cv_forge.data.local import TWO_PAGE_FILENAME, load_two_page_spec
 
 
-def add_to(
-    commands: argparse._SubParsersAction, shared: argparse.ArgumentParser
-) -> None:
+def add_to(commands: Commands, shared: argparse.ArgumentParser) -> None:
     parser = commands.add_parser(
         "control",
         help="Tailor the CV to job offers with an agent, in the browser",

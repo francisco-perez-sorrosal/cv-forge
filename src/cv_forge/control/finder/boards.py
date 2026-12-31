@@ -22,7 +22,7 @@ from cv_forge.data.release import ca_context
 TIMEOUT_SECONDS = 60.0
 # What Lever's robots file asks for. The others ask for nothing.
 _SECONDS_BETWEEN = {Vendor.LEVER: 1.0}
-_REFUSALS = {
+_REFUSALS: dict[int, str] = {
     HTTPStatus.NOT_FOUND: "it has no board under this name",
     HTTPStatus.FORBIDDEN: "it does not answer programs",
     HTTPStatus.TOO_MANY_REQUESTS: "it was asked too often; try later",

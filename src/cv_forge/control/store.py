@@ -198,7 +198,8 @@ class Store:
 
     def _next(self, table: str, desk_id: str) -> int:
         query = f"SELECT coalesce(max(number), 0) + 1 FROM {table} WHERE desk = ?"
-        return self._db.execute(query, (desk_id,)).fetchone()[0]
+        number: int = self._db.execute(query, (desk_id,)).fetchone()[0]
+        return number
 
     def _prepare(self) -> None:
         """Make the file. Data of another version is left alone, not converted."""

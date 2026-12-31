@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from cv_forge.data.store import ResumeStore
 from cv_forge.models.resume import (
-    EntryId,
     Location,
     Profile,
     Project,
@@ -43,8 +42,8 @@ def with_outcomes(resume: Resume) -> Resume:
         }
     )
     ranking = WorkEntry(
-        id=EntryId("work-acme-2023"),
-        institution_id=EntryId("inst-acme"),
+        id="work-acme-2023",
+        institution_id="inst-acme",
         department="Search Quality",
         position="Senior Engineer",
         start_date="2022-06",
@@ -54,7 +53,7 @@ def with_outcomes(resume: Resume) -> Resume:
         highlights=["Led a team of 5.", "Built the ML pipeline."],
         projects=[
             Project(
-                id=EntryId("proj-widget"),
+                id="proj-widget",
                 name="Widget Builder",
                 goal="Cut the build time of widgets.",
                 description="Compiles widgets ahead of time.",
@@ -68,7 +67,7 @@ def with_outcomes(resume: Resume) -> Resume:
                 keywords=["python", "ml"],
             ),
             Project(
-                id=EntryId("proj-ranker"),
+                id="proj-ranker",
                 name="Ranker",
                 goal="Rank widgets by relevance.",
                 achievements=[
@@ -81,8 +80,8 @@ def with_outcomes(resume: Resume) -> Resume:
         ],
     )
     build_farm = WorkEntry(
-        id=EntryId("work-acme-2019"),
-        institution_id=EntryId("inst-acme"),
+        id="work-acme-2019",
+        institution_id="inst-acme",
         department="Platform",
         position="Engineer",
         start_date="2019",
@@ -90,15 +89,15 @@ def with_outcomes(resume: Resume) -> Resume:
         summary="Kept the build farm running.",
         projects=[
             Project(
-                id=EntryId("proj-farm"),
+                id="proj-farm",
                 name="Build Farm",
                 description="Runs every build.",
             ),
         ],
     )
     doctorate = WorkEntry(
-        id=EntryId("work-testuni-2020"),
-        institution_id=EntryId("inst-testuni"),
+        id="work-testuni-2020",
+        institution_id="inst-testuni",
         department="School of CS",
         position="Researcher",
         start_date="2018",
@@ -107,7 +106,7 @@ def with_outcomes(resume: Resume) -> Resume:
         summary="NLP research.",
         projects=[
             Project(
-                id=EntryId("proj-thesis"),
+                id="proj-thesis",
                 name=THESIS,
                 goal="Show that widgets parse in linear time.",
                 description="Advisor: Prof. Example.",
@@ -124,8 +123,8 @@ def with_outcomes(resume: Resume) -> Resume:
 
 def with_thesis_supervision(semantics: SemanticOverlay) -> SemanticOverlay:
     supervision = Relationship(
-        source_id=EntryId("proj-thesis"),
-        target_id=EntryId("edu-testuni-phd"),
+        source_id="proj-thesis",
+        target_id="edu-testuni-phd",
         type=RelationshipType.supervised_by,
         description="Thesis written for the doctorate",
     )
@@ -155,8 +154,8 @@ def with_a_long_career(resume: Resume) -> Resume:
     crowds anything.
     """
     latest = WorkEntry(
-        id=EntryId(LONG_ROLE),
-        institution_id=EntryId("inst-acme"),
+        id=LONG_ROLE,
+        institution_id="inst-acme",
         department="Search Quality and Ranking Infrastructure",
         position="Principal Machine Learning Engineer",
         start_date="2024",
@@ -174,8 +173,8 @@ def with_a_long_career(resume: Resume) -> Resume:
     )
     earlier = [
         WorkEntry(
-            id=EntryId(f"work-acme-{year}"),
-            institution_id=EntryId("inst-acme"),
+            id=f"work-acme-{year}",
+            institution_id="inst-acme",
             department=department,
             position="Senior Engineer",
             start_date=str(year),
@@ -192,7 +191,7 @@ def with_a_long_career(resume: Resume) -> Resume:
     ]
     papers = [
         Publication(
-            id=EntryId(f"pub-widgets-{number}"),
+            id=f"pub-widgets-{number}",
             name=f"Scaling Widget Reconciliation, Part {number}",
             publisher="Widget Workshop",
             release_date=str(2010 + number),
@@ -211,7 +210,7 @@ def with_a_long_career(resume: Resume) -> Resume:
 
 def _numbered_project(project_id: str, name: str) -> Project:
     return Project(
-        id=EntryId(project_id),
+        id=project_id,
         name=name,
         start_date="2024",
         goal="Match every widget with the record that describes it.",

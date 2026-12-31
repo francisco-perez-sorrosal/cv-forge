@@ -8,11 +8,10 @@ All annotations reference resume entries by their stable IDs.
 from __future__ import annotations
 
 from enum import StrEnum
-from itertools import chain
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
-from cv_forge.models.resume import EntryId
+from cv_forge.models.base import CvModel, EntryId
 
 # --- Enums ---
 
@@ -62,7 +61,7 @@ class RelevanceLevel(StrEnum):
 # --- Topic Taxonomy ---
 
 
-class Topic(BaseModel):
+class Topic(CvModel):
     """A topic in the hierarchical taxonomy.
 
     Topics form a tree via dot-separated IDs:
@@ -70,8 +69,6 @@ class Topic(BaseModel):
 
     The ID encodes the hierarchy — 'ai.ml' is the parent of 'ai.ml.nlp'.
     """
-
-    model_config = ConfigDict(populate_by_name=True)
 
     id: str = Field(
         description="Dot-separated hierarchical path (e.g., 'ai.ml.nlp'). "
@@ -85,10 +82,8 @@ class Topic(BaseModel):
     )
 
 
-class TopicTaxonomy(BaseModel):
+class TopicTaxonomy(CvModel):
     """The full topic taxonomy. Defined once, referenced by annotations."""
-
-    model_config = ConfigDict(populate_by_name=True)
 
     version: str = "1.0.0"
     topics: list[Topic] = []
@@ -109,10 +104,8 @@ class TopicTaxonomy(BaseModel):
 # --- Per-entry annotations ---
 
 
-class TopicAnnotation(BaseModel):
+class TopicAnnotation(CvModel):
     """A topic assigned to a resume entry."""
-
-    model_config = ConfigDict(populate_by_name=True)
 
     topic_id: str = Field(alias="topicId", description="Reference to taxonomy topic ID")
     confidence: float = Field(ge=0.0, le=1.0, description="Classification certainty")
@@ -123,10 +116,8 @@ class TopicAnnotation(BaseModel):
     )
 
 
-class TemporalRelevance(BaseModel):
+class TemporalRelevance(CvModel):
     """How a topic's relevance to the candidate changes over time."""
-
-    model_config = ConfigDict(populate_by_name=True)
 
     topic_id: str = Field(alias="topicId")
     period: str = Field(description="Date range (e.g., '2010-2015', '2020-present')")
@@ -138,15 +129,13 @@ class TemporalRelevance(BaseModel):
     note: str = ""
 
 
-class SkillProficiency(BaseModel):
+class SkillProficiency(CvModel):
     """Track skill proficiency at a specific entry/time."""
-
-    model_config = ConfigDict(populate_by_name=True)
 
     topic_id: str = Field(alias="topicId", description="Skill as topic ID")
     level: ProficiencyLevel
     entry_id: EntryId = Field(
-        EntryId(""),
+        "",
         alias="entryId",
         description="Resume entry where this was demonstrated. Empty = overall/current level.",
     )
@@ -154,10 +143,8 @@ class SkillProficiency(BaseModel):
     provenance: Provenance = Provenance.human
 
 
-class Relationship(BaseModel):
+class Relationship(CvModel):
     """A directed relationship between two resume entries."""
-
-    model_config = ConfigDict(populate_by_name=True)
 
     source_id: EntryId = Field(alias="sourceId", description="From entry ID")
     target_id: EntryId = Field(alias="targetId", description="To entry ID")
@@ -167,12 +154,13 @@ class Relationship(BaseModel):
     confidence: float = Field(1.0, ge=0.0, le=1.0)
 
 
-class ImpactIndicator(BaseModel):
+class _AboutAnEntry(CvModel):
+    entry_id: EntryId = Field(alias="entryId")
+
+
+class ImpactIndicator(_AboutAnEntry):
     """Quantifiable impact beyond citations."""
 
-    model_config = ConfigDict(populate_by_name=True)
-
-    entry_id: EntryId = Field(alias="entryId")
     metric: str = Field(
         description="What is measured (e.g., 'team_size', 'users_served')"
     )
@@ -183,12 +171,9 @@ class ImpactIndicator(BaseModel):
     provenance: Provenance = Provenance.human
 
 
-class AudienceRelevance(BaseModel):
+class AudienceRelevance(_AboutAnEntry):
     """How relevant an entry is for a specific audience type."""
 
-    model_config = ConfigDict(populate_by_name=True)
-
-    entry_id: EntryId = Field(alias="entryId")
     audience: str = Field(
         description="Audience type (e.g., 'hiring-manager', 'academic-committee', "
         "'executive', 'startup-founder', 'peer-researcher')"
@@ -198,12 +183,9 @@ class AudienceRelevance(BaseModel):
     provenance: Provenance = Provenance.human
 
 
-class EntrySummary(BaseModel):
+class EntrySummary(_AboutAnEntry):
     """One-line summary of a resume entry, optionally audience-specific."""
 
-    model_config = ConfigDict(populate_by_name=True)
-
-    entry_id: EntryId = Field(alias="entryId")
     summary: str
     audience: str = Field("general", description="Which audience this summary targets")
     provenance: Provenance
@@ -213,12 +195,9 @@ class EntrySummary(BaseModel):
 # --- Aggregated per-entry container ---
 
 
-class EntryAnnotations(BaseModel):
+class EntryAnnotations(_AboutAnEntry):
     """All annotations for a single resume entry, keyed by entry ID."""
 
-    model_config = ConfigDict(populate_by_name=True)
-
-    entry_id: EntryId = Field(alias="entryId")
     topics: list[TopicAnnotation] = []
     summaries: list[EntrySummary] = []
     audience_relevance: list[AudienceRelevance] = Field([], alias="audienceRelevance")
@@ -228,15 +207,13 @@ class EntryAnnotations(BaseModel):
 # --- Top-level Semantic Overlay ---
 
 
-class SemanticOverlay(BaseModel):
+class SemanticOverlay(CvModel):
     """Semantic annotations for all resume entries.
 
     References entries in resume.yaml by their stable IDs.
     Designed to be sparse — entries without annotations are simply absent.
     LLMs populate this over time; humans can also edit directly.
     """
-
-    model_config = ConfigDict(populate_by_name=True, extra="ignore")
 
     version: str = "1.0.0"
     taxonomy: TopicTaxonomy = TopicTaxonomy()
@@ -268,25 +245,20 @@ class SemanticOverlay(BaseModel):
 
     def all_referenced_ids(self) -> set[EntryId]:
         """Collect all entry IDs referenced anywhere in the overlay."""
-        notes = (
-            note
+        return {
+            note.entry_id
             for ann in self.annotations
             for note in (ann, *ann.summaries, *ann.audience_relevance, *ann.impact)
+        }.union(
+            (skill.entry_id for skill in self.skill_proficiency if skill.entry_id),
+            (relation.source_id for relation in self.relationships),
+            (relation.target_id for relation in self.relationships),
         )
-        levels = (level for level in self.skill_proficiency if level.entry_id)
-        return {
-            *(note.entry_id for note in chain(notes, levels)),
-            *(r.source_id for r in self.relationships),
-            *(r.target_id for r in self.relationships),
-        }
 
     def all_referenced_topic_ids(self) -> set[str]:
         """Collect all topic IDs the overlay uses, declared or not."""
         return {
-            use.topic_id
-            for use in (
-                *(topic for ann in self.annotations for topic in ann.topics),
-                *self.temporal_relevance,
-                *self.skill_proficiency,
-            )
+            *(topic.topic_id for ann in self.annotations for topic in ann.topics),
+            *(period.topic_id for period in self.temporal_relevance),
+            *(skill.topic_id for skill in self.skill_proficiency),
         }

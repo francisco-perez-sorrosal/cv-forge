@@ -26,7 +26,9 @@ class ApprovedCv:
 
     @property
     def content(self) -> Content:
-        return json.loads((self.folder / _CONTENT).read_text(encoding="utf-8"))
+        text = (self.folder / _CONTENT).read_text(encoding="utf-8")
+        content: Content = json.loads(text)
+        return content
 
     @property
     def pdf(self) -> Path:

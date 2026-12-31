@@ -122,7 +122,7 @@ async def _interrupt_on(stop: asyncio.Event, client: ClaudeSDKClient) -> None:
     await client.interrupt()
 
 
-def _sdk_tool(tool: Tool) -> SdkMcpTool[Any]:
+def _sdk_tool(tool: Tool[Any]) -> SdkMcpTool[Any]:
     async def run(arguments: dict[str, Any]) -> dict[str, Any]:
         try:
             parsed = tool.arguments.model_validate(arguments)

@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Coroutine
+from collections.abc import Coroutine, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from cv_forge.control.agent.port import (
     Agent,
@@ -132,7 +133,7 @@ class Turns:
             self._board.add_message(turn.desk_id, halted)
 
     async def _or_stopped(
-        self, turn: Turn, converse: Coroutine[None, None, Ending]
+        self, turn: Turn, converse: Coroutine[Any, Any, Ending]
     ) -> Ending:
         """How the conversation ends, by itself or by the person's *Stop*.
 
@@ -175,7 +176,7 @@ class Turns:
         order = Order(self._instructions, text, tools, desk.session, turn.stop)
         return await self._agent.turn(order, lambda e: self._hear(turn, tools, e))
 
-    def _hear(self, turn: Turn, tools: tuple[Tool, ...], event: Event) -> None:
+    def _hear(self, turn: Turn, tools: Sequence[Tool[Any]], event: Event) -> None:
         if self._running.get(turn.desk_id) is not turn:
             return  # Left behind: the person was told that it stopped.
         match event:

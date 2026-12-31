@@ -7,12 +7,14 @@ tag, an input: the same data and tag always draw the same line.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
+from operator import itemgetter
 
 from cv_forge.data.store import ResumeStore
-from cv_forge.models.resume import Resume, WorkEntry
-from cv_forge.render.dates import EN_DASH, PRESENT
+from cv_forge.models.resume import Education, Project, Resume, WorkEntry
+from cv_forge.render.dates import EN_DASH, PRESENT, Dated
 
 # A calendar-versioned release tag: 2026.09.14, or 2026.09.14.2 for a later
 # release on the same day.
@@ -29,7 +31,7 @@ def release_day(release_tag: str | None) -> date | None:
     if not match:
         return None
     try:
-        return date(*(int(part) for part in match.groups()))
+        return date(int(match[1]), int(match[2]), int(match[3]))
     except ValueError:
         return None
 
@@ -59,27 +61,42 @@ def year_of(date_str: str) -> int | None:
     return int(match[1]) if match else None
 
 
-def years_span(entries) -> str:
+def years_span(entries: Iterable[Dated]) -> str:
     """First start to last end of dated *entries*, in years.
 
     '2012–2024', '1999–Present' while any end is open, '2004' within one
     year, '' when nothing is dated.
     """
-    dated = [entry for entry in entries if year_of(entry.start_date) is not None]
+    dated = [
+        (year, entry.end_date)
+        for entry in entries
+        if (year := year_of(entry.start_date)) is not None
+    ]
     if not dated:
         return ""
-    start = min(year_of(entry.start_date) for entry in dated)
-    if any(not entry.end_date for entry in dated):
+    start = min(year for year, _ in dated)
+    if not all(end for _, end in dated):
         return f"{start}{EN_DASH}{PRESENT}"
-    ends = [year_of(entry.end_date) for entry in dated]
+    ends = (year_of(end) for _, end in dated)
     end = max((year for year in ends if year is not None), default=start)
     return str(start) if start == end else f"{start}{EN_DASH}{end}"
 
 
-def first_role(resume: Resume) -> WorkEntry | None:
-    """The role the career starts with: the earliest dated one."""
-    dated = [w for w in resume.work if moment(w.start_date) is not None]
-    return min(dated, key=lambda w: moment(w.start_date), default=None)
+def by_start(
+    roles: Iterable[WorkEntry], *, latest_first: bool = False
+) -> list[tuple[float, WorkEntry]]:
+    """Each dated role with the moment it started; the data's order breaks a tie."""
+    dated = [
+        (started, role)
+        for role in roles
+        if (started := moment(role.start_date)) is not None
+    ]
+    return sorted(dated, key=itemgetter(0), reverse=latest_first)
+
+
+def latest_role(roles: Iterable[WorkEntry]) -> WorkEntry | None:
+    """The role that started last."""
+    return next((role for _, role in by_start(roles, latest_first=True)), None)
 
 
 # --- Scale ---
@@ -97,19 +114,19 @@ class CareerScale:
         share = (at - self.start) / (self.end - self.start)
         return min(1.0, max(0.0, share))
 
-    def span_style(self, entry) -> str:
+    def span_style(self, entry: Dated) -> str:
         """An entry's place on the scale as custom properties, '' when undated.
 
         '--from:0.2500;--to:0.5000' reads as: starts a quarter of the way
         along and ends halfway. An open end runs to the end of the scale, and
         '--cut-start:1' marks an entry that began before the scale does.
         """
-        start = moment(getattr(entry, "start_date", ""))
+        start = moment(entry.start_date)
         if start is None:
             return ""
-        end = moment(getattr(entry, "end_date", ""), closing=True)
-        placed = (self.position(start), self.position(self.end if end is None else end))
-        style = "--from:{:.4f};--to:{:.4f}".format(*placed)
+        end = moment(entry.end_date, closing=True)
+        begins, stops = self.position(start), self.position(end or self.end)
+        style = f"--from:{begins:.4f};--to:{stops:.4f}"
         # The scale starts at the first role: what began earlier (a first
         # degree) is cut at its start, and says so for whoever draws it.
         return style + ";--cut-start:1" if start < self.start else style
@@ -121,19 +138,19 @@ def career_scale(resume: Resume, release_tag: str | None) -> CareerScale | None:
     That year is the release's when the tag is dated and it is later than
     anything the data records, and the data's own latest year otherwise.
     """
-    first = first_role(resume)
-    years = _recorded_years(resume)
-    released = release_day(release_tag)
-    if released:
-        years.append(released.year)
-    if first is None or not years:
+    roles = by_start(resume.work)
+    if not roles:
         return None
-    return CareerScale(start=moment(first.start_date), end=float(max(years) + 1))
+    years = _recorded_years(resume)
+    if released := release_day(release_tag):
+        years.append(released.year)
+    start, _ = roles[0]
+    return CareerScale(start=start, end=float(max(years) + 1))
 
 
 def _recorded_years(resume: Resume) -> list[int]:
     """Every year a dated entry of the data falls in."""
-    spanned = [*resume.work, *resume.education, *resume.conferences]
+    spanned: list[Dated] = [*resume.work, *resume.education, *resume.conferences]
     spanned += [project for work in resume.work for project in work.projects]
     written = [d for entry in spanned for d in (entry.start_date, entry.end_date)]
     written += [publication.release_date for publication in resume.publications]
@@ -146,7 +163,7 @@ def span_styles(resume: Resume, scale: CareerScale | None) -> dict[str, str]:
     """Entry id -> its place on the scale, for every dated role, project and degree."""
     if scale is None:
         return {}
-    entries = [*resume.work, *resume.education]
+    entries: list[WorkEntry | Education | Project] = [*resume.work, *resume.education]
     entries += [project for work in resume.work for project in work.projects]
     styles = {entry.id: scale.span_style(entry) for entry in entries}
     return {entry_id: style for entry_id, style in styles.items() if style}
@@ -174,16 +191,15 @@ def milestones(store: ResumeStore, scale: CareerScale | None) -> tuple[Milestone
     """
     if scale is None:
         return ()
-    dated = [w for w in store.resume.work if moment(w.start_date) is not None]
-    first_at: dict[str, WorkEntry] = {}
-    for role in sorted(dated, key=lambda w: moment(w.start_date)):
-        first_at.setdefault(role.institution_id, role)
+    first_at: dict[str, tuple[float, WorkEntry]] = {}
+    for started, role in by_start(store.resume.work):
+        first_at.setdefault(role.institution_id, (started, role))
     return tuple(
         Milestone(
             year=str(year_of(role.start_date)),
-            label=store.resume.institution_name(role.institution_id),
+            label=store.resume.institution_name(employer),
             entry_id=role.id,
-            style=f"--at:{scale.position(moment(role.start_date)):.4f}",
+            style=f"--at:{scale.position(started):.4f}",
         )
-        for role in first_at.values()
+        for employer, (started, role) in first_at.items()
     )

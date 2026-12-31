@@ -25,10 +25,11 @@ from __future__ import annotations
 
 import difflib
 import re
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from typing import Literal
 
-from cv_forge.models.resume import Resume
+from cv_forge.models.resume import Certificate, Education, Resume, WorkEntry
 from cv_forge.models.semantics import SemanticOverlay
 
 Severity = Literal["error", "warning"]
@@ -99,7 +100,12 @@ def _unknown_names(
     ]
 
 
-def _sections_with_institution_refs(resume: Resume) -> list[tuple[str, list]]:
+type _Placed = WorkEntry | Education | Certificate
+
+
+def _sections_with_institution_refs(
+    resume: Resume,
+) -> list[tuple[str, Sequence[_Placed]]]:
     """Sections whose entries carry `institution_id` and a `YYYY[-MM]` date."""
     return [
         ("work", resume.work),
@@ -109,7 +115,7 @@ def _sections_with_institution_refs(resume: Resume) -> list[tuple[str, list]]:
 
 
 def _check_institution_reference(
-    section: str, index: int, entry: object, institution_ids: set[str]
+    section: str, index: int, entry: _Placed, institution_ids: set[str]
 ) -> list[Finding]:
     inst_id = entry.institution_id
     if inst_id in institution_ids:
@@ -125,7 +131,7 @@ def _check_institution_reference(
     ]
 
 
-def _check_start_date_shape(section: str, index: int, entry: object) -> list[Finding]:
+def _check_start_date_shape(section: str, index: int, entry: _Placed) -> list[Finding]:
     start_date = getattr(entry, "start_date", "")
     if not start_date or _YEAR_OR_YEAR_MONTH.match(start_date):
         return []

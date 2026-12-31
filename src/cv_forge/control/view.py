@@ -71,7 +71,7 @@ def desk_view(
 
 
 def turn_view(turn: Turn | None) -> Json | None:
-    return turn and {"doing": turn.doing, "text": turn.text}
+    return {"doing": turn.doing, "text": turn.text} if turn else None
 
 
 def _requirements(desk: Desk, cv: TailoredCv, board: Board) -> list[Json]:
@@ -225,16 +225,10 @@ def _finish(
 ) -> Json:
     waiting = len(board.unvouched(desk, cv))
     approved = desk.approval
-    kept = approved and board.files.find(desk.offer.id, approved.folder)
     return {
         "waiting": waiting,
         "can_approve": not waiting and isinstance(outcome, Proof),
-        "approved": kept
-        and {
-            "folder": approved.folder,
-            "is_current": approved.revision == desk.current,
-            "stem": kept.stem,
-        },
+        "approved": _approved(desk, board),
         # Only when the company got another version than the one approved now.
         "sent": desk.sent.folder if desk.sent and desk.sent != approved else None,
         "links": [
@@ -246,4 +240,18 @@ def _finish(
         ],
         "cannot_publish": publishing.unavailable(),
         "exposed": [r.quote for r in desk.requirements if _is_exposed(r, desk)],
+    }
+
+
+def _approved(desk: Desk, board: Board) -> Json | None:
+    """The version approved, while its files are there."""
+    if (approved := desk.approval) is None:
+        return None
+    kept = board.files.find(desk.offer.id, approved.folder)
+    if kept is None:
+        return None
+    return {
+        "folder": approved.folder,
+        "is_current": approved.revision == desk.current,
+        "stem": kept.stem,
     }

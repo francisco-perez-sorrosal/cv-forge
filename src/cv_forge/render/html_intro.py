@@ -11,18 +11,16 @@ from dataclasses import dataclass
 
 from cv_forge.data.store import ResumeStore
 from cv_forge.models.resume import PatentStatus, PersonalInfo, Resume, WorkEntry
+from cv_forge.render.contact import CONTACT_STAND_IN, contact_link
 from cv_forge.render.dates import html_period
 from cv_forge.render.html_timeline import (
-    first_role,
-    moment,
+    by_start,
+    latest_role,
     release_day,
-    year_of,
     years_span,
 )
 from cv_forge.render.sentences import sentences_of
 
-# The profile a reader is sent to when they want to get in touch.
-CONTACT_NETWORK = "LinkedIn"
 # Sentences of the summary the page opens with; the profile section has it whole.
 LEDE_SENTENCES = 2
 
@@ -81,28 +79,18 @@ class Fact:
     url: str = ""
 
 
-def facts(store: ResumeStore, contact_stand_in: str) -> tuple[Fact, ...]:
-    """Now, before, the first degree listed, where, and how to get in touch.
-
-    *contact_stand_in* is what every format prints in place of the email
-    address and phone number.
-    """
+def facts(store: ResumeStore) -> tuple[Fact, ...]:
+    """Now, before, the first degree listed, where, and how to get in touch."""
     resume = store.resume
-    current = latest_role(resume)
+    current = latest_role(resume.work)
     lines = (
         _role_fact(store, current),
         _previous_employer_fact(store, current),
         _degree_fact(store),
         _place_fact(resume.personal_info),
-        _contact_fact(resume.personal_info, contact_stand_in),
+        _contact_fact(resume.personal_info),
     )
     return tuple(line for line in lines if line)
-
-
-def latest_role(resume: Resume) -> WorkEntry | None:
-    """The role that started last; the data's order breaks a tie."""
-    dated = [w for w in resume.work if moment(w.start_date) is not None]
-    return max(dated, key=lambda w: moment(w.start_date), default=None)
 
 
 def _role_fact(store: ResumeStore, role: WorkEntry | None) -> Fact | None:
@@ -137,37 +125,22 @@ class EmployerSpan:
 
 
 def employer_span(store: ResumeStore, institution_id: str) -> EmployerSpan:
-    held = [
-        w
-        for w in store.resume.work
-        if w.institution_id == institution_id and moment(w.start_date) is not None
-    ]
-    held.sort(key=lambda w: moment(w.start_date))
-    return EmployerSpan(store.resume.institution_name(institution_id), tuple(held))
-
-
-def previous_employer(store: ResumeStore, current: WorkEntry | None):
-    """The employer before the current one: where the next most recent role was."""
-    if current is None:
-        return None
-    elsewhere = [
-        w
-        for w in store.resume.work
-        if w.institution_id != current.institution_id
-        and moment(w.start_date) is not None
-    ]
-    if not elsewhere:
-        return None
-    latest = max(elsewhere, key=lambda w: moment(w.start_date))
-    return employer_span(store, latest.institution_id)
+    held = (w for w in store.resume.work if w.institution_id == institution_id)
+    roles = tuple(role for _, role in by_start(held))
+    return EmployerSpan(store.resume.institution_name(institution_id), roles)
 
 
 def _previous_employer_fact(
     store: ResumeStore, current: WorkEntry | None
 ) -> Fact | None:
-    span = previous_employer(store, current)
-    if span is None:
+    """The employer before the current one: where the next most recent role was."""
+    if current is None:
         return None
+    employer = current.institution_id
+    latest = latest_role(w for w in store.resume.work if w.institution_id != employer)
+    if latest is None:
+        return None
+    span = employer_span(store, latest.institution_id)
     return Fact(
         label="Before",
         text=span.name,
@@ -197,19 +170,10 @@ def _place_fact(info: PersonalInfo) -> Fact | None:
     return Fact(label="Based in", text=place) if place else None
 
 
-def _contact_fact(info: PersonalInfo, stand_in: str) -> Fact | None:
+def _contact_fact(info: PersonalInfo) -> Fact | None:
     """The stand-in where an address would be, linked to where a reader can write."""
     link = contact_link(info)
-    return Fact(label="Contact", text=stand_in, url=link) if link else None
-
-
-def contact_link(info: PersonalInfo) -> str:
-    """Address of the profile a reader can write to, or '' when the data has none.
-
-    It does not depend on the data holding an email address or a phone number:
-    neither is shown, and neither needs to be there.
-    """
-    return info.address_of(CONTACT_NETWORK)
+    return Fact(label="Contact", text=CONTACT_STAND_IN, url=link) if link else None
 
 
 # --- Key figures ---
@@ -272,11 +236,12 @@ def _career_years_figure(resume: Resume, release_tag: str | None) -> KeyFigure |
     Only a dated release tag says what year it is: the data records the past
     and the renderer reads no clock, so without one the figure is left out.
     """
-    first = first_role(resume)
+    roles = by_start(resume.work)
     released = release_day(release_tag)
-    if first is None or released is None:
+    if not roles or released is None:
         return None
-    years = released.year - year_of(first.start_date)
+    started, first = roles[0]
+    years = released.year - int(started)
     if years <= 0:
         return None
     label = "year since the first role" if years == 1 else "years since the first role"

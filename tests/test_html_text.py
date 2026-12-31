@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from cv_forge.models.resume import EntryId, Project
+from cv_forge.models.resume import Project
 from cv_forge.render.html_text import (
     mark_figures,
     panel_label,
@@ -19,13 +19,13 @@ from tests.support.html_page import parse_page, text_inside, texts_within
 from tests.support.html_page_data import HOSTILE_MARKUP
 
 DESCRIBED_PROJECT = Project(
-    id=EntryId("proj-described"),
+    id="proj-described",
     name="Described",
     goal="Rank widgets.",
     description="Learns to rank.",
     keywords=["ranking"],
 )
-BARE_PROJECT = Project(id=EntryId("proj-bare"), name="Bare")
+BARE_PROJECT = Project(id="proj-bare", name="Bare")
 
 
 class TestSentences:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Any, Protocol
 
 from pydantic import BaseModel
 
@@ -36,7 +36,7 @@ class Order:
 
     instructions: str
     message: str
-    tools: Sequence[Tool]
+    tools: Sequence[Tool[Any]]
     # The conversation to take up, or None to begin one.
     session: str | None
     stop: asyncio.Event = field(default_factory=asyncio.Event)

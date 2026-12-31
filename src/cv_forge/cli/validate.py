@@ -4,17 +4,15 @@ from __future__ import annotations
 
 import argparse
 
+from cv_forge.cli.command import Commands
 from cv_forge.cli.data_dir import add_data_dir_option, load_data_dir, origin_of
 from cv_forge.cli.output import print_envelope, print_findings
 from cv_forge.data.local import TWO_PAGE_FILENAME, load_two_page_spec
 from cv_forge.models.validation import Finding, validate_overlay, validate_resume
-from cv_forge.render.context import CONTACT_STAND_IN
 from cv_forge.render.two_page.content import TwoPageSpecError, two_page_content
 
 
-def add_to(
-    commands: argparse._SubParsersAction, shared: argparse.ArgumentParser
-) -> None:
+def add_to(commands: Commands, shared: argparse.ArgumentParser) -> None:
     parser = commands.add_parser(
         "validate",
         help="Check a data directory against the schemas and cross-references",
@@ -32,7 +30,7 @@ def run(args: argparse.Namespace) -> int:
     ]
     if two_page := load_two_page_spec(data_dir):
         try:
-            two_page_content(snapshot.resume, two_page, CONTACT_STAND_IN)
+            two_page_content(snapshot.resume, two_page)
         except TwoPageSpecError as exc:
             findings += two_page_findings(exc)
     if args.json:

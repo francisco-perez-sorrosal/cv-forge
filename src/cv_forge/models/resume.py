@@ -11,14 +11,10 @@ from __future__ import annotations
 from collections.abc import Iterator
 from enum import StrEnum
 from itertools import chain
-from typing import NewType
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
-# Semantic type for entry identifiers. Distinguishes cross-reference fields
-# from plain strings at the type level. Convention: <type>-<slug>.
-EntryId = NewType("EntryId", str)
-
+from cv_forge.models.base import CvModel, EntryId
 
 # --- Enums ---
 
@@ -42,10 +38,8 @@ class InstitutionType(StrEnum):
 # --- Shared base ---
 
 
-class ResumeEntry(BaseModel):
+class ResumeEntry(CvModel):
     """Base for all entries that participate in the semantic overlay."""
-
-    model_config = ConfigDict(populate_by_name=True)
 
     id: EntryId = Field(
         description="Stable identifier for semantic overlay references. "
@@ -70,9 +64,7 @@ class Institution(ResumeEntry):
 # --- PersonalInfo (JSON Resume 'basics') ---
 
 
-class Location(BaseModel):
-    model_config = ConfigDict(populate_by_name=True)
-
+class Location(CvModel):
     address: str = ""
     city: str = ""
     region: str = Field("", alias="state")
@@ -80,20 +72,16 @@ class Location(BaseModel):
     postal_code: str = Field("", alias="postalCode")
 
 
-class Profile(BaseModel):
+class Profile(CvModel):
     """Social/professional profile link."""
-
-    model_config = ConfigDict(populate_by_name=True)
 
     network: str = Field(description="Platform name (e.g., 'LinkedIn', 'GitHub')")
     url: str = ""
     username: str = ""
 
 
-class PersonalInfo(BaseModel):
+class PersonalInfo(CvModel):
     """Candidate identity and contact info. Maps to JSON Resume 'basics'."""
-
-    model_config = ConfigDict(populate_by_name=True)
 
     name: str = ""
     label: str = Field(
@@ -210,10 +198,8 @@ class Education(ResumeEntry):
 # --- Skills ---
 
 
-class Skill(BaseModel):
+class Skill(CvModel):
     """A skill subcategory with keyword list."""
-
-    model_config = ConfigDict(populate_by_name=True)
 
     name: str = Field(
         description="Subcategory name (e.g., 'Languages', 'ML Frameworks')"
@@ -301,19 +287,15 @@ class BookReview(ResumeEntry):
 # --- Leadership & Communication ---
 
 
-class LeadershipItem(BaseModel):
+class LeadershipItem(CvModel):
     """A single leadership/communication item (e.g., a cvitem in LaTeX)."""
-
-    model_config = ConfigDict(populate_by_name=True)
 
     label: str = Field(description="Category label (e.g., 'Research', 'Apache')")
     description: str = ""
 
 
-class LeadershipCategory(BaseModel):
+class LeadershipCategory(CvModel):
     """A subsection within Leadership & Communication."""
-
-    model_config = ConfigDict(populate_by_name=True)
 
     name: str = Field(
         description="Subsection name (e.g., 'Mentoring & Team Leadership')"
@@ -324,9 +306,7 @@ class LeadershipCategory(BaseModel):
 # --- Interests ---
 
 
-class Interest(BaseModel):
-    model_config = ConfigDict(populate_by_name=True)
-
+class Interest(CvModel):
     name: str
     description: str = Field(
         "", description="Narrative description of the interest area"
@@ -337,9 +317,7 @@ class Interest(BaseModel):
 # --- Meta ---
 
 
-class Meta(BaseModel):
-    model_config = ConfigDict(populate_by_name=True)
-
+class Meta(CvModel):
     version: str = Field("1.0.0", description="Schema version (semver)")
     canonical: str = Field(
         "", description="URL to the canonical version of this resume"
@@ -350,7 +328,7 @@ class Meta(BaseModel):
 # --- Top-level Resume ---
 
 
-class Resume(BaseModel):
+class Resume(CvModel):
     """JSON Resume-compatible schema with custom extensions.
 
     Custom extensions beyond JSON Resume:
@@ -365,8 +343,6 @@ class Resume(BaseModel):
     - publications[].authors: author list
     - All entry types have an 'id' field for semantic overlay references
     """
-
-    model_config = ConfigDict(populate_by_name=True, extra="ignore")
 
     personal_info: PersonalInfo = Field(PersonalInfo(), alias="basics")
     quote: str = ""

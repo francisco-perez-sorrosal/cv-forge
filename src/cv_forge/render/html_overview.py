@@ -9,15 +9,14 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from itertools import groupby
 
 from cv_forge.data.store import ResumeStore
-from cv_forge.models.resume import Certificate, Project, Resume, WorkEntry
-from cv_forge.models.semantics import RelationshipType
+from cv_forge.models.resume import Education, Publication, Resume, Skill, WorkEntry
+from cv_forge.render.context import Context
 from cv_forge.render.dates import html_period
 from cv_forge.render.html_intro import LEDE_SENTENCES, employer_span, patents_noun
-from cv_forge.render.html_text import counted, project_label
-from cv_forge.render.html_timeline import moment, years_span
+from cv_forge.render.html_text import counted
+from cv_forge.render.html_timeline import latest_role, years_span
 from cv_forge.render.sections import SECTION_KEYS
 from cv_forge.render.sentences import sentences_of
 
@@ -53,7 +52,9 @@ class Section:
     ref: str = ""
 
 
-def sections(store: ResumeStore, shared: dict, depths: dict[str, int]) -> list[Section]:
+def sections(
+    store: ResumeStore, shared: Context, depths: dict[str, int]
+) -> list[Section]:
     """The tiles in the order every format shares; a section the data leaves empty has none.
 
     The order is `SECTION_KEYS`: the same in every theme, and a theme never
@@ -118,10 +119,9 @@ def _experience(
 def _latest_role_highlight(
     store: ResumeStore, roles: list[WorkEntry]
 ) -> Highlight | None:
-    dated = [role for role in roles if moment(role.start_date) is not None]
-    if not dated:
+    latest = latest_role(roles)
+    if latest is None:
         return None
-    latest = max(dated, key=lambda role: moment(role.start_date))
     return Highlight(
         label="Latest" if latest.end_date else "Now",
         text=latest.position,
@@ -153,7 +153,7 @@ MOST_CITED_SHOWN = 2
 
 
 def _research(
-    roles: list[WorkEntry], publications: list, depths: dict[str, int]
+    roles: list[WorkEntry], publications: list[Publication], depths: dict[str, int]
 ) -> Section | None:
     """Leads with the most cited papers, the most cited first."""
     if not (roles or publications):
@@ -202,7 +202,7 @@ def _skills(resume: Resume) -> Section | None:
     )
 
 
-def _sample(lines: list) -> list[str]:
+def _sample(lines: list[Skill]) -> list[str]:
     """The first keyword of each line, then the second of each, up to the limit.
 
     An area lists its lines by kind (tools, languages, cloud): the first words
@@ -253,7 +253,7 @@ def _education(store: ResumeStore) -> Section | None:
     )
 
 
-def degree_name(degree) -> str:
+def degree_name(degree: Education) -> str:
     """'Ph.D., Computer Science'; the field is left out where the title names it."""
     title, field = degree.study_type, degree.area
     if not field or field.lower() in title.lower():
@@ -281,13 +281,6 @@ def _courses(store: ResumeStore) -> Section | None:
     )
 
 
-def courses_by_date(resume: Resume) -> list[tuple[str, list[Certificate]]]:
-    """The courses in the data's order, each run of one date under that date."""
-    return [
-        (day, list(run)) for day, run in groupby(resume.certificates, lambda c: c.date)
-    ]
-
-
 def _leadership(resume: Resume) -> Section | None:
     """Each area with what it covers, in the data's order."""
     if not resume.leadership:
@@ -305,7 +298,7 @@ def _leadership(resume: Resume) -> Section | None:
     )
 
 
-def _activities(resume: Resume, shared: dict) -> Section | None:
+def _activities(resume: Resume, shared: Context) -> Section | None:
     """Leads with talks given, then committer roles, open source and book reviews."""
     if not (
         resume.projects
@@ -314,7 +307,7 @@ def _activities(resume: Resume, shared: dict) -> Section | None:
         or resume.book_reviews
     ):
         return None
-    conferences = shared["conference_list"]
+    conferences, committers = shared["conference_list"], shared["committers"]
     talks = [c for c in conferences if c.role == "speaker"]
     counts = (
         counted(len(conferences), "conference") if conferences else "",
@@ -324,25 +317,19 @@ def _activities(resume: Resume, shared: dict) -> Section | None:
         counted(len(resume.memberships), "membership") if resume.memberships else "",
     )
     highlights = (
-        [
-            Highlight(label="Speaker", text=talk.name, detail=talk.location)
-            for talk in talks
-        ]
-        + [
-            Highlight(label="Committer", text=m.organization)
-            for m in shared["committers"]
-        ]
-        + [Highlight(label="Open source", text=p.name) for p in resume.projects]
-        + [
+        *(Highlight(label="Speaker", text=t.name, detail=t.location) for t in talks),
+        *(Highlight(label="Committer", text=m.organization) for m in committers),
+        *(Highlight(label="Open source", text=p.name) for p in resume.projects),
+        *(
             Highlight(label="Book review", text=review.title, detail=review.author)
             for review in resume.book_reviews
-        ]
+        ),
     )
     return Section(
         id="activities",
         title="Activities",
         counts=_joined(*[part for part in counts if part][:HIGHLIGHTS_PER_TILE]),
-        highlights=tuple(highlights[:HIGHLIGHTS_PER_TILE]),
+        highlights=highlights[:HIGHLIGHTS_PER_TILE],
     )
 
 
@@ -409,67 +396,3 @@ def _follow_up(sentences: list[str], headline: str) -> list[str]:
         if naming:
             return naming[:1]
     return sentences[:1]
-
-
-# --- What sits under the tiles ---
-
-
-def disclosure_depths(resume: Resume, role_outcomes: dict) -> dict[str, int]:
-    """Entry id -> levels a reader can open at that role or project.
-
-    A project counts one level when it has a panel to open; a role counts one
-    for its projects and one more when any of them opens further. An entry
-    that shows all it has counts none.
-    """
-    depths: dict[str, int] = {}
-    for role in resume.work:
-        left = role_outcomes[role.id].in_panel
-        for project in role.projects:
-            depths[project.id] = (
-                1 if project_label(project, len(left[project.id])) else 0
-            )
-        deepest = max((depths[project.id] for project in role.projects), default=0)
-        depths[role.id] = 1 + deepest if role.projects else 0
-    return depths
-
-
-def publication_sources(store: ResumeStore) -> dict[str, list[Project]]:
-    """Publication id -> the projects the semantic overlay records it came from."""
-    sources: dict[str, list[Project]] = {}
-    for relationship in store.semantics.relationships:
-        if relationship.type is not RelationshipType.published_as:
-            continue
-        project = store.entry_by_id(relationship.source_id)
-        if isinstance(project, Project):
-            sources.setdefault(relationship.target_id, []).append(project)
-    return sources
-
-
-def publication_dates(resume: Resume) -> dict[str, str]:
-    """Publication id -> the date to print beside its venue.
-
-    A venue often ends with its year ("ACL 2019"). The date is left out
-    where the venue already says it, so no year is printed twice.
-    """
-    return {
-        publication.id: publication.release_date
-        for publication in resume.publications
-        if publication.release_date
-        and publication.release_date not in publication.publisher
-    }
-
-
-def citation_shares(resume: Resume) -> dict[str, str]:
-    """Publication id -> its citations as a share of the most cited paper's.
-
-    A custom property, '--share:0.5522', for a theme that draws the count.
-    """
-    most = max(
-        (publication.citations for publication in resume.publications), default=0
-    )
-    if not most:
-        return {}
-    return {
-        publication.id: f"--share:{publication.citations / most:.4f}"
-        for publication in resume.publications
-    }

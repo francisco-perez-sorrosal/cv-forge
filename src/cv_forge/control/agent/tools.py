@@ -7,6 +7,7 @@ and put the last step in front of the person; it cannot send or publish.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -146,7 +147,7 @@ class Workbench:
         self._desk_id = desk_id
         self._seen = board.desk(desk_id).current
 
-    def tools(self) -> Sequence[Tool]:
+    def tools(self) -> Sequence[Tool[Any]]:
         return (
             Tool(
                 name="read_offer",

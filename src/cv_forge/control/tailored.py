@@ -21,7 +21,7 @@ from pydantic import Field, StringConstraints, ValidationError
 
 from cv_forge.control.catalogue import Catalogue, Statement
 from cv_forge.control.offer import Frozen
-from cv_forge.models.resume import EntryId
+from cv_forge.models.base import EntryId
 from cv_forge.models.two_page import (
     EarlierRole,
     Emphasis,
@@ -31,7 +31,6 @@ from cv_forge.models.two_page import (
     TwoPageSpec,
 )
 from cv_forge.models.two_page import Statement as Pick
-from cv_forge.render.context import CONTACT_STAND_IN
 from cv_forge.render.sentences import sentences_of
 from cv_forge.render.two_page.content import TwoPageSpecError, two_page_content
 from cv_forge.typeset.two_page import Layout
@@ -272,9 +271,7 @@ def missing_roles(cv: TailoredCv, catalogue: Catalogue) -> list[str]:
 
 def printed(cv: TailoredCv, catalogue: Catalogue) -> dict[str, object]:
     """What the layouts print. *cv* must have no problems."""
-    return two_page_content(
-        catalogue.resume, two_page_spec(cv, catalogue), CONTACT_STAND_IN
-    )
+    return two_page_content(catalogue.resume, two_page_spec(cv, catalogue))
 
 
 def two_page_spec(cv: TailoredCv, catalogue: Catalogue) -> TwoPageSpec:

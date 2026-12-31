@@ -68,10 +68,11 @@ class Press:
 
     def page(self, digest: str, number: int) -> bytes | None:
         """The picture of a page of a proof made before."""
-        made = self._proofs.get(digest)
-        if made is None or not made.done() or not isinstance(made.result(), Proof):
+        making = self._proofs.get(digest)
+        proof = making.result() if making and making.done() else None
+        if not isinstance(proof, Proof):
             return None
-        pages = made.result().typeset.pages
+        pages = proof.typeset.pages
         return pages[number - 1] if 1 <= number <= len(pages) else None
 
     def _task(self, content: Content, layout: Layout) -> asyncio.Task[Outcome]:

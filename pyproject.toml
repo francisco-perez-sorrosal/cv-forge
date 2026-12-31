@@ -137,6 +137,11 @@ ignore = [
     "SIM905", # a list of words reads best as one string that is split
 ]
 
+[tool.ruff.lint.per-file-ignores]
+# Pydantic gives each model its own copy of a default list. Ruff sees that only
+# where `BaseModel` itself is named.
+"src/cv_forge/models/*" = ["RUF012"]
+
 [tool.ruff.lint.flake8-bugbear]
 # How an MCP tool describes its arguments.
 extend-immutable-calls = ["pydantic.Field"]

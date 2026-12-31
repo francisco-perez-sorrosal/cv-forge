@@ -93,8 +93,7 @@ class Catalogue:
 
     @cached_property
     def public_roles(self) -> tuple[str, ...]:
-        picks = (*self.public.experience, *self.public.earlier)
-        return tuple(pick.role for pick in picks)
+        return tuple(self.public.roles)
 
     @cached_property
     def public_sentences(self) -> frozenset[str]:
@@ -188,7 +187,8 @@ def _statements(resume: Resume, roles: Mapping[str, Role]) -> Iterator[Statement
     for work in resume.work:
         # A role told through its projects has no room for words of its own.
         own = () if roles[work.id].by_project else (work,)
-        for entry in (*own, *work.projects):
+        entries: list[WorkEntry | Project] = [*own, *work.projects]
+        for entry in entries:
             said = statements_of(entry)
             for text in said:
                 yield Statement(
@@ -222,18 +222,22 @@ def _facts(resume: Resume, public: TwoPageSpec) -> Iterator[Fact]:
         yield Fact(work.id, f"{work.position}, {employer}, {period}")
     for degree in resume.education:
         school = resume.institution_by_id(degree.institution_id)
-        said = (degree.study_type, degree.area, school.name if school else "")
+        name = school.name if school else ""
         years = f"{degree.start_date[:4]} to {degree.end_date[:4]}"
-        yield Fact(degree.id, ", ".join(filter(None, (*said, years))))
+        yield _listed(degree.id, degree.study_type, degree.area, name, years)
     for paper in resume.publications:
         cited = f"cited {paper.citations} times" if paper.citations else ""
-        said = (paper.name, paper.publisher, paper.release_date[:4], cited)
-        yield Fact(paper.id, ", ".join(filter(None, said)))
+        year = paper.release_date[:4]
+        yield _listed(paper.id, paper.name, paper.publisher, year, cited)
     for patent in resume.patents:
-        said = (patent.title, patent.number, patent.status.value, patent.date)
-        yield Fact(patent.id, ", ".join(filter(None, said)))
+        status = patent.status.value
+        yield _listed(patent.id, patent.title, patent.number, status, patent.date)
     for line in _skill_lines(resume):
         yield Fact(line.id, f"{line.label}: {', '.join(line.keywords)}")
+
+
+def _listed(source: str, *said: str) -> Fact:
+    return Fact(source, ", ".join(filter(None, said)))
 
 
 def _skill_lines(resume: Resume) -> Iterator[SkillsLine]:

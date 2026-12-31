@@ -37,7 +37,7 @@ EVERY_MARK = r"50% of $5 & #1 {a} \b ~c ^d _e *f* [g] <h> @i"
 
 
 def content_of(spec: TwoPageSpec) -> dict:
-    return two_page_content(Resume.model_validate(RESUME), spec, "Ask me")
+    return two_page_content(Resume.model_validate(RESUME), spec)
 
 
 def picking(**statement) -> TwoPageSpec:
@@ -88,7 +88,7 @@ class TestStatements:
         resume = Resume.model_validate(RESUME)
         resume.work[1].projects[0].achievements = ["Cut costs", "Cut costs by half."]
         spec = picking(**{"from": "proj-b", "begins": "Cut costs"})
-        (job,) = two_page_content(resume, spec, "Ask me")["experience"]
+        (job,) = two_page_content(resume, spec)["experience"]
         assert words(job["teams"][0]["statements"][0]) == "Cut costs"
 
     def test_a_project_can_be_told_in_part(self):

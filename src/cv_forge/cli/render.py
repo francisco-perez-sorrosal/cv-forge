@@ -11,9 +11,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from cv_forge.cli.command import CommandError, Commands
 from cv_forge.cli.data_dir import add_data_dir_option, load_data_dir, origin_of
 from cv_forge.cli.output import (
-    CommandError,
     output_entry,
     print_findings,
     print_outputs,
@@ -22,7 +22,6 @@ from cv_forge.cli.validate import two_page_findings
 from cv_forge.data.local import TWO_PAGE_FILENAME, load_two_page_spec
 from cv_forge.data.store import ResumeStore
 from cv_forge.models.two_page import TwoPageSpec
-from cv_forge.render.context import CONTACT_STAND_IN
 from cv_forge.render.renderers import (
     render_html,
     render_latex,
@@ -57,9 +56,7 @@ cannot produce the two-page PDF -- typst is not on PATH.
   To fix:  pixi run -e dev cv-forge render ...    # the dev environment brings it"""
 
 
-def add_to(
-    commands: argparse._SubParsersAction, shared: argparse.ArgumentParser
-) -> None:
+def add_to(commands: Commands, shared: argparse.ArgumentParser) -> None:
     parser = commands.add_parser(
         "render", help="Render CV data to one or more output formats", parents=[shared]
     )
@@ -168,9 +165,7 @@ class _Cv:
         if name == PDF:
             return _compile_latex(self.source("tex"), out_dir / f"{ASSET_STEM}.pdf")
         if name == TWO_PAGE and self.two_page:
-            content = two_page_content(
-                self.store.resume, self.two_page, CONTACT_STAND_IN
-            )
+            content = two_page_content(self.store.resume, self.two_page)
             return compile_two_page_pdf(content, out_dir / f"{ASSET_STEM}_2pages.pdf")
         extension, _ = _SOURCES[name]
         path = out_dir / f"{ASSET_STEM}.{extension}"

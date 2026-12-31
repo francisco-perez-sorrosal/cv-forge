@@ -6,7 +6,6 @@ from cv_forge.models.resume import (
     BookReview,
     Certificate,
     Conference,
-    EntryId,
     Interest,
     LeadershipCategory,
     LeadershipItem,
@@ -81,8 +80,8 @@ def fully_populated(resume: Resume) -> Resume:
         }
     )
     highlights_only = WorkEntry(
-        id=EntryId("work-acme-2016"),
-        institution_id=EntryId("inst-acme"),
+        id="work-acme-2016",
+        institution_id="inst-acme",
         position="Engineer",
         location="Remote",
         start_date="2016",
@@ -90,14 +89,14 @@ def fully_populated(resume: Resume) -> Resume:
         highlights=["Shipped v1."],
     )
     goal_driven = WorkEntry(
-        id=EntryId("work-acme-2012"),
-        institution_id=EntryId("inst-acme"),
+        id="work-acme-2012",
+        institution_id="inst-acme",
         position="Developer",
         start_date="2012",
         end_date="2015",
         projects=[
             Project(
-                id=EntryId("proj-search"),
+                id="proj-search",
                 name="Search",
                 goal="Find widgets.",
                 description="Index them.",
@@ -117,7 +116,7 @@ def fully_populated(resume: Resume) -> Resume:
             "conferences": [
                 *resume.conferences,
                 Conference(
-                    id=EntryId("conf-summit-2021"),
+                    id="conf-summit-2021",
                     name="Widget Summit",
                     start_date="2021-05-01",
                     location="Lisbon",
@@ -127,7 +126,7 @@ def fully_populated(resume: Resume) -> Resume:
             "memberships": [
                 *resume.memberships,
                 Membership(
-                    id=EntryId("member-ieee"),
+                    id="member-ieee",
                     organization="IEEE",
                     url="https://ieee.org",
                 ),
@@ -135,10 +134,10 @@ def fully_populated(resume: Resume) -> Resume:
             "quote": "Make it work, then make it right.",
             "certificates": [
                 Certificate(
-                    id=EntryId("cert-ml"),
+                    id="cert-ml",
                     name="Applied ML",
                     date="2020",
-                    institution_id=EntryId("inst-testuni"),
+                    institution_id="inst-testuni",
                     format="Online",
                     url="https://example.com/cert",
                 ),
@@ -151,7 +150,7 @@ def fully_populated(resume: Resume) -> Resume:
             ],
             "projects": [
                 Project(
-                    id=EntryId("proj-oss"),
+                    id="proj-oss",
                     name="Open Widget",
                     description="A library.",
                     url="https://example.com/oss",
@@ -159,7 +158,7 @@ def fully_populated(resume: Resume) -> Resume:
             ],
             "book_reviews": [
                 BookReview(
-                    id=EntryId("review-widgets"),
+                    id="review-widgets",
                     title="Widgets in Action",
                     author="B. Author",
                     publisher="Press",
@@ -173,8 +172,8 @@ def fully_populated(resume: Resume) -> Resume:
 
 def with_presentation(semantics: SemanticOverlay) -> SemanticOverlay:
     presented = Relationship(
-        source_id=EntryId("proj-widget"),
-        target_id=EntryId("conf-summit-2021"),
+        source_id="proj-widget",
+        target_id="conf-summit-2021",
         type=RelationshipType.presented_at,
     )
     return semantics.model_copy(
@@ -189,13 +188,13 @@ def with_publications_of_any_year(resume: Resume) -> Resume:
             "publications": [
                 *resume.publications,
                 Publication(
-                    id=EntryId("pub-industry-2022"),
+                    id="pub-industry-2022",
                     name="Widgets at Scale",
                     publisher="KDD 2022",
                     release_date="2022",
                 ),
                 Publication(
-                    id=EntryId("pub-undated"),
+                    id="pub-undated",
                     name="Widgets Without a Date",
                     publisher="Widget Workshop",
                 ),

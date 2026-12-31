@@ -13,14 +13,6 @@ from cv_forge.models.validation import Finding
 type Output = dict[str, object]
 
 
-class CommandError(Exception):
-    """Stops a command: what to tell the person, and the exit code."""
-
-    def __init__(self, message: str, *, exit_code: int = 2) -> None:
-        super().__init__(message)
-        self.exit_code = exit_code
-
-
 def say(message: str) -> None:
     """Tell the person something: stdout carries only what a command made."""
     print(message, file=sys.stderr)

@@ -16,12 +16,8 @@ from cv_forge.models.resume import (
 )
 from cv_forge.models.semantics import RelationshipType
 from cv_forge.models.tailoring import TailoringSpec
-from cv_forge.render.html_intro import contact_link
+from cv_forge.render.contact import CONTACT_STAND_IN, contact_link
 from cv_forge.render.sections import SECTION_NAMES
-
-# The email address and phone number stay out of every rendered format. This
-# stands in for them wherever a contact detail would print.
-CONTACT_STAND_IN = "Ask me"
 
 _ACADEMIC_ROLES = frozenset({"researcher", "phd candidate"})
 # The relationships a project prints as links to what came of it.
@@ -149,7 +145,7 @@ def _address_lines(location: Location) -> list[str]:
 
 def _conferences(resume: Resume) -> Context:
     """Those attended, newest first, and the years each one was reviewed for."""
-    years = defaultdict(list)
+    years: defaultdict[str, list[str]] = defaultdict(list)
     attended = []
     for conference in resume.conferences:
         if conference.role == "reviewer":
@@ -167,10 +163,8 @@ def _conferences(resume: Resume) -> Context:
 
 def _memberships(resume: Resume) -> Context:
     """What was contributed to, apart from what was only belonged to."""
-    committers, members = [], []
-    for membership in resume.memberships:
-        is_committer = membership.role.lower() == "committer"
-        (committers if is_committer else members).append(membership)
+    committers = [m for m in resume.memberships if m.role.lower() == "committer"]
+    members = [m for m in resume.memberships if m not in committers]
     return {"committers": committers, "members": members}
 
 
@@ -179,7 +173,7 @@ def _memberships(resume: Resume) -> Context:
 
 def project_links(store: ResumeStore) -> dict[str, list[Context]]:
     """Project id -> the publications, patents and talks that came of it."""
-    links = defaultdict(list)
+    links: defaultdict[str, list[Context]] = defaultdict(list)
     for relationship in store.semantics.relationships:
         target = store.entry_by_id(relationship.target_id)
         if relationship.type in _OUTCOMES and target:
@@ -195,7 +189,7 @@ def project_links(store: ResumeStore) -> dict[str, list[Context]]:
 
 def skill_levels(store: ResumeStore) -> dict[str, str]:
     """Name of a skill, in lower case -> the level to print beside it."""
-    levels = {}
+    levels: dict[str, str] = {}
     for proficiency in store.semantics.skill_proficiency:
         topic = store.semantics.taxonomy.topic_by_id(proficiency.topic_id)
         if topic:

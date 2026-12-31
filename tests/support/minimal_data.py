@@ -9,7 +9,6 @@ from __future__ import annotations
 from cv_forge.models.resume import (
     Conference,
     Education,
-    EntryId,
     Institution,
     InstitutionType,
     Language,
@@ -44,14 +43,14 @@ from cv_forge.models.semantics import (
 def institutions() -> list[Institution]:
     return [
         Institution(
-            id=EntryId("inst-acme"),
+            id="inst-acme",
             name="Acme Corp",
             type=InstitutionType.company,
             location="San Francisco",
             aliases=["Acme", "Acme Inc."],
         ),
         Institution(
-            id=EntryId("inst-testuni"),
+            id="inst-testuni",
             name="Test University",
             type=InstitutionType.university,
             location="Boston",
@@ -62,8 +61,8 @@ def institutions() -> list[Institution]:
 def work() -> list[WorkEntry]:
     return [
         WorkEntry(
-            id=EntryId("work-acme-2023"),
-            institution_id=EntryId("inst-acme"),
+            id="work-acme-2023",
+            institution_id="inst-acme",
             position="Senior Engineer",
             start_date="2021",
             end_date="2023",
@@ -71,7 +70,7 @@ def work() -> list[WorkEntry]:
             highlights=["Led team of 5", "Built ML pipeline"],
             projects=[
                 Project(
-                    id=EntryId("proj-widget"),
+                    id="proj-widget",
                     name="Widget Builder",
                     start_date="2022",
                     end_date="2023",
@@ -82,8 +81,8 @@ def work() -> list[WorkEntry]:
             ],
         ),
         WorkEntry(
-            id=EntryId("work-testuni-2020"),
-            institution_id=EntryId("inst-testuni"),
+            id="work-testuni-2020",
+            institution_id="inst-testuni",
             position="Researcher",
             start_date="2018",
             end_date="2020",
@@ -96,7 +95,7 @@ def work() -> list[WorkEntry]:
 def publications() -> list[Publication]:
     return [
         Publication(
-            id=EntryId("pub-nlp-2019"),
+            id="pub-nlp-2019",
             name="Deep NLP for Widgets",
             publisher="ACL 2019",
             release_date="2019",
@@ -109,7 +108,7 @@ def publications() -> list[Publication]:
 def patents() -> list[Patent]:
     return [
         Patent(
-            id=EntryId("patent-widget-2022"),
+            id="patent-widget-2022",
             number="US1234567",
             title="Widget Generation Method",
             date="2022",
@@ -122,8 +121,8 @@ def patents() -> list[Patent]:
 def education() -> list[Education]:
     return [
         Education(
-            id=EntryId("edu-testuni-phd"),
-            institution_id=EntryId("inst-testuni"),
+            id="edu-testuni-phd",
+            institution_id="inst-testuni",
             area="Computer Science",
             study_type="Ph.D.",
             start_date="2014",
@@ -135,7 +134,7 @@ def education() -> list[Education]:
 def skills() -> list[SkillGroup]:
     return [
         SkillGroup(
-            id=EntryId("skill-programming"),
+            id="skill-programming",
             name="Programming",
             skills=[
                 Skill(name="Languages", keywords=["Python", "Java"]),
@@ -170,17 +169,17 @@ def resume_of(
         education=education,
         skills=skills,
         languages=[
-            Language(id=EntryId("lang-en"), language="English", fluency="native"),
+            Language(id="lang-en", language="English", fluency="native"),
         ],
         conferences=[
             Conference(
-                id=EntryId("conf-icml-2019"),
+                id="conf-icml-2019",
                 name="ICML",
                 date="2019",
                 role="attendee",
             ),
             Conference(
-                id=EntryId("conf-acl-review-2020"),
+                id="conf-acl-review-2020",
                 name="ACL",
                 date="2020",
                 role="reviewer",
@@ -188,14 +187,14 @@ def resume_of(
         ],
         memberships=[
             Membership(
-                id=EntryId("member-asf"),
+                id="member-asf",
                 organization="Apache Software Foundation",
                 role="committer",
                 start_date="2015",
                 url="https://apache.org",
             ),
             Membership(
-                id=EntryId("member-acm"),
+                id="member-acm",
                 organization="ACM",
                 role="",
                 start_date="2010",
@@ -230,7 +229,7 @@ def semantics_over(taxonomy: TopicTaxonomy) -> SemanticOverlay:
         taxonomy=taxonomy,
         annotations=[
             EntryAnnotations(
-                entry_id=EntryId("work-acme-2023"),
+                entry_id="work-acme-2023",
                 topics=[
                     TopicAnnotation(
                         topic_id="ai.ml",
@@ -241,7 +240,7 @@ def semantics_over(taxonomy: TopicTaxonomy) -> SemanticOverlay:
                 ],
                 audience_relevance=[
                     AudienceRelevance(
-                        entry_id=EntryId("work-acme-2023"),
+                        entry_id="work-acme-2023",
                         audience="hiring-manager",
                         relevance=RelevanceLevel.primary,
                         reason="Recent industry role",
@@ -249,7 +248,7 @@ def semantics_over(taxonomy: TopicTaxonomy) -> SemanticOverlay:
                 ],
             ),
             EntryAnnotations(
-                entry_id=EntryId("proj-widget"),
+                entry_id="proj-widget",
                 topics=[
                     TopicAnnotation(
                         topic_id="ai.ml.classification",
@@ -261,14 +260,14 @@ def semantics_over(taxonomy: TopicTaxonomy) -> SemanticOverlay:
         ],
         relationships=[
             Relationship(
-                source_id=EntryId("proj-widget"),
-                target_id=EntryId("pub-nlp-2019"),
+                source_id="proj-widget",
+                target_id="pub-nlp-2019",
                 type=RelationshipType.published_as,
                 description="Widget project paper",
             ),
             Relationship(
-                source_id=EntryId("proj-widget"),
-                target_id=EntryId("patent-widget-2022"),
+                source_id="proj-widget",
+                target_id="patent-widget-2022",
                 type=RelationshipType.patented_as,
                 description="Widget patent",
             ),

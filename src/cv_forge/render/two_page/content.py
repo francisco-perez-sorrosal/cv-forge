@@ -9,10 +9,11 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Iterator
 from itertools import groupby
+from typing import Any
 
 from cv_forge.models.resume import PersonalInfo, Project, Resume, WorkEntry
 from cv_forge.models.two_page import Emphasis, ProjectPick, Statement, TwoPageSpec
-from cv_forge.render.html_intro import contact_link
+from cv_forge.render.contact import CONTACT_STAND_IN, contact_link
 from cv_forge.render.sentences import sentences_of
 
 WELL_CITED = 100
@@ -27,9 +28,7 @@ class TwoPageSpecError(ValueError):
         self.problems = problems
 
 
-def two_page_content(
-    resume: Resume, spec: TwoPageSpec, contact_stand_in: str
-) -> dict[str, object]:
+def two_page_content(resume: Resume, spec: TwoPageSpec) -> dict[str, object]:
     """Everything the layout prints. Raises `TwoPageSpecError` on any bad pick."""
     # Ids first: the rest is looked up by them.
     if unknown := [*_unknown_ids(resume, spec), *_unknown_keywords(resume, spec)]:
@@ -38,11 +37,11 @@ def two_page_content(
     info = resume.personal_info
     text = _TextPicker(resume, spec.emphasis)
     work = {w.id: w for w in resume.work}
-    content = {
+    content: dict[str, object] = {
         "name": info.name,
         "headline": info.label,
         "place": ", ".join(p for p in (info.location.city, info.location.region) if p),
-        "links": _links(info, contact_stand_in),
+        "links": _links(info),
         "summary": text.runs(spec.summary),
         "experience": _by_job(
             {
@@ -79,7 +78,7 @@ def _unknown_ids(resume: Resume, spec: TwoPageSpec) -> Iterator[str]:
     statements = [s for pick in spec.experience for s in pick.statements]
     statements += [pick.statement for pick in spec.earlier]
     named = {
-        "role": (roles, [pick.role for pick in (*spec.experience, *spec.earlier)]),
+        "role": (roles, spec.roles),
         "project": (
             projects,
             [
@@ -112,8 +111,10 @@ class _TextPicker:
     """Finds statements and marks phrases, noting every pick that matches nothing."""
 
     def __init__(self, resume: Resume, emphasis: Emphasis) -> None:
+        self._projects = {p.id: p for w in resume.work for p in w.projects}
         self._entries: dict[str, WorkEntry | Project] = {
-            entry.id: entry for w in resume.work for entry in (w, *w.projects)
+            **{w.id: w for w in resume.work},
+            **self._projects,
         }
         self._italic = frozenset(emphasis.italic)
         self._phrases = {*emphasis.bold, *emphasis.italic}
@@ -141,10 +142,10 @@ class _TextPicker:
 
     def project(self, pick: str | ProjectPick) -> dict[str, object]:
         if isinstance(pick, ProjectPick):
-            project = self._entries[pick.project]
-            told = [self._find(pick.project, begins) for begins in pick.begins]
+            project = self._projects[pick.project]
+            told = [self._find(project.id, begins) for begins in pick.begins]
         else:
-            project = self._entries[pick]
+            project = self._projects[pick]
             told = [project.description, *project.achievements]
         text = self.runs(" ".join(told))
         return {"name": project.name, "url": project.url, "text": text}
@@ -195,9 +196,9 @@ def _heading(resume: Resume, work: WorkEntry) -> dict[str, str]:
     }
 
 
-def _by_job(roles: Iterable[dict]) -> list[dict[str, object]]:
+def _by_job(roles: Iterable[dict[str, Any]]) -> list[dict[str, object]]:
     """Teams under one heading while the title and the employer stay the same."""
-    jobs = []
+    jobs: list[dict[str, object]] = []
     for (position, employer), group in groupby(
         roles, key=lambda role: (role["position"], role["employer"])
     ):
@@ -260,10 +261,10 @@ def _education(resume: Resume, ids: list[str]) -> list[dict[str, str]]:
     ]
 
 
-def _links(info: PersonalInfo, contact_stand_in: str) -> list[dict[str, str]]:
+def _links(info: PersonalInfo) -> list[dict[str, str]]:
     """The header's links. One without words is an icon everybody knows."""
     links = [
-        ("mail", "Contact", contact_stand_in, contact_link(info)),
+        ("mail", "Contact", CONTACT_STAND_IN, contact_link(info)),
         ("linkedin", "LinkedIn", "", info.address_of("LinkedIn")),
         ("github", "GitHub", "", info.address_of("GitHub")),
         ("scholar", "Google Scholar", "Scholar", info.address_of("Google Scholar")),

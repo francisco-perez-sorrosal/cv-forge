@@ -6,7 +6,8 @@ import argparse
 import os
 from pathlib import Path
 
-from cv_forge.cli.output import CommandError, Output
+from cv_forge.cli.command import CommandError
+from cv_forge.cli.output import Output
 from cv_forge.data.local import LocalDataDirError, load_local_dir
 from cv_forge.data.snapshot import CvDataSnapshot
 

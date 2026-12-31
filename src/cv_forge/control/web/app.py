@@ -12,6 +12,7 @@ import json
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from functools import partial
 from http import HTTPStatus
 from pathlib import Path
 
@@ -189,7 +190,7 @@ class _Web:
                     parts |= self._views(offer, desk_id, wanted)
                 if desk_id is not None:
                     running = self._center.turns.running(desk_id)
-                    parts["turn"] = lambda running=running: turn_view(running)
+                    parts["turn"] = partial(turn_view, running)
                 for name, view in parts.items():
                     data = json.dumps(view(), ensure_ascii=False)
                     if sent.get(name) != data:
@@ -202,7 +203,7 @@ class _Web:
         self, offer: str | None, desk_id: str | None, wanted: Wanted | None
     ) -> dict[str, Callable[[], Json | None]]:
         center = self._center
-        views = {
+        views: dict[str, Callable[[], Json | None]] = {
             "pipeline": lambda: pipeline_view(center.board, center.turns, center.finder)
         }
         if wanted is not None:

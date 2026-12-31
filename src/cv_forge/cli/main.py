@@ -20,7 +20,8 @@ from cv_forge.cli import (
     update_data,
     validate,
 )
-from cv_forge.cli.output import CommandError, say
+from cv_forge.cli.command import CommandError
+from cv_forge.cli.output import say
 
 # In the order `--help` lists them.
 _COMMANDS = (
@@ -61,7 +62,8 @@ def main(argv: list[str] | None = None) -> int:
             say(_EXAMPLES)
             say(f"Run '{parser.prog} --help' for all commands.")
             return 2
-        return args.run(args)
+        exit_code: int = args.run(args)
+        return exit_code
     except CommandError as exc:
         say(f"cv-forge: {exc}")
         return exc.exit_code

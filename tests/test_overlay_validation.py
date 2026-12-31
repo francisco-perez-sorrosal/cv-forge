@@ -5,7 +5,6 @@ from __future__ import annotations
 import yaml
 
 from cv_forge.cli.main import main
-from cv_forge.models.resume import EntryId
 from cv_forge.models.semantics import (
     EntryAnnotations,
     ProficiencyLevel,
@@ -21,7 +20,7 @@ def test_accepts_an_overlay_whose_names_all_exist(minimal_resume, minimal_semant
 
 def test_reports_an_annotation_of_an_unknown_entry(minimal_resume, minimal_semantics):
     overlay = minimal_semantics.model_copy(
-        update={"annotations": [EntryAnnotations(entry_id=EntryId("work-acme-2032"))]}
+        update={"annotations": [EntryAnnotations(entry_id="work-acme-2032")]}
     )
 
     [finding] = validate_overlay(minimal_resume, overlay)

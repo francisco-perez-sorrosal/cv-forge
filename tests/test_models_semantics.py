@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from cv_forge.models.resume import EntryId
 from cv_forge.models.semantics import (
     ProficiencyLevel,
     Provenance,
@@ -140,8 +139,8 @@ class TestRelationship:
 
     def test_enum_from_string(self):
         r = Relationship(
-            source_id=EntryId("a"),
-            target_id=EntryId("b"),
+            source_id="a",
+            target_id="b",
             type="patented-as",
         )
         assert r.type == RelationshipType.patented_as

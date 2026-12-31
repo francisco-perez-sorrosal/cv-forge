@@ -229,7 +229,8 @@ class Board:
 
     def lineage(self, desk: Desk) -> frozenset[int]:
         """The versions the current one was made from, itself included."""
-        line, number = set(), desk.current
+        line: set[int] = set()
+        number: int | None = desk.current
         while number is not None:
             line.add(number)
             number = self.revision(desk.offer.id, number).parent

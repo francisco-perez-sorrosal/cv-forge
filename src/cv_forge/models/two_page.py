@@ -10,15 +10,15 @@ from __future__ import annotations
 
 from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import ConfigDict, Field, model_validator
 
-from cv_forge.models.resume import EntryId
+from cv_forge.models.base import CvModel, EntryId
 
 
-class _Strict(BaseModel):
+class _Strict(CvModel):
     """A misspelt field is an error: it would silently drop a pick."""
 
-    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    model_config = ConfigDict(extra="forbid")
 
 
 class Statement(_Strict):
@@ -92,3 +92,9 @@ class TwoPageSpec(_Strict):
     publications: list[EntryId] = []
     skills: list[SkillLine] = []
     education: list[EntryId] = []
+
+    @property
+    def roles(self) -> list[EntryId]:
+        """Every role told, first those told in full."""
+        full, in_a_line = self.experience, self.earlier
+        return [*(pick.role for pick in full), *(pick.role for pick in in_a_line)]

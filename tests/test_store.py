@@ -6,7 +6,7 @@ import pytest
 from loguru import logger
 
 from cv_forge.data.store import ResumeStore
-from cv_forge.models.resume import EntryId, Institution, Project, WorkEntry
+from cv_forge.models.resume import Institution, Project, WorkEntry
 from cv_forge.models.semantics import (
     EntryAnnotations,
     SemanticOverlay,
@@ -99,8 +99,8 @@ class TestEntriesByTopic:
         semantics = SemanticOverlay(
             taxonomy=TopicTaxonomy(topics=[Topic(id="ai", label="AI")]),
             annotations=[
-                EntryAnnotations(entry_id=EntryId("gone"), topics=[topic]),
-                EntryAnnotations(entry_id=EntryId("proj-widget"), topics=[topic]),
+                EntryAnnotations(entry_id="gone", topics=[topic]),
+                EntryAnnotations(entry_id="proj-widget", topics=[topic]),
             ],
         )
         store = ResumeStore(minimal_resume, semantics)
@@ -126,6 +126,6 @@ class TestUnknownEntries:
         assert warnings == []
 
     def test_an_unknown_id_is_named_in_a_warning(self, minimal_resume, warnings):
-        unknown = EntryAnnotations(entry_id=EntryId("dangling-id"))
+        unknown = EntryAnnotations(entry_id="dangling-id")
         ResumeStore(minimal_resume, SemanticOverlay(annotations=[unknown]))
         assert "1 unknown entry IDs: ['dangling-id']" in warnings[0]

@@ -9,7 +9,8 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from cv_forge.cli.output import CommandError, Output, output_entry, print_outputs
+from cv_forge.cli.command import CommandError, Commands
+from cv_forge.cli.output import Output, output_entry, print_outputs
 from cv_forge.data.local import RESUME_FILENAME, SEMANTICS_FILENAME
 from cv_forge.data.provider import ReleaseFetcher
 from cv_forge.data.release import (
@@ -23,9 +24,7 @@ from cv_forge.data.release import (
 ASSETS = (RESUME_FILENAME, SEMANTICS_FILENAME, RELEASE_MANIFEST_ASSET)
 
 
-def add_to(
-    commands: argparse._SubParsersAction, shared: argparse.ArgumentParser
-) -> None:
+def add_to(commands: Commands, shared: argparse.ArgumentParser) -> None:
     parser = commands.add_parser(
         "fetch-snapshot",
         help="Download a release's data assets into a directory",

@@ -203,7 +203,9 @@ def _title_key(title: str) -> str:
 
 
 def _field_edits(text: str, changes: Sequence[Change]) -> list[_Edit]:
-    entries = _entries_by_id(yaml.compose(text))
+    document = yaml.compose(text)
+    assert isinstance(document, yaml.MappingNode)  # it was read as a resume before
+    entries = _entries_by_id(document)
     return [_field_edit(entries[change.entry_id], change) for change in changes]
 
 

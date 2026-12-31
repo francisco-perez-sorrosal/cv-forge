@@ -17,7 +17,6 @@ from cv_forge.control.tailored import (
     problems,
     public_cv,
 )
-from cv_forge.render.context import CONTACT_STAND_IN
 from cv_forge.render.two_page.content import two_page_content
 from tests.support.control_center import statement
 
@@ -61,7 +60,7 @@ class TestStart:
     def test_the_first_version_prints_the_public_cv(self, catalogue, public):
         assert problems(public, catalogue) == []
         assert printed(public, catalogue) == two_page_content(
-            catalogue.resume, catalogue.public, CONTACT_STAND_IN
+            catalogue.resume, catalogue.public
         )
 
 

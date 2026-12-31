@@ -16,6 +16,12 @@ import certifi
 import httpx2
 from pydantic import BaseModel, ConfigDict, field_validator
 
+RELEASE_MANIFEST_ASSET = "release.json"
+PDF_ASSET_NAME = "FranciscoPerezSorrosal_CV.pdf"
+DEFAULT_CV_REPO = "francisco-perez-sorrosal/cv"
+DEFAULT_RELEASES_URL = f"https://github.com/{DEFAULT_CV_REPO}/releases/latest"
+DEFAULT_FETCH_TIMEOUT_SECONDS = 10.0
+
 
 class UnavailableReason(StrEnum):
     """Closed set of reasons a release artifact could not be fetched."""
@@ -27,20 +33,20 @@ class UnavailableReason(StrEnum):
     TOO_LARGE = "too_large"
 
 
-class AssetEntry(BaseModel):
-    """One asset's metadata as recorded in `release.json`."""
+class _Received(BaseModel):
+    model_config = ConfigDict(frozen=True)
 
-    model_config = ConfigDict(populate_by_name=True, frozen=True, extra="ignore")
+
+class AssetEntry(_Received):
+    """One asset's metadata as recorded in `release.json`."""
 
     name: str
     size: int
     sha256: str
 
 
-class ReleaseManifest(BaseModel):
+class ReleaseManifest(_Received):
     """`release.json`: the tag, and what each asset must be."""
-
-    model_config = ConfigDict(populate_by_name=True, frozen=True, extra="ignore")
 
     schema_version: int
     tag: str
@@ -57,14 +63,12 @@ class ReleaseManifest(BaseModel):
         return {name: {**entry, "name": name} for name, entry in value.items()}
 
 
-class ArtifactUnavailable(BaseModel):
+class ArtifactUnavailable(_Received):
     """An asset could not be fetched: a value to answer with, not an exception.
 
     It names the address to download from, so whoever asked has a next step.
     `http_status` is there only when a server answered.
     """
-
-    model_config = ConfigDict(populate_by_name=True, frozen=True, extra="ignore")
 
     name: str
     tag: str | None
@@ -92,20 +96,11 @@ def format_unavailable(
     return f"{message} {alternatives}".rstrip()
 
 
-RELEASE_MANIFEST_ASSET = "release.json"
-
-
 @cache
 def ca_context() -> ssl.SSLContext:
     """Certificates to verify against: the image on Wasmer Edge has no store of
     its own. `SSL_CERT_FILE` still wins when set, as it does in Python."""
     return ssl.create_default_context(cafile=certifi.where())
-
-
-PDF_ASSET_NAME = "FranciscoPerezSorrosal_CV.pdf"
-DEFAULT_CV_REPO = "francisco-perez-sorrosal/cv"
-DEFAULT_RELEASES_URL = f"https://github.com/{DEFAULT_CV_REPO}/releases/latest"
-DEFAULT_FETCH_TIMEOUT_SECONDS = 10.0
 
 
 class GitHubReleaseFetcher:

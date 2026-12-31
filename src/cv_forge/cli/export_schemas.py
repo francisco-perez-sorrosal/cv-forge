@@ -8,6 +8,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from cv_forge.cli.command import Commands
 from cv_forge.cli.output import Output, output_entry, print_envelope, print_outputs, say
 from cv_forge.models.resume import Resume
 from cv_forge.models.semantics import SemanticOverlay
@@ -23,9 +24,7 @@ _MODELS: dict[str, type[BaseModel]] = {
 }
 
 
-def add_to(
-    commands: argparse._SubParsersAction, shared: argparse.ArgumentParser
-) -> None:
+def add_to(commands: Commands, shared: argparse.ArgumentParser) -> None:
     parser = commands.add_parser(
         "export-schemas",
         help="Generate schemas/*.schema.json from the Pydantic models",

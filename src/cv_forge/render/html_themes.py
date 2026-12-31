@@ -38,7 +38,7 @@ SCRIPT_ASSETS = {
 }
 
 
-def theme_context() -> dict:
+def theme_context() -> dict[str, object]:
     """Template variables that choose, style and animate the page's look."""
     return {
         "themes": [asdict(theme) for theme in THEMES],
