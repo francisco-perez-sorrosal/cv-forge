@@ -9,14 +9,23 @@ Developer: {
 PluginCv: {
   label: "cv plugin"
 }
-Server: {
-  label: "cv_mcp_server"
+Forge: {
+  label: "cv_forge"
 
+  Cli: {
+    label: "cli"
+  }
   McpSurface: {
     label: "mcp"
   }
-  Cli: {
-    label: "cli"
+  Control: {
+    label: "control"
+  }
+  Boundary: {
+    label: "data-boundary"
+  }
+  Typeset: {
+    label: "typeset"
   }
   Render: {
     label: "render"
@@ -28,18 +37,31 @@ Server: {
     label: "models"
   }
 }
+Releases: {
+  label: "cv GitHub Releases"
+  shape: cylinder
+}
 CvData: {
   label: "cv-data/"
   shape: cylinder
 }
 
-Client -> Server.McpSurface: "tools/list, tools/call, resources/read"
-Developer -> Server.Cli: "renders locally"
-PluginCv -> Server.McpSurface: "declares the deployed endpoint"
-Server.Store -> Server.Models: "validates into"
-Server.Render -> Server.Store: "reads"
-Server.McpSurface -> Server.Store: "reads"
-Server.Cli -> Server.Store: "loads"
-Server.McpSurface -> Server.Render: "renders"
-Server.Cli -> Server.Render: "writes output"
-Server.Store -> CvData: "reads at import time"
+Client -> Forge.McpSurface: "calls"
+Developer -> Forge.Cli: "runs"
+PluginCv -> Forge.McpSurface: "points to"
+Forge.Store -> Forge.Models: "queries"
+Forge.Boundary -> Forge.Models: "parses into"
+Forge.Boundary -> Forge.Store: "builds"
+Forge.Render -> Forge.Store: "reads"
+Forge.McpSurface -> Forge.Boundary: "asks for the current data"
+Forge.Cli -> Forge.Boundary: "loads"
+Forge.Control -> Forge.Boundary: "loads"
+Forge.Typeset -> Forge.Render: "sets the content of"
+Forge.McpSurface -> Forge.Render: "renders"
+Forge.Cli -> Forge.Render: "writes output"
+Forge.Cli -> Forge.Typeset: "makes the two-page PDF"
+Forge.Control -> Forge.Typeset: "makes the pages"
+Forge.Cli -> Forge.McpSurface: "serves"
+Forge.Cli -> Forge.Control: "opens"
+Forge.Boundary -> Releases: "fetches, every 15 minutes"
+Forge.Boundary -> CvData: "reads"

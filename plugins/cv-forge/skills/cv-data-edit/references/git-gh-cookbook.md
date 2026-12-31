@@ -90,7 +90,7 @@ cv-forge validate --data-dir cv-data --json
   scripting but redundant once you have the envelope).
 - `code` prefix tells you the fix: `schema.*` — the value itself is
   malformed (edit the field); `xref.*` — the value doesn't match a declared
-  id (edit the field to an id from `hint`, or add the missing institution).
+  id (edit the field to an id from `hint`, or add the missing entry).
 - `pointer` is a JSON Pointer into the parsed document — `/work/3/institution_id`
   means index 3 (0-based) of the `work` array.
 - Report every finding, not just the first — fix them all before

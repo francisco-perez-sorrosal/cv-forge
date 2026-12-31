@@ -6,9 +6,8 @@ here once a tag and a completed run exist). Run every check; report the
 
 ## What "9/9 assets" means
 
-Per `SYSTEMS_PLAN.md § Cross-Repo Contract §3`, a successful release carries
-exactly these nine assets, byte-for-byte matching `release.json`'s
-`assets` map:
+A successful release carries exactly these nine assets, byte-for-byte
+matching `release.json`'s `assets` map:
 
 1. `resume.yaml`
 2. `resume-semantics.yaml`
@@ -73,14 +72,9 @@ jq -r '.schema_version, .tag, .cv_forge_version' /tmp/release.json
 
 ```sh
 curl -s -o /tmp/site.html -w '%{http_code}\n' https://fps-cv.wasmer.app/
-grep -c "<tag>" /tmp/site.html
-# expect: 200, and a non-zero grep count
+grep -c 'name="cv-release-tag" content="<tag>"' /tmp/site.html
+# expect: 200, and 1
 ```
-
-If the site's HTML does not embed the tag by that exact string, check for a
-`data-release-tag` attribute or footer text instead -- the CV HTML template
-(`cv.html.j2`) is the source of truth for how the tag is rendered; do not
-invent a match that is not actually there.
 
 ## On failure
 

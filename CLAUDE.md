@@ -13,7 +13,7 @@ A single structured YAML description (in the `cv` repo) turns into every form a 
 The codebase follows a one-line layering rule: **`models` and `render` know nothing about paths or the network; `data` owns both; `mcp`, `cli` and `control` are the three drivers.** Only `typeset` starts the program that sets the two-page CV.
 
 **`src/cv_forge/`** (Python package):
-- `models/` — Pydantic definitions of `Resume`, `SemanticOverlay`, `TailoringSpec`. No I/O, no paths, no network. Source of the exported JSON schemas.
+- `models/` — Pydantic definitions of `Resume`, `SemanticOverlay`, `TailoringSpec`, `TwoPageSpec`. No I/O, no paths, no network. Source of the exported JSON schemas.
 - `render/` — Jinja2 renderers and templates producing markdown, LaTeX (moderncv), HTML, Typst (moderner-cv). Full and tailored variants.
 - `data/` — Only code that touches filesystem paths or the network: `CvDataSnapshot`, `CvDataProvider`, `ReleaseFetcher`, local directory loader.
 - `mcp/` — MCP server: resources (`fps-cv://`), tools, ASGI app, lifespan, `/healthz`.
@@ -155,7 +155,7 @@ Complete deployment runbooks: `README_DEV.md` (local and CI deploy, native exten
 - LaTeX is always rendered with `enrich=False` — semantic enrichment (project links, skill levels) is for markdown, HTML, and Typst
 - A template gets its data from `render/context.py` and its filters from `render/environment.py`. What needs the CV to answer, such as `institution_name(id)`, is in the context; a filter knows only the value it is given, so the four environments are made once and keep their compiled templates. `period` is the same filter name in every format, and each words it in its own way
 - LaTeX commands containing `{#N}` (e.g., `\newcommand{\foo}[1]{#1}`) must be inside `{% raw %}` blocks because `{#` triggers Jinja2's comment parser. This is distinct from the `{{ "{" }}` brace-escaping used elsewhere
-- New Pydantic models follow `ConfigDict(populate_by_name=True)` + `Field()` pattern — same as `resume.py` and `semantics.py`
+- A new model of the CV data inherits from `CvModel` (`models/base.py`), which takes a field by its name or its alias
 
 ## Jinja2/Typst Template Gotchas
 
@@ -204,7 +204,7 @@ Complete deployment runbooks: `README_DEV.md` (local and CI deploy, native exten
 - The page must read without script: never hide content in CSS for script to reveal. The only `hidden` element is the trail's tools, which script runs
 - The sections come in the one order every format shares (see Section Order). A section the data leaves empty has no tile
 - Every tile, role and project is an "entry" (`.entry` with `data-level` 1 to 3): its heading and highlights on its face, the rest in a native `<details>` whose `<summary>` says what the panel holds. Headings stay outside the summary, which `aria-labelledby` names by the heading. An entry with nothing more to show has no `<details>`
-- The page writes nothing of its own. Facts, highlights, key figures and labels are picked from the data by rules in `render/html_intro.py`, `html_overview.py`, `html_timeline.py` and `html_text.py`; composition and JSON-LD stay in `html_context.py`. JSON-LD repeats only what the page shows
+- The page writes nothing of its own. Facts, highlights, key figures and labels are picked from the data by rules in `render/html_intro.py`, `html_overview.py`, `html_timeline.py`, `html_panels.py` and `html_text.py`; composition and JSON-LD stay in `html_context.py`. JSON-LD repeats only what the page shows
 - No clock: "years since the first role" appears only when the release tag is a calendar tag
 - `mark_figures` escapes an outcome and then wraps its figures in `<span class="figure">`. Apply it only where a number is an outcome
 - The page loads nothing from another origin. Scripts and fonts live in `deploy/site/static/assets/` under versioned paths and are named by relative address, so the copy the MCP server returns, the release asset and a file opened from disk find none of them and must still work in full. Scripts are registered in `render/html_themes.py` and fetched only when the active theme's effects ask for them

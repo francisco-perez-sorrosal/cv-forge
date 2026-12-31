@@ -1,8 +1,8 @@
-// Developer-facing architecture model — only components that exist on disk today.
-// The design-target model (including planned components) lives at
+// Developer-facing architecture model: only what exists on disk today.
+// The model of the whole system, both repositories and Wasmer included, is
 // .ai-state/diagrams/architecture/src/architecture.c4.
 //
-// Regenerate with the pre-commit diagram-regen hook, or:
+// Regenerate with:
 //   likec4 gen d2 docs/diagrams/architecture/src -o docs/diagrams/architecture/rendered/
 //   d2 docs/diagrams/architecture/rendered/context.d2    docs/diagrams/architecture/rendered/context.svg
 //   d2 docs/diagrams/architecture/rendered/components.d2 docs/diagrams/architecture/rendered/components.svg
@@ -21,33 +21,48 @@ model {
     description "Claude Code or Claude Desktop calling tools and reading resources"
   }
   developer = person "Developer" {
-    description "Runs the renderer locally and works on the server"
+    description "Renders and validates the CV, and tailors it to job offers in the control center"
   }
 
+  releases = datastore "cv GitHub Releases" {
+    description "The published CV: YAML data, release.json and the compiled PDFs"
+  }
   cvData = datastore "cv-data/" {
-    description "resume.yaml and resume-semantics.yaml, located via CV_DATA_DIR or the project root"
+    description "A checkout of the data: resume.yaml, resume-semantics.yaml and two-page.yaml"
   }
 
-  server = system "cv_mcp_server" {
-    description "Python package serving the CV over MCP and rendering it to four formats"
+  forge = system "cv_forge" {
+    description "Python package that serves the CV over MCP, renders it in every format and tailors it to job offers"
 
     models = component "models" {
-      description "Pydantic Resume, SemanticOverlay and TailoringSpec definitions"
+      description "Resume, SemanticOverlay, TailoringSpec and TwoPageSpec: the shape of the data"
       technology "pydantic"
     }
     store = component "data-store" {
-      description "ResumeStore — loads both YAML files, validates cross-references, and answers entry and topic queries"
+      description "ResumeStore: read-only queries over the parsed data"
+    }
+    boundary = component "data-boundary" {
+      description "Snapshots, releases, the refreshing provider: the only code that knows paths and the network"
+      technology "httpx2"
     }
     render = component "render" {
-      description "Jinja2 renderers and templates for markdown, LaTeX, HTML and Typst, full and tailored"
+      description "Markdown, LaTeX, HTML and Typst, full and tailored, and the content of the two-page CV"
       technology "jinja2"
     }
+    typeset = component "typeset" {
+      description "Sets the two-page CV at the largest type that fits"
+      technology "typst, LaTeX"
+    }
     mcpSurface = component "mcp" {
-      description "FastMCP instance, 17 fps-cv:// resources and 16 tools across data, query, semantic and summarize modules"
-      technology "mcp 1.x"
+      description "ASGI app, resources, tools and /healthz"
+      technology "mcp 2.x"
     }
     cli = component "cli" {
-      description "scripts/render_cv.py — renders a chosen format, optionally compiling LaTeX to PDF"
+      description "The cv-forge console script, one module for each command"
+    }
+    control = component "control" {
+      description "The control center: from a job offer to a tailored CV and an application"
+      technology "starlette, sqlite, Claude Agent SDK"
     }
   }
 
@@ -55,29 +70,38 @@ model {
     description "Claude Code plugin declaring the remote MCP server and shipping the cv-analyst and cv-tailoring skills"
   }
 
-  client -> server.mcpSurface "tools/list, tools/call, resources/read"
+  client -> forge.mcpSurface "calls"
   client -> pluginCv "installs"
-  pluginCv -> server.mcpSurface "declares the deployed endpoint"
-  developer -> server.cli "renders locally"
+  pluginCv -> forge.mcpSurface "points to"
+  developer -> forge.cli "runs"
 
-  server.store -> cvData "reads at import time"
-  server.store -> server.models "validates into"
-  server.render -> server.store "reads"
-  server.mcpSurface -> server.store "reads"
-  server.mcpSurface -> server.render "renders"
-  server.cli -> server.store "loads"
-  server.cli -> server.render "writes output"
+  forge.boundary -> releases "fetches, every 15 minutes"
+  forge.boundary -> cvData "reads"
+  forge.boundary -> forge.models "parses into"
+  forge.boundary -> forge.store "builds"
+  forge.store -> forge.models "queries"
+  forge.render -> forge.store "reads"
+  forge.typeset -> forge.render "sets the content of"
+  forge.mcpSurface -> forge.boundary "asks for the current data"
+  forge.mcpSurface -> forge.render "renders"
+  forge.cli -> forge.boundary "loads"
+  forge.cli -> forge.render "writes output"
+  forge.cli -> forge.typeset "makes the two-page PDF"
+  forge.cli -> forge.mcpSurface "serves"
+  forge.cli -> forge.control "opens"
+  forge.control -> forge.boundary "loads"
+  forge.control -> forge.typeset "makes the pages"
 }
 
 views {
   view context {
     title "System Context (L0) — as built"
-    include client, developer, server, pluginCv, cvData
+    include client, developer, forge, pluginCv, releases, cvData
   }
 
-  view components of server {
-    title "cv_mcp_server Components (L1) — as built"
+  view components of forge {
+    title "cv_forge Components (L1) — as built"
     include *
-    include cvData
+    include releases, cvData
   }
 }

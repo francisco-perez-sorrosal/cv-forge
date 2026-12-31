@@ -33,23 +33,19 @@ to stage and deploy from. Set cv_forge_path in the plugin's configuration
 (e.g. /Users/fperez/dev/cv-forge), or clone it: gh repo clone francisco-perez-sorrosal/cv-forge
 ```
 
-(Same shape as `cv-data-edit`'s error ④, adapted to the field this skill
-needs.)
-
 ## Workflow
 
 1. **Preflight** -- in `cv_forge_path`: `git status` (clean working tree),
    `wasmer --version` (>= 7.0), `anybuild --version` (present on `PATH`).
-   `scripts/deploy.sh <app-name> [--dry-run]` (M1.20's contract) re-checks
-   the same conditions and exits non-zero with a named reason if any fail --
-   this preflight is a maintainer-facing preview of that gate, not a
-   substitute for it.
+   `scripts/deploy.sh` checks the same conditions again, and that Wasmer Edge
+   can install the locked native dependencies. It exits non-zero with a named
+   reason if any fails.
 2. **Stage and deploy** -- `scripts/deploy.sh <app-name>` (`<app-name>`
    defaults to `fps-cv-mcp` when the `[app-name]` argument is absent). The
-   script stages `git ls-files` output, never the raw working tree --
-   `anybuild` does not honour `.gitignore`, so shipping the tree directly
-   leaks build artifacts and can fail the upload outright (`FEEDBACK.md`
-   F-004's sibling gotcha) -- then runs `anybuild` / `wasmer deploy`.
+   script copies the tracked files and the latest release of the CV data to a
+   temporary directory and runs `anybuild` there, which builds and deploys.
+   Never run `anybuild` in the clone itself: what ships is the directory it
+   runs in. Without a release to fetch the script stops.
 3. **Live check** -- exact `curl` invocations and expected shapes:
    [references/live-poke.md](references/live-poke.md). `GET /healthz`
    must report `status: "ok"` with `cv_forge_version` matching the tree
@@ -63,12 +59,12 @@ Display shape (adapt values, keep the structure):
 ▸ cv-forge-deploy fps-cv-mcp
   Preflight · cv-forge @ /Users/fperez/dev/cv-forge
     ✓ working tree clean        ✓ wasmer 7.2.1  (>= 7.0 required)
-  Stage    git ls-files → 312 files  +  fetch-snapshot --out .stage/cv-data  (tag 2026.09.13)
-  Deploy   anybuild → wasmer deploy                                   1m47s  ✓
+  Stage    388 files: the tracked ones and the release 2026.09.13
+  Deploy   anybuild                                                   1m47s  ✓
   Live check · https://fps-cv-mcp.wasmer.app
     GET  /healthz   200 · origin=release · tag=2026.09.13 · state=fresh · failures=0
                         cv_forge_version 1.1.0  ← matches the tree just deployed
-    POST /mcp       tools/list → 16 · resources/list → 17
+    POST /mcp       tools/list → 16 · resources/list → 12
   Deployed.
 ```
 
@@ -77,8 +73,9 @@ Display shape (adapt values, keep the structure):
 If preflight fails, `scripts/deploy.sh` exits non-zero, or the live check
 does not match (wrong `cv_forge_version`, non-200, tool/resource count
 mismatch): name the failing step and its exact output, then stop. No
-retry loop, no fallback deploy path -- REQ-20's "no degraded path" applies
-to execution, not only to clone-location resolution.
+retry loop and no other way to deploy. To go back to the version before:
+`wasmer app version list --all <app>`, then `wasmer app version activate <id>`
+once the maintainer says so.
 
 ## Wasmer feedback
 

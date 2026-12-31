@@ -16,18 +16,18 @@
 | **Type** | MCP server + document renderer + CLI + two Claude Code plugins |
 | **Language / Framework** | Python 3.13 / `mcp` 2.x (`MCPServer`), Jinja2, Pydantic v2 |
 | **Architecture pattern** | Layered package: `models` and `render` know nothing about paths or the network; `data` owns both; `mcp`, `cli` and `control` are the three drivers |
-| **Last verified against code** | 2026-09-14 |
+| **Last verified against code** | 2027-01-01 |
 
-The CV *data* lives in a separate `cv` repository. This codebase provides: an MCP server that serves CV content from GitHub Release assets (markdown, PDF, LaTeX, HTML, Typst, JSON) via 16 tools and 17 resources; a CLI for rendering, validation, and local development; two Claude Code plugins (consumer-facing and maintainer-facing); and publishing/deployment workflows.
+The CV *data* lives in a separate `cv` repository. This codebase provides: an MCP server that serves CV content from GitHub Release assets (markdown, PDF, LaTeX, HTML, Typst, JSON) via 16 tools and 17 resource addresses; a CLI for rendering, validation, and local development; a control center that tailors the CV to a job offer; two Claude Code plugins (consumer-facing and maintainer-facing); and publishing/deployment workflows.
 
 ## 2. System Context
 
-![System Context (L0) as built — an MCP client and a developer outside the boundary; the cv_mcp_server package inside; the cv plugin declaring the remote endpoint; cv-data YAML files read at import time](diagrams/architecture/rendered/context.svg)
+![System Context (L0) as built — an MCP client and a developer use the cv_forge package; the cv plugin points to its deployed server; the package fetches the cv GitHub Releases and reads a local cv-data directory](diagrams/architecture/rendered/context.svg)
 
 <details>
 <summary>Diagram source: <code>docs/diagrams/architecture/src/architecture.c4</code></summary>
 
-Regenerate with the pre-commit `diagram-regen` hook, or manually:
+Regenerate with:
 
 ```
 likec4 gen d2 docs/diagrams/architecture/src -o docs/diagrams/architecture/rendered/
@@ -41,22 +41,22 @@ d2 docs/diagrams/architecture/rendered/components.d2 docs/diagrams/architecture/
 
 ## 3. Components
 
-![Components (L1) as built — models, data-store, render, mcp and cli inside cv_mcp_server, with the store reading the cv-data YAML files at import time and everything else reading through the store](diagrams/architecture/rendered/components.svg)
+![Components (L1) as built — inside cv_forge, cli opens mcp and control; mcp, cli and control get their data from data-boundary, the only component that touches the releases and the cv-data directory; it parses into models and builds the data-store that render reads; typeset sets the pages](diagrams/architecture/rendered/components.svg)
 
-<!-- aac:generated source=docs/diagrams/architecture/src/architecture.c4 view=components last-regen=2026-09-13 -->
+<!-- aac:generated source=docs/diagrams/architecture/src/architecture.c4 view=components last-regen=2027-01-01 -->
 
 ### 3a. Structural components
 
 | Component | Responsibility | Key Files |
 |-----------|---------------|-----------|
-| models | Pydantic definitions of the resume hierarchy (`Resume`, `WorkEntry`, `Project`, `Publication`, …), the semantic overlay (`SemanticOverlay`, `Topic`, `Relationship`, `SkillProficiency`) and the tailoring spec (`TailoringSpec`, `SectionDirective`, `EntryEmphasis`). Follow `ConfigDict(populate_by_name=True)` + `Field()`. | `src/cv_forge/models/resume.py`, `models/semantics.py`, `models/tailoring.py` |
+| models | Pydantic definitions of the resume hierarchy (`Resume`, `WorkEntry`, `Project`, `Publication`, …), the semantic overlay (`SemanticOverlay`, `Topic`, `Relationship`, `SkillProficiency`) the tailoring spec (`TailoringSpec`, `SectionDirective`, `EntryEmphasis`) and the picks of the two-page CV (`TwoPageSpec`). All share `CvModel`, which takes a field by its name or its alias. `validation.py` checks what one model cannot see alone: that every id named exists. | `src/cv_forge/models/{base,resume,semantics,tailoring,two_page,validation}.py` |
 | data-store | `ResumeStore`: read-only queries over a parsed `Resume` and `SemanticOverlay` — the entry index, entries by topic, and a warning for overlay ids the resume does not have. It reads no file: `data-boundary` parses the data it is given. | `src/cv_forge/data/store.py` |
-| data-boundary | `CvDataSnapshot.parse()` (the one constructor that accepts raw bytes), the `LocalDir`/`ReleaseAssets`/`BakedSnapshot` origin sum type, `ReleaseManifest`/`AssetEntry`/`ArtifactUnavailable` (the `release.json` wire format, as Pydantic models), and `load_local_dir`. `CvDataProvider` is the one mutable holder of the current snapshot and of its `Pinned`/`Fresh`/`Stale` refresh state; it reads releases through the `ReleaseFetcher` protocol, which `GitHubReleaseFetcher` implements. `bootstrap.py` builds the provider from the environment for both drivers. <!-- aac-override: new on-disk component, no .c4 model update / diagram regen run yet --> | `src/cv_forge/data/{snapshot,release,local,provider,bootstrap}.py` |
-| render | Jinja2 renderers for markdown, LaTeX (moderncv), HTML (self-contained, interactive) and Typst (moderner-cv), plus the tailored LaTeX and Typst variants, and the per-section markdown split. `renderers.py` holds what callers use, `context.py` what every template is given, `environment.py` one Jinja environment for each format. | `src/cv_forge/render/{renderers,context,environment}.py`, `src/cv_forge/render/templates/` |
-| mcp | The shared `MCPServer` instance (`mcp` 2.x), the ASGI app factory + lifespan (`app.py`, builds the app on a `CvDataProvider`, exposes `GET /healthz` and imports the tool and resource modules, which registers them), 17 `fps-cv://` resources, and 16 tools split across data, query, semantic and summarize modules. `formats.py` lists the formats with their templates, `answers.py` holds what tools and resources both say. | `src/cv_forge/mcp/{server,app,resources,formats,answers}.py`, `tools/{data,query,semantic,summarize}.py` |
-| cli | The `cv-forge` console script: `render` (writes to `-o <dir>`, `-f pdf` compiles with `latexmk` in a scratch dir, `--release-tag` embeds a tag in HTML output only), `validate` (schema + cross-reference findings, exit 3 on any finding), `update-data` (citation counts and patent statuses from the public record, through `data/public_record.py` and `data/update.py`), `export-schemas` (`--check` exits 4 on drift), `fetch-snapshot` (downloads the three release-tracked files), `serve` (`--transport stdio\|http`, local MCP server), `control` (the control center). `--json` emits a machine-readable envelope, with a `sha256` per output where files are written. Each subcommand is a module with `add_to` (its options) and `run`; `main.py` only puts them together, and `output.py` holds how they speak and fail. | `src/cv_forge/cli/` |
-| typeset | Sets the two-page CV with `typst` or LaTeX: finds the largest type that fits two pages and returns the PDF, a picture of each page and a zip of the source. <!-- aac-override: new on-disk component, no .c4 model update / diagram regen run yet --> | `src/cv_forge/typeset/two_page.py` |
-| control | The control center, a local web app. `Board` holds every rule about an offer; `Store` keeps offers, versions and conversations in SQLite; `Press` makes the pages; `Turns` runs the agent; `Publishing` puts an approved CV on Wasmer. The agent sits behind `agent/port.py`, the browser behind `web/`. Installed only with the `control` extra. <!-- aac-override: new on-disk component, no .c4 model update / diagram regen run yet --> | `src/cv_forge/control/{board,store,tailored,catalogue,press,turns,publishing,links,view,launch}.py`, `control/agent/`, `control/web/` |
+| data-boundary | `CvDataSnapshot.parse()` (the one constructor that accepts raw bytes), the `LocalDir`/`ReleaseAssets`/`BakedSnapshot` origin sum type, `ReleaseManifest`/`AssetEntry`/`ArtifactUnavailable` (the `release.json` wire format, as Pydantic models), and `load_local_dir`. `CvDataProvider` is the one mutable holder of the current snapshot and of its `Pinned`/`Fresh`/`Stale` refresh state; it reads releases through the `ReleaseFetcher` protocol, which `GitHubReleaseFetcher` implements. `bootstrap.py` builds the provider from the environment for both drivers. | `src/cv_forge/data/{snapshot,release,local,provider,bootstrap}.py` |
+| render | Jinja2 renderers for markdown, LaTeX (moderncv), HTML (self-contained, interactive) and Typst (moderner-cv), plus the tailored LaTeX and Typst variants, and the per-section markdown split. `renderers.py` holds what callers use, `context.py` what every template is given, `environment.py` one Jinja environment for each format. The web page has modules of its own: `html_context.py` puts it together from `html_intro`, `html_overview`, `html_timeline`, `html_panels` and `html_text`. | `src/cv_forge/render/{renderers,context,environment,sections,contact}.py`, `src/cv_forge/render/html_*.py`, `src/cv_forge/render/templates/` |
+| mcp | The shared `MCPServer` instance (`mcp` 2.x), the ASGI app factory + lifespan (`app.py`, builds the app on a `CvDataProvider`, exposes `GET /healthz` and imports the tool and resource modules, which registers them), 17 `fps-cv://` addresses (12 resources and 5 templates), and 16 tools split across data, query, semantic and summarize modules. `formats.py` lists the formats with their templates, `answers.py` holds what tools and resources both say. | `src/cv_forge/mcp/{server,app,resources,formats,answers}.py`, `tools/{data,query,semantic,summarize}.py` |
+| cli | The `cv-forge` console script: `render` (writes to `-o <dir>`, `-f pdf` compiles with `latexmk` in a scratch dir, `--release-tag` embeds a tag in HTML output only), `validate` (schema + cross-reference findings, exit 3 on any finding), `update-data` (citation counts and patent statuses from the public record, through `data/public_record.py` and `data/update.py`), `export-schemas` (`--check` exits 4 on drift), `fetch-snapshot` (downloads the three release-tracked files), `serve` (`--transport stdio\|http`, local MCP server), `control` (the control center). `--json` emits a machine-readable envelope, with a `sha256` per output where files are written. Each subcommand is a module with `add_to` (its options) and `run`; `main.py` only puts them together, `command.py` holds what every command is made of, and `output.py` how they speak and fail. | `src/cv_forge/cli/` |
+| typeset | Sets the two-page CV with `typst` or LaTeX: finds the largest type that fits two pages and returns the PDF, a picture of each page and a zip of the source. | `src/cv_forge/typeset/two_page.py` |
+| control | The control center, a local web app. `Board` holds every rule about an offer; `Store` keeps offers, versions and conversations in SQLite; `Press` makes the pages; `Turns` runs the agent; `Publishing` puts an approved CV on Wasmer. The agent sits behind `agent/port.py`, the browser behind `web/`. Installed only with the `control` extra. | `src/cv_forge/control/{board,store,tailored,catalogue,press,turns,publishing,links,view,launch}.py`, `control/agent/`, `control/web/` |
 
 ### 3b. Capabilities
 
@@ -72,12 +72,12 @@ d2 docs/diagrams/architecture/rendered/components.d2 docs/diagrams/architecture/
 
 | Interface | Type | Provider | Consumer(s) | Contract |
 |-----------|------|----------|-------------|----------|
-| `fps-cv://*` | MCP resources | mcp | MCP clients | 17 URIs: rendered output (`pdf`, `md`, `md/sections{,/{name}}`, `latex`, `html`, `typst`), structured JSON (`resume`, `resume/entry/{id}`, `semantics`, `semantics/{entry_id}`, `taxonomy`), introspection (`schema/resume`, `schema/semantics`, `templates`, `templates/{format_id}`) and `links/{name}` |
+| `fps-cv://*` | MCP resources | mcp | MCP clients | 17 addresses: rendered output (`pdf`, `md`, `md/sections{,/{name}}`, `latex`, `html`, `typst`), structured JSON (`resume`, `resume/entry/{id}`, `semantics`, `semantics/{entry_id}`, `taxonomy`), introspection (`schema/resume`, `schema/semantics`, `templates`, `templates/{format_id}`) and `links/{name}` |
 | MCP tools | MCP tools | mcp | MCP clients | 16 tools: `get_cv`, `get_cv_sections`, `list_cv_sections`, `get_link`, `list_links`, `get_cv_pdf_link`, `get_google_scholar_link`, `get_tailored_cv`, `query_work`, `get_entry`, `list_entry_ids`, `query_by_topic`, `get_relationships`, `get_skill_profile`, `get_entry_context`, `summarize_cv` |
 | `ResumeStore` | Python API | data-store | render, mcp, cli | `ResumeStore(resume, semantics)` plus read-only query methods |
 | `render_*` | Python API | render | mcp, cli | `render_markdown`, `render_latex`, `render_html`, `render_typst`, `render_tailored_latex`, `render_tailored_typst`, `render_sections`, `get_section`, `section_names` — all take a store and return a string |
 | `CV_DATA_DIR` | Environment variable | data-boundary | deployment, tests | When set, pins `CvDataProvider` to a local directory (`refresh_state: pinned`, no release fetch); unset means fetch-from-release with a baked-snapshot fallback |
-| Plugin MCP declaration | JSON | cv plugin | Claude Code | `plugins/cv/.claude-plugin/plugin.json` declares `fps_cv_mcp` as a native HTTP endpoint; `plugins/cv/.claude-plugin/mcp-local.json` is the stdio dev override injected by `make install-claude-code` |
+| Plugin MCP declaration | JSON | cv plugin | Claude Code | `plugins/cv/.claude-plugin/plugin.json` declares `fps_cv_mcp` as a native HTTP endpoint |
 
 ## 5. Data Flow
 

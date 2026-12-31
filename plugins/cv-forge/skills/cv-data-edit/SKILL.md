@@ -39,9 +39,10 @@ step below.
 
 ## Resolving `cv-forge`
 
-Try, in order: (1) bare `cv-forge` on `PATH`; (2) `pixi run -C
-${user_config.cv_forge_path} cv-forge` when `cv_forge_path` is set. If
-neither resolves, **degrade explicitly** -- validate with
+Try, in order: (1) bare `cv-forge` on `PATH`; (2) `pixi run --manifest-path
+${user_config.cv_forge_path}/pyproject.toml cv-forge` when `cv_forge_path` is
+set -- it runs in that clone, so give every path in full. If neither
+resolves, **degrade explicitly** -- validate with
 `check-jsonschema --schemafile <cv_repo_path>/schemas/resume.schema.json
 <cv_repo_path>/cv-data/resume.yaml` (and the semantics schema the same way)
 and state to the user, in the display, that the render preview is skipped
@@ -71,11 +72,13 @@ because `cv-forge` could not be found -- never skip it silently.
   `YYYY-MM-DD` and is a different family -- don't reuse its shape elsewhere.
 - **Semantic overlay** (`cv-data/resume-semantics.yaml`): every `entry_id`,
   `source_id`/`target_id` (relationships), and topic-annotation `entry_id`
-  must name an id that exists in `resume.yaml`. This is **not** one of
-  `cv-forge validate`'s findings today -- it surfaces only as a load-time
-  warning log from `ResumeStore`. If you edit or remove an entry that the
-  overlay references, grep `cv-data/resume-semantics.yaml` for its id and
-  update or remove the reference yourself.
+  must name an id that exists in `resume.yaml`, and every topic one of the
+  taxonomy. `cv-forge validate` checks both (`xref.unknown_entry`,
+  `xref.unknown_topic`). If you rename or remove an entry, update or remove
+  the references to it as well.
+- **Two-page CV** (`cv-data/two-page.yaml`): it names what it prints by the
+  entry's id and the opening words of the sentence. Rewording a sentence it
+  names means changing that pick too; `cv-forge validate` says which.
 
 ## Workflow
 

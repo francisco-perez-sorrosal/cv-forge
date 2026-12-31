@@ -9,16 +9,21 @@ Developer: {
 PluginCv: {
   label: "cv plugin"
 }
-Server: {
-  label: "cv_mcp_server"
+Forge: {
+  label: "cv_forge"
+}
+Releases: {
+  label: "cv GitHub Releases"
+  shape: cylinder
 }
 CvData: {
   label: "cv-data/"
   shape: cylinder
 }
 
-Client -> Server: "tools/list, tools/call, resources/read"
-Developer -> Server: "renders locally"
+Client -> Forge: "calls"
+Developer -> Forge: "runs"
 Client -> PluginCv: "installs"
-PluginCv -> Server: "declares the deployed endpoint"
-Server -> CvData: "reads at import time"
+PluginCv -> Forge: "points to"
+Forge -> Releases: "fetches, every 15 minutes"
+Forge -> CvData: "reads"

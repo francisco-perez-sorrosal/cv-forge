@@ -28,9 +28,9 @@ same error shape `cv-data-edit` uses for `cv_repo_path`.
 
 - **No argument** -- publish a new release: propose today's CalVer tag,
   confirm, push it, and let the tag push trigger `publish.yml`.
-- **`[tag]` argument** -- re-render an existing release with no data change
-  (`SYSTEMS_PLAN.md § Cross-Repo Contract §4`): `gh workflow run publish.yml
-  --repo francisco-perez-sorrosal/cv -f tag=<tag>`. Skip the tag proposal and
+- **`[tag]` argument** -- re-render an existing release with no data change:
+  `gh workflow run publish.yml --repo francisco-perez-sorrosal/cv
+  -f tag=<tag>`. Skip the tag proposal and
   push; go straight to steps 4-7 below against that tag. This is the path
   for "the render broke, ship it again" -- it never creates a new tag.
 
@@ -70,7 +70,7 @@ same error shape `cv-data-edit` uses for `cv_repo_path`.
 6. **Verify** -- exact commands and what "9/9 assets" means:
    [references/publish-verification.md](references/publish-verification.md).
 7. **Report** -- the display shape below, always including the MCP
-   staleness line (REQ-10's up-to-15-minute refresh window) so "I
+   staleness line (it looks for a new release every 15 minutes) so "I
    published" is never mistaken for "the server updated instantly".
 
 Display shape (adapt values, keep the structure):
@@ -90,7 +90,7 @@ Display shape (adapt values, keep the structure):
     resume.yaml 61.2 kB ✓   resume-semantics.yaml 14.8 kB ✓   …CV.pdf 198.4 kB ✓
     .tex ✓  .typ ✓  .md ✓  .html ✓  _2pages.pdf ✓   release.json 1.1 kB —
   Site   GET https://fps-cv.wasmer.app/  200 · tag 2026.09.13 in page   ✓
-  MCP    serving 2026.09.12 — picks this up within 15 min (REQ-10), no action needed
+  MCP    serving 2026.09.12 — picks this up within 15 min, no action needed
 ```
 
 ## Failure reporting
