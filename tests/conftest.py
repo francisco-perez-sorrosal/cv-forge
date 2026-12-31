@@ -24,26 +24,6 @@ from tests.support import minimal_data
 from tests.support.html_page import Page, parse_page
 from tests.support.html_page_data import with_outcomes, with_thesis_supervision
 
-
-def _resolve_data_dir() -> Path | None:
-    """Locate the real `cv` data checkout, if any.
-
-    `$CV_DATA_DIR` wins when set (matches the CLI/server resolution
-    convention). Otherwise fall back to a sibling `cv-data/` directory in
-    this checkout -- a transition-period convenience only, removed once the
-    data repo is fully split out. Returns `None` when neither is available,
-    so real-data tests can skip explicitly instead of erroring.
-    """
-    env = os.environ.get("CV_DATA_DIR")
-    if env:
-        return Path(env)
-    sibling = Path(__file__).parent.parent / "cv-data"
-    return sibling if sibling.is_dir() else None
-
-
-DATA_DIR = _resolve_data_dir()
-
-
 # The browser suite needs a Chromium download, so a run of `tests/` leaves it
 # out. Naming the directory, or a file in it, on the command line runs it:
 # pytest never ignores a path it was asked for.
@@ -139,10 +119,8 @@ def page(showcase_store) -> Page:
 
 @pytest.fixture(scope="session")
 def real_store() -> ResumeStore:
-    if DATA_DIR is None:
-        pytest.skip(
-            "no real cv-data checkout found and $CV_DATA_DIR is unset -- "
-            "set CV_DATA_DIR to a cv-data directory to run real-data tests"
-        )
-    snapshot = load_local_dir(DATA_DIR)
+    data_dir = os.environ.get("CV_DATA_DIR")
+    if not data_dir:
+        pytest.skip("real data: set CV_DATA_DIR to the cv-data directory of `cv`")
+    snapshot = load_local_dir(Path(data_dir))
     return ResumeStore(snapshot.resume, snapshot.semantics)

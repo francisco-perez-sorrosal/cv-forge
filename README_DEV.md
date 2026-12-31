@@ -7,13 +7,13 @@
 - Python 3.13
 - pixi (package and environment manager)
 - For PDF compilation: `latexmk` (macOS: `brew install latexmk`)
-- For deployment: `wasmer` CLI (>=7) and `anybuild` (>=0.28.4)
+- For deployment: `wasmer` CLI (>=7) and `anybuild`, in the version `deploy-mcp.yml` pins
 
 ### Installation
 
 ```bash
 pixi install                          # install dependencies and set up environment
-pixi run -e dev python -m pytest      # verify test suite runs (expects CV_DATA_DIR set or cv-data/ sibling dir)
+pixi run -e dev python -m pytest      # the whole suite; the tests on real data run when CV_DATA_DIR names a cv-data directory
 ```
 
 ## Repository Layout
@@ -62,7 +62,7 @@ pixi run cv-forge render -f all --data-dir ../cv/cv-data
 pixi run cv-forge render -f md --data-dir ../cv/cv-data -o - | less
 
 # Render with JSON summary (includes sha256 per output)
-pixi run cv-forge render -f all --json
+pixi run cv-forge render -f all --data-dir ../cv/cv-data --json
 ```
 
 **Exit codes:** 0 = success, 1 = a failure while rendering, 2 = wrong arguments or no data directory, 3 = the data is not valid, 5 = `latexmk` or `typst` is not installed
@@ -176,7 +176,7 @@ Nothing else needs this environment: the server, the renderers and the publish j
 
 ### Environment Variables
 
-- **`CV_DATA_DIR`** — Path to a local `cv-data` directory. If set, the server loads from disk instead of fetching from GitHub Releases.
+- **`CV_DATA_DIR`** — Path to a local `cv-data` directory. If set, the server serves it and fetches nothing.
 - **`WASMER_TOKEN`** — Secret for Wasmer Edge deployments (only needed for `scripts/deploy.sh` or `deploy-mcp.yml`).
 
 ### Startup Behavior
@@ -214,7 +214,7 @@ pixi run -e dev python -m pytest tests/cli/         # CLI tests only
 CV_DATA_DIR= pixi run -e dev python -m pytest       # unset CV_DATA_DIR; integration tests auto-skip
 ```
 
-Integration tests require the `cv-data/` directory at the project root (or at `CV_DATA_DIR`); they gracefully skip if it's absent.
+Integration tests read the real data, from the directory `CV_DATA_DIR` names. Without it they are skipped.
 
 #### Browser tests
 
@@ -241,7 +241,7 @@ Chromium is missing, the run stops with the install command.
 
 Two paths to deploy the MCP server to Wasmer Edge:
 
-1. **Automated (GitHub Actions):** `.github/workflows/deploy-mcp.yml` runs on `v*` tags. Requires `WASMER_TOKEN` secret in this repo.
+1. **Automated (GitHub Actions):** `.github/workflows/deploy-mcp.yml` runs on `vX.Y.Z` tags. Requires `WASMER_TOKEN` secret in this repo.
 2. **Manual (workstation):** `scripts/deploy.sh` stages files, runs `anybuild`, and uploads to Wasmer.
 
 ### Using `scripts/deploy.sh`
@@ -274,8 +274,7 @@ scripts/deploy.sh fps-cv-mcp
 - `fps-cv-mcp` — MCP server (Python, WASIX runtime)
 - `fps-cv` — Static HTML CV site (served alongside the MCP app)
 
-**Environment variables (in Wasmer dashboard or via `wasmer app secrets`):**
-- `WASMER_TOKEN` — Required for CI deployments
+The server's environment variables are set in `app.yaml`. None is a secret.
 
 **Dependency ceilings (pinned in `pyproject.toml`):**
 - `pydantic>=2.12,<2.13.5` — WASIX index caps at `2.13.4`
@@ -349,7 +348,7 @@ The check rejects ASGI requests whose `Host` or `Origin` header does not match a
 Returns 200 only when a validated snapshot is loaded. The JSON body includes:
 - `status: "ok"` — snapshot loaded and valid
 - `origin.kind` — `"baked"` (startup), `"release"` (fetched from GitHub), or `"local_dir"` (from `CV_DATA_DIR`)
-- `last_error` — empty string if healthy; error message if refresh failed
+- `last_error` — why the last refresh failed; only there when `refresh_state` is `stale`
 - `consecutive_failures` — count of consecutive failed refresh attempts
 - `cv_forge_version` — the version of the running code, `__version__` of the package
 
@@ -422,7 +421,7 @@ To update a vendored library or font:
 Use the `-e dev` flag to ensure `pytest` and other dev tools resolve correctly:
 
 ```bash
-pixi run -e dev python -m pytest tests/cli/test_render.py::TestRender::test_render_pdf -v
+pixi run -e dev python -m pytest tests/cli/test_render.py::TestReleaseTag -v
 ```
 
 ### Lint, Format and Types
@@ -443,7 +442,7 @@ pixi run -e dev ruff format .
 - The `-e dev` flag scopes `pytest` to the pixi dev environment. Use `pixi run -e dev python -m pytest`, not bare `pytest`.
 
 **`CV_DATA_DIR` unset and no `cv-data/` directory found:**
-- Integration tests gracefully skip when the CV data is unavailable. Set `CV_DATA_DIR` to a path, or clone the `cv` repository as a sibling directory.
+- Integration tests gracefully skip when the CV data is unavailable. Set `CV_DATA_DIR` to the `cv-data/` of a clone of the `cv` repository.
 
 **Wasmer deployment fails with WASIX ceiling exceeded:**
 - Check `scripts/check_wasix_ceilings.py` output. Pydantic, cryptography, or cffi may need a downgrade. See `FEEDBACK.md` for known issues.

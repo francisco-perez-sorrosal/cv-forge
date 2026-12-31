@@ -70,12 +70,12 @@ Version is the single source of truth in `pyproject.toml`; `release.sh` propagat
 
 ## Data Layer and MCP Server
 
-**Data flow:** The MCP server loads CV data from GitHub Release assets (baked snapshot at startup, refreshed every 15 minutes). Override via `CV_DATA_DIR` environment variable to load from a local directory instead (useful for local development). When both a release snapshot and a local directory are available, the release snapshot takes precedence.
+**Data flow:** The MCP server loads CV data from GitHub Release assets (baked snapshot at startup, refreshed every 15 minutes). With `CV_DATA_DIR` set it serves that local directory instead and fetches nothing.
 
 **Public record:** `cv-forge update-data` edits single values of the YAML text in place (`data/update.py`) from what two public pages say (`data/public_record.py`). A paper is matched by its exact published title, ignoring case and punctuation; a patent is read at its own `url`, its Google Patents page. A sentence in the data that states a count writes `{citations:<publication id>}`; `CvDataSnapshot.parse` puts the number in, so counts are stored once. Scholar is not used for patent status because it lags grants by months. Scholar often refuses programs with HTTP 429: never disguise the client to get past it, pass a page saved from a browser with `--scholar-page`.
 
 **Environment variables** (all optional):
-- `CV_DATA_DIR` — Path to a local cv-data directory (defaults to sibling `cv-data/` directory at startup if present).
+- `CV_DATA_DIR` — Path to a local cv-data directory. Without it, the server starts from `baked/`, or from a `cv-data/` in the root of this repository, and then follows the releases.
 - `WASMER_TOKEN` — Secret for Wasmer Edge deployments. Only needed for `scripts/deploy.sh` or GitHub Actions `deploy-mcp.yml`.
 
 **Health check endpoint:** The server exposes `GET /healthz` returning 200 only when a validated snapshot is loaded, with a JSON body carrying `origin`, `release_tag`, `loaded_at`, `refresh_state`, `consecutive_failures`. Essential for deployment verification.
@@ -106,7 +106,7 @@ Two repositories, one data-publishing boundary:
 **`cv-forge` repository (machinery):**
 - GitHub Release assets (9 total): `FranciscoPerezSorrosal_CV.{pdf,tex,typ,md,html}`, `FranciscoPerezSorrosal_CV_2pages.pdf`, `resume.yaml`, `resume-semantics.yaml`, `release.json`
 - Reusable workflow at `.github/workflows/publish.yml` — implements the render, compile, upload, deploy pipeline
-- Deployment via `.github/workflows/deploy-mcp.yml` on `v*` tags
+- Deployment via `.github/workflows/deploy-mcp.yml` on `vX.Y.Z` tags
 - Wasmer Edge apps: `fps-cv-mcp` (MCP server), `fps-cv` (static HTML site)
 
 No credential crosses the boundary in either direction. Both repos consume pinned artifact references; schema drift is detected, not prevented.
