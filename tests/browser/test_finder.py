@@ -166,15 +166,36 @@ class TestChoosing:
 
     def test_one_who_went_through_all_is_told_so(self, looked):
         button(looked, "Any time").click()
-        rows = looked.locator("details:not([open])").or_(looked.locator("a.find"))
-        dismiss = button(looked, "Not for me")
-        dismiss.click()
-        expect(rows.first).to_be_visible()
-        dismiss.click()
-        dismiss.click()
-        dismiss.click()
+        rows = looked.locator("a.find")
+        expect(rows).to_have_count(4)
+        for title in rows.locator(".name").all_inner_texts():
+            expect(chosen(looked).get_by_role("heading", name=title)).to_be_visible()
+            button(looked, "Not for me").click()
         expect(looked.get_by_text("You went through every offer")).to_be_visible()
         expect(chosen(looked).get_by_role("heading")).to_have_count(0)
+
+    def test_a_second_click_before_the_next_offer_comes_decides_nothing(self, looked):
+        first, second, third = (
+            looked.locator("a.find .name").nth(place).inner_text() for place in range(3)
+        )
+        line(looked, first).click()
+        expect(chosen(looked).get_by_role("heading", name=first)).to_be_visible()
+        button(looked, "Not for me").click()
+        expect(looked.get_by_text("Not for you: 1")).to_be_visible()
+        expect(chosen(looked).get_by_role("heading", name=second)).to_be_visible()
+        address = line(looked, third).get_attribute("href").removeprefix("#find/")
+        held = []
+        looked.route(f"**/api/finds/{address}", held.append)
+        button(looked, "Not for me").click()
+        expect(looked.get_by_text("Not for you: 2")).to_be_visible()
+
+        button(looked, "Not for me").click()
+
+        expect(line(looked, third)).to_have_attribute("aria-current", "true")
+        for answer in held:
+            answer.continue_()
+        expect(chosen(looked).get_by_role("heading", name=third)).to_be_visible()
+        expect(looked.get_by_text("Not for you: 2")).to_be_visible()
 
     def test_the_list_goes_on_with_the_next_one(self, matched):
         matched.go_back()

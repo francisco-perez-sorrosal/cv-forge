@@ -319,9 +319,13 @@ export function createFinder(ask) {
   const stillIn = (rows, standing) => rows.filter(({ id }) => (decided.get(id) ?? standing) === standing);
 
   async function put(offer, standing) {
+    // It stays in view until the next one comes, and a second click finds it there.
+    if (offer.isPut) return;
+    offer.isPut = true;
     const next = after(offer.id);
     const inList = list.contains(document.activeElement);
-    if (!(await findCommand(offer.id, 'put', { standing }))) return;
+    offer.isPut = await findCommand(offer.id, 'put', { standing });
+    if (!offer.isPut) return;
     decided.set(offer.id, standing);
     last = { id: offer.id, title: offer.title, standing: offer.standing };
     drawUndo(standing === 'kept' ? 'Among your offers' : 'Put away');
