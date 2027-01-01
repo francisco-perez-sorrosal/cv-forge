@@ -1,6 +1,6 @@
 /* One offer at one step: two panes, each with its own scroll. */
 @media (min-width: 1001px) {
-  body:is([data-sheet="offer"], [data-sheet="find"]) { height: 100dvh; }
+  body:is([data-sheet="offer"], [data-sheet="find"], [data-sheet="gaps"]) { height: 100dvh; }
 }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 28px; border-bottom: 1px solid var(--hair); background: var(--ground); }
 .tabs { display: flex; }

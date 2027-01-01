@@ -3,6 +3,7 @@
 import { findCommand, finderCommand } from './api.js';
 import { HALTED } from './chat.js';
 import { button, h, refresh } from './dom.js';
+import { beyond } from './gap.js';
 import { addressOf } from './line.js';
 import { matchPlan } from './match.js';
 import { posting } from './posting.js';
@@ -19,16 +20,20 @@ export function createWeighing() {
   const offer = h('section.scroll.theirs', { 'aria-label': 'The offer', tabindex: 0 }, head, text);
   const match = h('section.scroll', { id: 'sheet', 'aria-label': 'The match', tabindex: 0 });
   let shown;
+  let known;
+  let words;
   return {
     element: h('div.panes', {}, offer, match),
     close() {},
-    show(view) {
-      if (view === shown) return;
-      shown = view;
-      const words = posting(view.text, view.asks);
-      refresh(head, decision(view), facts(view));
-      refresh(text, h('h2', {}, 'The offer in full'), words.element);
-      refresh(match, matching(view, words.point));
+    show(view, gaps) {
+      if (view === shown && gaps === known) return;
+      if (view !== shown) {
+        words = posting(view.text, view.asks);
+        refresh(head, decision(view), facts(view));
+        refresh(text, h('h2', {}, 'The offer in full'), words.element);
+      }
+      [shown, known] = [view, gaps];
+      refresh(match, matching(view, gaps, words.point));
     },
   };
 }
@@ -83,9 +88,13 @@ function facts({ pay, places }) {
   );
 }
 
-function matching(view, point) {
+function matching(view, gaps, point) {
   const { reading: now } = view;
-  const drawn = () => matchPlan(view.id, view.asks, view.works, { chose: (ask) => point(ask?.quote) });
+  const drawn = () =>
+    matchPlan(view.id, view.asks, view.works, {
+      chose: (ask) => point(ask?.quote),
+      beyond: (ask) => beyond(gaps, view.id, ask),
+    });
   if (now?.trouble) {
     const why = (HALTED[now.trouble.why] ?? HALTED.failed)(now.trouble.detail);
     // The match from before still holds when a second reading fails.

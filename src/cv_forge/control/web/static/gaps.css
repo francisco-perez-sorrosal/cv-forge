@@ -1,0 +1,32 @@
+/* The gaps of all the matched offers. The list and the detail are the finder's. */
+.coming-back { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 22px; padding: 12px 16px; border-bottom: 1px solid var(--hair); }
+.coming-back ul { display: flex; flex: 1; flex-wrap: wrap; gap: 6px 22px; }
+.coming-back li a { font-weight: 620; }
+.coming-back > a { font-size: 14px; }
+p.coming-back { justify-content: space-between; color: var(--soft); }
+.shelf > header > .acts:empty { display: none; }
+
+.askers { display: grid; gap: 16px; margin-top: 10px; }
+.askers > li { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.askers .colhead > a { font-weight: 620; }
+.askers .ev { display: grid; gap: 4px; }
+.askers .ev > div { display: flex; align-items: center; gap: 12px; }
+.gain { flex: none; font: var(--mono); font-size: 13px; letter-spacing: 0; color: var(--soft); }
+.gain .cap { margin-right: 4px; }
+.gain b { font-weight: 500; font-size: 16px; color: var(--ink); }
+.near ul { margin-top: 10px; }
+.asked { display: grid; gap: 18px; }
+.detail.none > :is(.decision, .asked) { display: none; }
+/* A name may be one long word. */
+:is(.coming-back a, .shelf .find .name, .detail h2) { overflow-wrap: anywhere; }
+
+.telling { display: grid; gap: 10px; max-width: 70ch; }
+.detail blockquote { max-width: 70ch; margin: 0; padding-left: 11px; border-left: 2px solid var(--accent); white-space: pre-line; }
+.next { display: grid; gap: 10px; counter-reset: next; }
+.next li { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-left: 20px; counter-increment: next; }
+.next li::before { content: counter(next); position: absolute; left: 0; top: 4px; font: var(--mono); color: var(--soft); }
+
+@media (max-width: 1000px) {
+  .coming-back { padding-inline: 14px; }
+  .coming-back ul { flex: 1 1 100%; flex-direction: column; }
+}

@@ -37,7 +37,7 @@ export function createDesk(offer, data) {
   const sheet = h('div.scroll', { id: 'sheet', tabindex: 0 });
   const element = h('div.panes', {}, chat.element, h('section.paper', { 'aria-label': 'This step' }, bar, sheet));
   let shown;
-  let drawn;
+  let drawn = [];
 
   function arrow(event) {
     if (!['ArrowRight', 'ArrowLeft'].includes(event.key)) return;
@@ -66,18 +66,19 @@ export function createDesk(offer, data) {
   return {
     element,
     close: chat.close,
-    show(view, turn, step, part) {
+    show(view, turn, step, part, gaps) {
       const tab = step === 'tailor' ? (part in TABS ? part : 'pages') : step;
       chat.show(view, turn);
-      if (shown === tab && drawn === view) return;
+      const needed = [view, tab === 'match' && gaps];
+      if (shown === tab && needed.every((part, i) => part === drawn[i])) return;
       drawBar(view, tab);
-      refresh(sheet, DRAW[tab](view, data, chat));
+      refresh(sheet, DRAW[tab](view, data, chat, gaps));
       if (shown !== tab) {
         sheet.scrollTop = 0;
         // Under the conversation nobody sees the step change.
         if (!BESIDE_EACH_OTHER.matches && (shown || step !== 'tailor')) sheet.parentElement.scrollIntoView();
       }
-      [shown, drawn] = [tab, view];
+      [shown, drawn] = [tab, needed];
     },
   };
 }

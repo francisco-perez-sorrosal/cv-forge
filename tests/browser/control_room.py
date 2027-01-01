@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import socket
 import threading
 from collections.abc import Callable, Iterator
@@ -14,11 +15,12 @@ from pathlib import Path
 import uvicorn
 
 from cv_forge.control.agent.port import Ending, Event, Order, Using, Writing, Wrote
-from cv_forge.control.agent.prompt import READ_THE_OFFER
+from cv_forge.control.agent.prompt import READ_IT_AGAIN, READ_THE_OFFER
 from cv_forge.control.conversation import Halt
 from cv_forge.control.finder.find import Search
 from cv_forge.control.finder.sources import Source
 from cv_forge.control.launch import ControlServer, assemble
+from cv_forge.control.offer import Coverage
 from cv_forge.control.web.app import create_app
 from tests.support.control_center import (
     COBOL,
@@ -33,6 +35,8 @@ KEY = "browser-key"
 NEW_WORDS = "Builds rankers and tools."
 QUESTION = "Which of these decide the job?"
 NAMES = {"company": "Acme", "title": "Engineer", "place": "Madrid"}
+# One long word, with what means something in an address.
+AND_MORE = "/Terraform/CloudFormation/Kubernetes"
 DRAFTED = "It now leads with **rankers**.\n\n- Cobol stays open."
 
 
@@ -81,10 +85,19 @@ class ObligingAgent:
             assert not reply.is_refusal, reply.text
 
         asks = [r.model_dump(mode="json") for r in (PYTHON, COBOL)]
-        if list(tools) == ["read_offer"]:
+        if "sort_gaps" in tools:
+            await use("sort_gaps", topics=grouped(order.message))
+        elif list(tools) == ["read_offer"]:
             # Its board names an offer. One the person brought has to be named.
             is_named = "title" not in tools["read_offer"].arguments.model_fields
             await use("read_offer", requirements=asks, **{} if is_named else NAMES)
+        elif READ_IT_AGAIN in order.message:
+            shown = COBOL.model_copy(
+                update={"coverage": Coverage.YES, "evidence": ("work-b",)}
+            )
+            now = [PYTHON.model_dump(mode="json"), shown.model_dump(mode="json")]
+            await use("read_offer", requirements=now, **NAMES)
+            hear(Wrote("It answers Cobol now."))
         elif READ_THE_OFFER in order.message:
             await use("read_offer", requirements=asks, **NAMES)
             hear(Wrote(QUESTION))
@@ -106,6 +119,14 @@ class ObligingAgent:
             await use("propose_hand_over", way="files")
             hear(Wrote("It is ready."))
         return Ending("s")
+
+
+def grouped(message: str) -> list[dict]:
+    """The numbered gaps of *message*, under a name that no offer uses."""
+    numbers: dict[str, list[int]] = {}
+    for number, area in re.findall(r"^(\d+)\. (.+?): ", message, re.MULTILINE):
+        numbers.setdefault(area + AND_MORE, []).append(int(number))
+    return [{"name": name, "gaps": own} for name, own in numbers.items()]
 
 
 @contextmanager

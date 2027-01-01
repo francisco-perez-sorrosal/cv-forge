@@ -60,7 +60,8 @@ const tally = (counts) =>
     .join(' · ');
 
 // `more` is what the sheet around it adds: { chose(ask) }, and on the desk
-// { first, note(ask), acts(ask), of(source, ask) }.
+// { first, note(ask), acts(ask), of(source, ask) }. `beyond(ask)` tells what the
+// other offers say of a gap.
 export function matchPlan(id, asks, unsorted, more = {}) {
   const works = opposite(unsorted);
   const linked = asks.map((ask) => [...new Set(ask.evidence.map((e) => e.work).filter(Boolean))]);
@@ -282,10 +283,11 @@ function aboutAsk(ask, works, more, close) {
           : h(
               'p.soft.small',
               {},
-              'Nothing about this, and it will not be made up. If you have done it, add it to your CV data first.',
+              'Nothing about this, and it will not be made up.',
             ),
       ),
     ),
+    more.beyond?.(ask),
     more.acts && h('div.acts', {}, more.acts(ask)),
   ];
 }

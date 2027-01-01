@@ -1,12 +1,13 @@
 // What the offer asks for, against what the CV shows, and what to do about it.
 import { command } from './api.js';
 import { announce, button, count, h } from './dom.js';
+import { beyond } from './gap.js';
 import { matchPlan } from './match.js';
 import { posting } from './posting.js';
 
 const MOST_DECISIVE = 3;
 
-export function offerSheet(view, data, chat) {
+export function offerSheet(view, data, chat, gaps) {
   const asks = view.requirements;
   const waiting = asks.filter((ask) => ask.needs_you).length;
   return [
@@ -16,6 +17,7 @@ export function offerSheet(view, data, chat) {
         first: asks.findIndex((ask) => ask.needs_you),
         note,
         acts: (ask) => acts(ask, view),
+        beyond: (ask) => beyond(gaps, view.id, ask),
         of: (source, ask) => evidence(source, view, chat, asks.indexOf(ask)),
       }),
     h(

@@ -1,20 +1,23 @@
 // Start the page, follow the address, and draw what the server says is so.
 //
-// There are three sheets: `#offers`, every offer under its step; `#find`, what
-// there is to choose from; and `#offer/<id>/<step>`, one offer at one step.
+// There are four sheets: `#offers`, every offer under its step; `#find`, what
+// there is to choose from; `#offer/<id>/<step>`, one offer at one step; and
+// `#gaps/<topic>`, what the matched offers ask for and the CV does not show.
 import { catalogue, follow } from './api.js';
 import { $, h, outside, posted, refresh } from './dom.js';
 import { createDesk } from './desk.js';
 import { createFinder, findingQuery } from './find.js';
 import { closeDrawer } from './drawer.js';
+import { createGaps } from './gaps.js';
 import { STEPS, addressOf, lineOf, lineOfAll } from './line.js';
 import { dial } from './match.js';
 import { wall } from './wall.js';
 import { createWeighing } from './weigh.js';
 
-const SHEETS = ['offers', 'find', 'offer'];
+const SHEETS = ['offers', 'find', 'offer', 'gaps'];
+const CREATE = { find: () => createFinder(listen), gaps: createGaps };
 const DESK_STEPS = ['match', 'tailor', 'send'];
-const NOTHING = { pipeline: null, desk: null, find: null, turn: null, finds: null, search: null };
+const NOTHING = { gaps: null, pipeline: null, desk: null, find: null, turn: null, finds: null, search: null };
 const now = { ...NOTHING };
 let data;
 // The sheet in view, when it is one that lives on while news comes in.
@@ -35,13 +38,13 @@ function draw() {
   const [name, id, step, part] = address();
   if (placeOf(name, id) !== place) return;
   if (name === 'offer') drawOffer(step, part);
-  else if (now.pipeline) name === 'find' ? drawFind(id) : drawWall();
+  else if (now.pipeline) ({ find: drawFind, gaps: drawGaps, offers: drawWall })[name](id);
 }
 
 function drawWall() {
   titled('Your offers');
   refresh($('#top'), lineOfAll(now.pipeline));
-  refresh($('#main'), wall(now.pipeline));
+  refresh($('#main'), wall(now.pipeline, now.gaps));
   if (aim) {
     const column = $(`#at-${CSS.escape(aim)}`);
     column?.focus();
@@ -54,6 +57,12 @@ function drawFind(id) {
   titled('Find offers');
   refresh($('#top'), lineOfAll(now.pipeline, 'find'));
   sheet.show(now.finds, now.search, id, now.pipeline.steps.find.length);
+}
+
+function drawGaps(id) {
+  titled('Gaps');
+  refresh($('#top'), lineOfAll(now.pipeline));
+  sheet.show(now.gaps, now.pipeline, id);
 }
 
 function drawOffer(asked, part) {
@@ -72,8 +81,8 @@ function drawOffer(asked, part) {
   const name = [view.title, view.company].filter(Boolean).join(', ');
   titled(`${name} · ${STEPS[step]}`);
   refresh($('#top'), heading(view, name), lineOf(view, step));
-  if (now.desk) sheet.show(view, now.turn, step, part);
-  else sheet.show(view);
+  if (now.desk) sheet.show(view, now.turn, step, part, now.gaps);
+  else sheet.show(view, now.gaps);
 }
 
 const heading = (view, name) =>
@@ -103,15 +112,15 @@ const placeOf = (name, id) => (name === 'offer' ? `offer/${id}` : name);
 
 function turnTo() {
   const [name, id] = address();
-  // The list chooses an offer by itself, which is no reason to close what is over it.
-  if (name !== 'find' || place !== 'find') closeDrawer();
+  // A list chooses by itself what is shown beside it: no reason to close a drawer.
+  if (!(name in CREATE) || name !== place) closeDrawer();
   if (name === 'offers') aim = id;
   if (placeOf(name, id) !== place) {
     const isFirst = place === undefined;
     sheet?.close();
     Object.assign(now, NOTHING);
     place = placeOf(name, id);
-    sheet = name === 'find' ? createFinder(listen) : null;
+    sheet = CREATE[name]?.();
     document.body.dataset.sheet = name;
     $('#main').replaceChildren(sheet?.element ?? h('p.loading', {}, 'One moment…'));
     // What was pressed to get here is gone: go on from the new sheet.
@@ -125,7 +134,7 @@ function turnTo() {
 // Follow what the sheet in view needs, unless that is followed already.
 function listen() {
   const [name, id] = address();
-  const query = { offer: `offer=${encodeURIComponent(id)}`, find: findingQuery(), offers: '' }[name];
+  const query = { offer: `offer=${encodeURIComponent(id)}`, find: findingQuery(), gaps: 'sheet=gaps', offers: '' }[name];
   if (query === following) return;
   following = query;
   follow(query, hear);

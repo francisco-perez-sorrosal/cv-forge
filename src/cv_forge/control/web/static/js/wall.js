@@ -2,11 +2,12 @@
 import { command, findCommand, finderCommand } from './api.js';
 import { openAdding } from './add.js';
 import { announce, button, count, day, h, outside, posted } from './dom.js';
+import { comingBack } from './gap.js';
 import { addressOf, sheetOf } from './line.js';
 import { dial, strip } from './match.js';
 
 // The server refuses to have more read at once.
-const MOST_AT_A_TIME = 10;
+export const MOST_AT_A_TIME = 10;
 const go = (hash) => {
   location.hash = hash;
 };
@@ -23,12 +24,13 @@ const COLUMNS = {
   applied: ['Wait for an answer', 'What you applied to, with the CV they got.'],
 };
 
-export function wall({ steps, away, shelf, reading }) {
+export function wall({ steps, away, shelf, reading }, gaps) {
   const isNew = Object.values(steps).every((offers) => !offers.length);
   return h(
     'div.wall',
     {},
     h('h1.unseen', {}, 'Your offers'),
+    comingBack(gaps),
     h(
       'div.columns',
       {},

@@ -27,6 +27,8 @@ export const finderCommand = (what, details = {}) => post('/api/finds', { do: wh
 export const findCommand = (id, what, details = {}) =>
   post(`/api/finds/${encodeURIComponent(id)}`, { do: what, ...details });
 
+export const gapCommand = (what, details = {}) => post('/api/gaps', { do: what, ...details });
+
 // One offer that was found, in full; null when it is gone.
 export async function findOffer(id) {
   const answer = await fetch(`/api/finds/${encodeURIComponent(id)}`);
@@ -56,7 +58,7 @@ document.addEventListener('visibilitychange', () => {
 function open(query, hear) {
   stream?.close();
   stream = new EventSource(`/api/events?${query}`);
-  for (const part of ['pipeline', 'desk', 'find', 'turn', 'search', 'finds']) {
+  for (const part of ['gaps', 'pipeline', 'desk', 'find', 'turn', 'search', 'finds']) {
     stream.addEventListener(part, (event) => hear(part, JSON.parse(event.data)));
   }
   stream.onopen = () => document.body.classList.remove('cut-off');
