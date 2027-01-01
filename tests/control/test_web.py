@@ -10,13 +10,16 @@ from urllib.parse import quote
 import httpx2
 import pytest
 
+from cv_forge.control.agent.prompt import READ_IT_AGAIN
 from cv_forge.control.conversation import Author
+from cv_forge.control.finder.find import Standing
 from cv_forge.control.finder.view import Wanted
+from cv_forge.control.gaps.topic import Plan
 from cv_forge.control.tailored import Edit
 from cv_forge.control.web.app import create_app
 from cv_forge.control.web.guard import COOKIE, key_in
-from tests.support.control_center import OFFER
-from tests.support.finding import look
+from tests.support.control_center import COBOL, OFFER
+from tests.support.finding import ONE, look
 from tests.support.job_boards import TEXT, ashby, ashby_job
 
 pytestmark = pytest.mark.anyio
@@ -196,10 +199,11 @@ class TestTheFinder:
     async def test_the_shelf_is_sent_only_to_who_looks_at_it(self, web, found):
         stream = web._stream(None, Wanted())
         async with asyncio.timeout(5):
-            sent = [await anext(stream) for _ in range(3)]
+            sent = [await anext(stream) for _ in range(4)]
         await stream.aclose()
-        assert [event["event"] for event in sent] == ["pipeline", "search", "finds"]
-        assert json.loads(sent[2]["data"])["found_in_all"] == 1
+        named = [event["event"] for event in sent]
+        assert named == ["gaps", "pipeline", "search", "finds"]
+        assert json.loads(sent[3]["data"])["found_in_all"] == 1
 
     async def test_a_part_of_the_shelf_that_makes_no_sense(self, browser):
         answer = await browser.get("/api/events", params={"sheet": "find", "most": "x"})
@@ -211,12 +215,59 @@ class TestTheFinder:
         center.turns.read_offer = lambda desk: None
         stream = web._stream(FOUND)
         async with asyncio.timeout(5):
-            sent = [await anext(stream) for _ in range(2)]
-            assert [event["event"] for event in sent] == ["pipeline", "find"]
+            sent = [await anext(stream) for _ in range(3)]
+            assert [event["event"] for event in sent] == ["gaps", "pipeline", "find"]
             desk = center.finder.take(FOUND)
             sent = [await anext(stream) for _ in range(2)]
         await stream.aclose()
         assert json.loads(sent[1]["data"])["desk"] == desk
+
+
+class TestTheGaps:
+    @pytest.fixture
+    async def matched(self, finder):
+        await look(finder)
+        finder.shelf.put(ONE, Standing.KEPT)
+        finder.shelf.record(ONE, (COBOL,))
+
+    async def test_an_answer_is_kept_and_taken_back(self, browser, center, matched):
+        body = {"do": "answer", "topic": "cobol", "answer": {"plan": "learn"}}
+        assert (await browser.post("/api/gaps", json=body)).status_code == 200
+        assert center.gaps.topic("Cobol").answer.plan is Plan.LEARN
+        body["answer"] = None
+        assert (await browser.post("/api/gaps", json=body)).status_code == 200
+        assert center.gaps.topic("Cobol").answer is None
+
+    async def test_an_offer_is_read_again_where_it_stands(
+        self, browser, center, finder, matched
+    ):
+        body = {"do": "read_again", "topic": "cobol"}
+        assert (await browser.post("/api/gaps", json=body)).status_code == 200
+        assert finder.reader.is_reading(ONE)
+        await finder.reader.close()
+        said = []
+        center.turns.read_offer = lambda desk: None
+        center.turns.say = lambda desk, words: said.append((desk, words))
+        desk = finder.take(ONE)
+        assert (await browser.post("/api/gaps", json=body)).status_code == 200
+        assert said == [(desk, READ_IT_AGAIN)]
+
+    @pytest.mark.parametrize(
+        ("body", "status", "words"),
+        [
+            ({"do": "sort_anew"}, 409, "nothing to compare"),
+            ({"do": "read_again", "topic": "none"}, 409, "any more"),
+            (
+                {"do": "answer", "topic": "cobol", "answer": {"plan": "add"}},
+                422,
+                "say what you did",
+            ),
+        ],
+    )
+    async def test_a_refusal_has_a_reason(self, browser, matched, body, status, words):
+        answer = await browser.post("/api/gaps", json=body)
+        assert answer.status_code == status
+        assert words in answer.json()["error"]
 
 
 class TestStream:
@@ -224,8 +275,8 @@ class TestStream:
         await center.board.proof(center.board.cv(desk))
         stream = web._stream(desk)
         async with asyncio.timeout(5):
-            first = {(await anext(stream))["event"] for _ in range(3)}
-            assert first == {"pipeline", "desk", "turn"}
+            first = {(await anext(stream))["event"] for _ in range(4)}
+            assert first == {"gaps", "pipeline", "desk", "turn"}
             center.board.change(desk, Edit(publications=()), Author.YOU, on=1)
             sent = [await anext(stream) for _ in range(2)]
             assert [event["event"] for event in sent] == ["pipeline", "desk"]
@@ -235,7 +286,8 @@ class TestStream:
 
     async def test_ends_when_the_server_does(self, web, center):
         stream = web._stream(None)
-        await anext(stream)
+        for _ in range(2):
+            await anext(stream)
         center.bell.close()
         async with asyncio.timeout(5):
             assert [event async for event in stream] == []

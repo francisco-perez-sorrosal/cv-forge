@@ -29,6 +29,9 @@ from cv_forge.control.bell import Bell
 from cv_forge.control.board import Board, Refused
 from cv_forge.control.finder.finder import Finder
 from cv_forge.control.finder.view import Wanted, find_view, finds_view, search_view
+from cv_forge.control.gaps.ledger import Ledger
+from cv_forge.control.gaps.sorter import Sorter
+from cv_forge.control.gaps.view import gaps_view
 from cv_forge.control.match_view import Json
 from cv_forge.control.pipeline import pipeline_view
 from cv_forge.control.publishing import Publishing
@@ -42,6 +45,7 @@ from cv_forge.control.web.finder_commands import (
     carry_out_for_all,
     carry_out_on,
 )
+from cv_forge.control.web.gap_commands import GAP_COMMAND, carry_out_on_gaps
 from cv_forge.control.web.guard import Guard
 
 STATIC = Path(__file__).parent / "static"
@@ -58,6 +62,8 @@ class ControlCenter:
     turns: Turns
     publishing: Publishing
     finder: Finder
+    gaps: Ledger
+    sorter: Sorter
     bell: Bell
 
 
@@ -67,7 +73,9 @@ def create_app(center: ControlCenter, *, key: str, hosts: frozenset[str]) -> Sta
     @asynccontextmanager
     async def lifespan(_: Starlette) -> AsyncIterator[None]:
         center.finder.lookout.start()
+        center.sorter.start()
         yield
+        await center.sorter.close()
         await center.finder.close()
         await center.turns.close()
         await center.publishing.close()
@@ -83,6 +91,7 @@ def create_app(center: ControlCenter, *, key: str, hosts: frozenset[str]) -> Sta
             Route("/api/finds", web.finder_command, methods=["POST"]),
             Route("/api/finds/{find:path}", web.find),
             Route("/api/finds/{find:path}", web.find_command, methods=["POST"]),
+            Route("/api/gaps", web.gap_command, methods=["POST"]),
             Route("/api/proofs/{digest}/{number:int}", web.proof_page),
             Mount("/static", StaticFiles(directory=STATIC)),
         ],
@@ -134,6 +143,12 @@ class _Web:
         await carry_out_for_all(command, self._center.finder)
         return JSONResponse({"done": True})
 
+    async def gap_command(self, request: Request) -> Response:
+        command = GAP_COMMAND.validate_json(await request.body())
+        center = self._center
+        carry_out_on_gaps(command, center.gaps, center.sorter, center.finder)
+        return JSONResponse({"done": True})
+
     async def file(self, request: Request) -> Response:
         """A file of an approved version, under a name fit to be sent."""
         asked = request.path_params
@@ -160,7 +175,7 @@ class _Web:
         return Response(picture, media_type="image/png", headers=_FOREVER)
 
     async def events(self, request: Request) -> Response:
-        """Follow the pipeline and, with it, one offer or the list to choose from."""
+        """Follow the pipeline and the gaps, and one offer or the list of the finder."""
         asked = dict(request.query_params)
         offer = asked.pop("offer", None)
         if offer is not None and not self._board.has(offer):
@@ -184,6 +199,8 @@ class _Web:
                     self._board.version,
                     self._center.turns.version,
                     self._center.finder.version,
+                    self._center.gaps.version,
+                    self._center.sorter.version,
                 )
                 if seen != version:
                     seen = version
@@ -204,7 +221,11 @@ class _Web:
     ) -> dict[str, Callable[[], Json | None]]:
         center = self._center
         views: dict[str, Callable[[], Json | None]] = {
-            "pipeline": lambda: pipeline_view(center.board, center.turns, center.finder)
+            # Before what it is drawn on, so that nothing moves when it comes.
+            "gaps": lambda: gaps_view(center.gaps, center.sorter),
+            "pipeline": lambda: pipeline_view(
+                center.board, center.turns, center.finder
+            ),
         }
         if wanted is not None:
             views["search"] = lambda: search_view(center.finder)

@@ -116,6 +116,15 @@ class TestLooking:
         assert finder.lookout.is_due
 
 
+class TestReadingAgain:
+    async def test_of_many_only_the_first_are_read(self, finder, boards, monkeypatch):
+        monkeypatch.setattr("cv_forge.control.finder.finder.MOST_AT_A_TIME", 1)
+        await look(finder)
+        finder.read_again([ONE, TWO])
+        assert finder.reader.is_reading(ONE)
+        assert not finder.reader.is_reading(TWO)
+
+
 class TestALookThatWentWrong:
     async def test_without_a_network_the_next_look_stays_due(self, finder, boards):
         await look(finder)

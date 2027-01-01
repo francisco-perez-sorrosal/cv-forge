@@ -15,7 +15,13 @@ from cv_forge.control.agent.port import Reply, Tool
 from cv_forge.control.agent.prompt import describe_cv
 from cv_forge.control.board import Board, Refused
 from cv_forge.control.conversation import Author, HandOver
-from cv_forge.control.offer import MOST_REQUIREMENTS, Coverage, Need, Requirement
+from cv_forge.control.offer import (
+    MOST_REQUIREMENTS,
+    Coverage,
+    Name,
+    Need,
+    Requirement,
+)
 from cv_forge.control.press import Unprintable
 from cv_forge.control.tailored import Edit, missing_roles
 from cv_forge.typeset.two_page import Layout
@@ -23,6 +29,7 @@ from cv_forge.typeset.two_page import Layout
 LONGEST_QUOTE = 300
 LONGEST_AREA = 48
 LONGEST_MISSING = 120
+LONGEST_TOPIC = 48
 MOST_EVIDENCE = 5
 
 
@@ -78,6 +85,18 @@ class ReadOffer(ReadPosting):
     company: str
     title: str = Field(description="The job title, as the offer writes it.")
     place: str = Field(description="Where the job is, or '' if the offer is silent.")
+
+
+class SortedTopic(_Arguments):
+    name: Name = Field(
+        max_length=LONGEST_TOPIC,
+        description="What is missing, in 1 to 4 words.",
+    )
+    gaps: list[int] = Field(min_length=1, description="The numbers of its gaps.")
+
+
+class SortGaps(_Arguments):
+    topics: list[SortedTopic] = Field(min_length=1)
 
 
 class PickedStatement(_Arguments):

@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from contextlib import suppress
 from dataclasses import dataclass
+from itertools import islice
 
+from cv_forge.control.agent.prompt import READ_IT_AGAIN
 from cv_forge.control.board import Board, Refused
 from cv_forge.control.finder.find import Find, Search, Standing
 from cv_forge.control.finder.lookout import EVERY, Lookout
-from cv_forge.control.finder.reader import Reader
+from cv_forge.control.finder.reader import MOST_AT_A_TIME, Reader
 from cv_forge.control.finder.shelf import Shelf
 from cv_forge.control.finder.sources import Source, UnreadableError
 from cv_forge.control.match import misreadings
@@ -92,6 +95,19 @@ class Finder:
         if not reading:
             self.turns.read_offer(desk.offer.id)
         return desk.offer.id
+
+    def read_again(self, find_ids: Iterable[str]) -> None:
+        """Have offers read anew, each where it stands: the CV data changed.
+
+        Of many only the first are read, as many as the reader takes at a time.
+        """
+        first = islice(find_ids, MOST_AT_A_TIME)
+        finds = [self.shelf.find(find_id) for find_id in first]
+        if waiting := [find.posting.id for find in finds if not find.desk]:
+            self.reader.read(waiting)
+        for desk in filter(None, (find.desk for find in finds)):
+            if not self.turns.running(desk):
+                self.turns.say(desk, READ_IT_AGAIN)
 
     async def close(self) -> None:
         await self.lookout.close()

@@ -5,12 +5,26 @@ from __future__ import annotations
 import re
 from datetime import datetime
 from enum import StrEnum
-from typing import Self
+from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    model_validator,
+)
 
 MOST_DECISIVE = 3
 _SPACE = re.compile(r"\s+")
+
+
+def _on_one_line(given: object) -> object:
+    return " ".join(given.split()) if isinstance(given, str) else given
+
+
+# What a thing is called. A name of several lines could pass for more than one.
+Name = Annotated[str, Field(min_length=1), BeforeValidator(_on_one_line)]
 
 
 class Frozen(BaseModel):
@@ -59,7 +73,7 @@ class Requirement(Frozen):
 
     quote: str = Field(min_length=1)
     # A name for it, short enough for a drawing.
-    area: str = Field(min_length=1)
+    area: Name
     need: Need = Need.MUST
     coverage: Coverage
     evidence: tuple[str, ...] = ()

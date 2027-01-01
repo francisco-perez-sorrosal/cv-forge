@@ -7,7 +7,7 @@ The one figure is worked out here from the reading; no agent is asked for it.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 
 from cv_forge.control.catalogue import Catalogue
@@ -76,6 +76,22 @@ def figure(requirements: Sequence[Requirement], catalogue: Catalogue) -> int | N
     if not requirements or is_out_of_date(requirements, catalogue):
         return None
     return round(100 * closeness(requirements))
+
+
+def figure_with(
+    requirements: Sequence[Requirement], quotes: Collection[str], catalogue: Catalogue
+) -> int | None:
+    """The same figure, had the CV data shown all of what *quotes* ask."""
+    shown = {"coverage": Coverage.YES}
+    closed = [
+        r.model_copy(update=shown) if r.quote in quotes else r for r in requirements
+    ]
+    return figure(closed, catalogue)
+
+
+def worth_closing(requirement: Requirement) -> float:
+    """What the match lacks for want of this one point."""
+    return _WEIGHT[requirement.need] * _WORTH[Coverage.YES] - _value(requirement)
 
 
 def is_out_of_date(requirements: Iterable[Requirement], catalogue: Catalogue) -> bool:

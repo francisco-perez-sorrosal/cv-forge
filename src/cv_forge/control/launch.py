@@ -24,6 +24,8 @@ from cv_forge.control.finder.finder import Finder
 from cv_forge.control.finder.lookout import Lookout
 from cv_forge.control.finder.reader import Reader
 from cv_forge.control.finder.shelf import Shelf
+from cv_forge.control.gaps.ledger import Ledger
+from cv_forge.control.gaps.sorter import Sorter
 from cv_forge.control.links import Publisher, WasmerPublisher
 from cv_forge.control.publishing import Publishing
 from cv_forge.control.store import Store
@@ -84,6 +86,8 @@ def assemble(
     board = Board(store, catalogue, ApprovedFiles(home / "approved"), bell)
     turns = Turns(board, agent, bell)
     shelf = Shelf(store, catalogue, bell)
+    reader = Reader(shelf, agent, bell)
+    gaps = Ledger(store, board, shelf, bell)
     return ControlCenter(
         board=board,
         turns=turns,
@@ -91,9 +95,13 @@ def assemble(
         finder=Finder(
             shelf=shelf,
             lookout=Lookout(shelf, KeptBoards(boards, home / "boards"), bell),
-            reader=Reader(shelf, agent, bell),
+            reader=reader,
             board=board,
             turns=turns,
+        ),
+        gaps=gaps,
+        sorter=Sorter(
+            gaps, agent, bell, lambda: reader.under_way + turns.under_way > 0
         ),
         bell=bell,
     )
