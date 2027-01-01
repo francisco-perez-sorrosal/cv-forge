@@ -7,7 +7,8 @@ import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from cv_forge.control.agent.port import Agent, Order, Reply, Tool
+from cv_forge.control.agent.errand import do_errand
+from cv_forge.control.agent.port import Agent, Reply, Tool
 from cv_forge.control.agent.prompt import posting_message, reading_instructions
 from cv_forge.control.agent.tools import ReadOffer, ReadPosting
 from cv_forge.control.bell import Bell
@@ -102,16 +103,13 @@ class Reader:
     async def _take(self, find_id: str) -> Halted | None:
         """One reading. None when what the offer asks for was recorded."""
         posting = self._shelf.find(find_id).posting
-        recorded = False
 
         async def record(read: ReadPosting) -> Reply:
-            nonlocal recorded
             try:
                 asked = tuple(r.kept() for r in read.requirements)
                 self._shelf.record(find_id, asked, _naming(read))
             except (Refused, ValueError) as error:
                 return Reply(f"Not recorded: {error}", is_refusal=True)
-            recorded = True
             return Reply("Recorded. You are done: end here, without a word.")
 
         tool = Tool(
@@ -122,14 +120,13 @@ class Reader:
             run=record,
             doing="Reading the offer",
         )
-        message = posting_message(posting)
-        order = Order(self._instructions, message, (tool,), session=None)
-        ending = await self._agent.turn(order, lambda _: None)
-        if recorded:
-            return None
-        if ending.halt:
-            return Halted(why=ending.halt, detail=ending.detail)
-        return Halted(why=Halt.FAILED, detail="Claude found nothing to record.")
+        return await do_errand(
+            self._agent,
+            self._instructions,
+            posting_message(posting),
+            tool,
+            undone="Claude found nothing to record.",
+        )
 
     def _drop(self, find_id: str, task: asyncio.Task[None]) -> None:
         task.cancel()
